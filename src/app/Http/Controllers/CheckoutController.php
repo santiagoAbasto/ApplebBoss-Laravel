@@ -35,11 +35,11 @@ class CheckoutController extends Controller
             // La tabla de costos solo viaja si el envío se está ofreciendo de verdad
             'destinos' => in_array(Entrega::ENVIO, array_column($opciones, 'valor'), true) ? Entrega::destinos() : [],
             'metodos'  => MetodosDePago::disponibles(),
-            // Ya dio estos datos al crear la cuenta: no se los volvemos a pedir
+            // Ya dio estos datos al crear la cuenta: no se los volvemos a pedir (el invitado los escribe)
             'cliente'  => [
-                'nombre'   => $request->user()->name,
-                'email'    => $request->user()->email,
-                'telefono' => $request->user()->telefono,
+                'nombre'   => $request->user()?->name,
+                'email'    => $request->user()?->email,
+                'telefono' => $request->user()?->telefono,
             ],
         ]);
     }
@@ -103,7 +103,7 @@ class CheckoutController extends Controller
             }
         }
 
-        $pedido = CreadorDePedido::crear($datos['claves'], $datos);
+        $pedido = CreadorDePedido::crear($datos['claves'], $datos + ['atribucion' => \App\Support\Meta\Atribucion::paraPedido($request)]);
         // Para el embudo de Tienda online → Tráfico: solo que hubo un pedido y cómo se pagará, nunca quién
         \App\Support\Trafico\Medicion::registrar($request, 'pedido_creado', '/checkout', $pedido->metodo_pago);
 

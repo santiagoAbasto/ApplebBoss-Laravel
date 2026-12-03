@@ -1,8 +1,9 @@
 import { Head, useForm } from '@inertiajs/react';
 import { motion } from 'framer-motion';
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import StoreLayout, { StoreContainer, money, useStoreCart, useUsdt } from '@/Layouts/StoreLayout';
 import ProductVisual from '@/Components/Store/ProductVisual';
+import { datosProducto, eventoMeta } from '@/Components/Store/meta';
 import { IconoEntrega } from '@/Components/Store/Ilustraciones3D';
 import { Check, ChevronRight, Clock, ShoppingBag } from '@/Components/Store/Icons';
 
@@ -102,6 +103,14 @@ function CheckoutInterno({ entrega = [], destinos = [], metodos = [], cliente = 
     useEffect(() => {
         setData('claves', disponibles.map((i) => i.key));
     }, [disponibles.length]);
+
+    // InitiateCheckout una vez por visita al checkout, con el carrito ya resuelto contra el servidor
+    const checkoutAvisado = useRef(false);
+    useEffect(() => {
+        if (checkoutAvisado.current || syncing || disponibles.length === 0) return;
+        checkoutAvisado.current = true;
+        eventoMeta('InitiateCheckout', datosProducto(disponibles.map((i) => i.key), total));
+    }, [syncing, disponibles.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const esEnvio = data.tipo_entrega === 'envio';
     const esDelivery = data.tipo_entrega === 'delivery';

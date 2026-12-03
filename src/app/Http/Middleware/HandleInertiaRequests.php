@@ -59,6 +59,8 @@ class HandleInertiaRequests extends Middleware
             'medicion' => [
                 'ga4'     => ConfiguracionTienda::get('medicion_ga4'),
                 'clarity' => ConfiguracionTienda::get('medicion_clarity'),
+                // Píxel de Meta: público como los otros dos; carga solo si el visitante acepta publicidad
+                'meta'    => \App\Support\Meta\Conversiones::pixelId(),
             ],
         ];
     }

@@ -154,7 +154,7 @@ const Enlace = ({ href, children }) => (
 );
 
 function PuestaEnMarcha({ puesta, medicion }) {
-  const form = useForm({ ga4: medicion.ga4 ?? '', clarity: medicion.clarity ?? '' });
+  const form = useForm({ ga4: medicion.ga4 ?? '', clarity: medicion.clarity ?? '', meta: medicion.meta ?? '' });
   const legalesPendientes = puesta.legales.filter((l) => l.borrador);
   const fechaIndexNow = puesta.indexnow?.fecha ? new Date(puesta.indexnow.fecha).toLocaleString('es-BO', { dateStyle: 'medium', timeStyle: 'short' }) : null;
 
@@ -184,7 +184,7 @@ function PuestaEnMarcha({ puesta, medicion }) {
       </ol>
 
       <form onSubmit={(e) => { e.preventDefault(); form.patch(route('admin.trafico.medicion'), { preserveScroll: true }); }} className="mt-6 rounded-xl border border-slate-200 p-4">
-        <p className="text-[14px] font-semibold text-slate-900">Google Analytics y Microsoft Clarity (opcionales)</p>
+        <p className="text-[14px] font-semibold text-slate-900">Google Analytics, Microsoft Clarity y píxel de Meta (opcionales)</p>
         <p className="mt-1 text-[13px] leading-relaxed text-slate-600">
           Esta pantalla ya mide sin ellos. Si quieres además grabaciones de visitas y mapas de calor (Clarity, gratis) o los informes de Google, pega acá su código.
           Solo cargan si el visitante acepta el aviso de cookies, que aparece solo cuando hay un código cargado.
@@ -195,6 +195,10 @@ function PuestaEnMarcha({ puesta, medicion }) {
           </Field>
           <Field label="ID de proyecto de Clarity" error={form.errors.clarity} hint={<>Settings → Overview → Project ID. <Enlace href={puesta.enlaces.clarity}>Clarity</Enlace></>}>
             <Input value={form.data.clarity} onChange={(e) => form.setData('clarity', e.target.value)} placeholder="abcd1234ef" />
+          </Field>
+          <Field label="ID del píxel de Meta (conjunto de datos)" error={form.errors.meta}
+            hint={<>Administrador de eventos → Orígenes de datos → el conjunto de datos de Apple Boss. Pega solo uno cuyo dueño en la empresa sea Apple Boss. {medicion.meta_capi ? 'La API de conversiones está lista (token en el servidor).' : 'Sin el token META_CAPI_TOKEN en el servidor, las compras no se envían a Meta.'}</>}>
+            <Input value={form.data.meta} onChange={(e) => form.setData('meta', e.target.value)} placeholder="123456789012345" inputMode="numeric" />
           </Field>
         </div>
         <div className="mt-4 flex justify-end">

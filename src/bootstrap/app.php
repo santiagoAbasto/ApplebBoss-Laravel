@@ -59,8 +59,12 @@ return Application::configure(basePath: dirname(__DIR__))
             'pedido/*/binance/aviso',
         ]);
 
+        // Cookies que escribe el navegador (aviso de cookies y píxel de Meta): sin cifrar, o el servidor no las lee
+        $middleware->encryptCookies(except: ['ab_consentimiento', '_fbp', '_fbc']);
+
         // Middlewares WEB
         $middleware->web(append: [
+            \App\Http\Middleware\GuardarAtribucion::class,
             \App\Http\Middleware\HandleInertiaRequests::class,
             \Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets::class,
             \App\Http\Middleware\SecurityHeadersMiddleware::class,

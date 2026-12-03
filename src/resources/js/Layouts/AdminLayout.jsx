@@ -1,6 +1,6 @@
 import {
   CalendarCheck, ChartLine, CircleHelp, ClipboardCheck, Contact, FileDown, FileText, FileUp, Gift, Hammer, House, Images, Laptop,
-  Layers, LayoutDashboard, List, MailOpen, MapPin, Newspaper, Package, Receipt, Repeat, Search, Send, Settings,
+  Layers, LayoutDashboard, List, MailOpen, MapPin, Megaphone, Newspaper, Package, Receipt, Repeat, Search, Send, Settings,
   Plug, ShoppingCart, SlidersHorizontal, Smartphone, Star, Stethoscope, Store, Tablet, Tag, Truck, UserRound, Users, Wallet,
   Wrench,
 } from 'lucide-react';
@@ -57,6 +57,8 @@ const NAV = [
     { r: 'admin.newsletter.subscribers.index', icon: Contact, label: 'Suscriptores', modulo: 'marketing' },
     { r: 'admin.newsletter.settings.edit', icon: MailOpen, label: 'Ajustes del newsletter', modulo: 'marketing' },
     { r: 'admin.seo.index', icon: Search, label: 'Google y redes sociales', modulo: 'marketing' },
+    // Solo administradores: «*» es el permiso que tiene solo el rol admin
+    { r: 'admin.meta-ads.index', icon: Megaphone, label: 'Meta Ads', modulo: '*' },
   ] },
   { key: 'datos', label: 'Exportar datos', items: [
     { r: 'admin.exportaciones.index', icon: FileDown, label: 'Exportaciones', modulo: 'exportar' },

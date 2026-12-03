@@ -13,6 +13,7 @@ import AccesoModal from '@/Components/Store/AccesoModal';
 import AvisoCookies from '@/Components/Store/AvisoCookies';
 import CreditoBurrow from '@/Components/Store/CreditoBurrow';
 import { medir } from '@/Components/Store/medicion';
+import { datosProducto, eventoMeta } from '@/Components/Store/meta';
 import { UserRound } from 'lucide-react';
 import { nombreTienda, saludoWhatsapp } from '@/Components/Store/tienda';
 
@@ -946,7 +947,8 @@ function StoreFooter({ abrirAcceso }) {
 // Una página vista por cada dirección, y cualquier enlace a WhatsApp de la tienda (botón flotante, fichas, pie).
 function usarMedicion() {
     const ruta = (usePage().url || '').split('?')[0];
-    useEffect(() => { medir('pagina'); }, [ruta]);
+    // El píxel de Meta (si aceptó publicidad) lo carga AvisoCookies, que es hijo: su efecto corre antes que este
+    useEffect(() => { medir('pagina'); eventoMeta('PageView'); }, [ruta]);
     useEffect(() => {
         const alClic = (e) => {
             if (e.target.closest?.('a[href*="wa.me/"], a[href*="api.whatsapp.com"], a[href*="whatsapp.com/send"]')) medir('whatsapp');
@@ -1021,6 +1023,7 @@ export default function StoreLayout({ children }) {
 
     const add = useCallback((product) => {
         medir('carrito_agregar', product.name);
+        eventoMeta('AddToCart', datosProducto(product.key, product.promo_price ?? product.price));
         setStored((cur) => cur.some((i) => i.key === product.key) ? cur : [...cur, { key: product.key, quantity: 1 }]);
         setHydrated((cur) => cur.some((i) => i.key === product.key) ? cur : [...cur, { key: product.key, quantity: 1, name: product.name, price: product.price, type: product.type, condition: product.condition ?? null, images: product.images ?? [], available: true }]);
         setCartOpen(true);

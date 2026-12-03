@@ -11,6 +11,7 @@ import ProductVisual from '@/Components/Store/ProductVisual';
 import GuiaEsim from '@/Components/Store/GuiaEsim';
 import { BateriaNivel, FichaTecnica, porcentajeBateria, valorCorto, valorDe } from '@/Components/Store/fichaTecnica';
 import { useNombreTienda } from '@/Components/Store/tienda';
+import { datosProducto, eventoMeta } from '@/Components/Store/meta';
 
 const money = (v) =>
     new Intl.NumberFormat('es-BO', { style: 'currency', currency: 'BOB', maximumFractionDigits: 0 }).format(v);
@@ -435,6 +436,11 @@ function ProductInner({ product, related, crossSell, faqs = [] }) {
     const [activeSection, setActiveSection] = useState('descripcion');
     const [showBuyBar, setShowBuyBar] = useState(false);
     const heroRef = useRef(null);
+
+    // Píxel de Meta (solo si el visitante aceptó publicidad): el mismo ID que el feed del catálogo
+    useEffect(() => {
+        eventoMeta('ViewContent', { ...datosProducto(product.key, product.promo_price ?? product.price), content_name: product.name });
+    }, [product.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
     useEffect(() => {
         const el = heroRef.current;

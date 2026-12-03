@@ -51,6 +51,7 @@ class Pedido extends Model
         'costo_envio'        => 'decimal:2',
         'total'              => 'decimal:2',
         'pago_confirmado_en' => 'datetime',
+        'meta_consentimiento' => 'boolean',
         'expira_en'          => 'datetime',
         'enviado_en'         => 'datetime',
         'entregado_en'       => 'datetime',
@@ -71,6 +72,19 @@ class Pedido extends Model
     public function resena(): \Illuminate\Database\Eloquent\Relations\HasOne
     {
         return $this->hasOne(Resena::class);
+    }
+
+    /** La nota de venta que se cargó para este pedido (si se cargó): ahí se cuenta su ingreso. */
+    public function venta(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(Venta::class);
+    }
+
+    /** Llegó por un anuncio de Meta (UTMs, fbclid o IDs del anuncio en la URL de entrada). */
+    public function vinoDeMeta(): bool
+    {
+        return in_array(mb_strtolower((string) $this->utm_source), ['meta', 'facebook', 'instagram', 'fb', 'ig'], true)
+            || filled($this->fbclid) || filled($this->meta_anuncio_id) || filled($this->meta_campana_id);
     }
 
     public function eventos(): HasMany

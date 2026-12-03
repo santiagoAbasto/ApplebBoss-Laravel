@@ -10,6 +10,7 @@ import ModalPermutaComponent from '@/Components/ModalPermutaComponent';
 import CardPaymentFields from '@/Components/CardPaymentFields';
 import PremiumNotice from '@/Components/PremiumNotice';
 import SimpleEditor from '@/Components/Admin/SimpleEditor';
+import OrigenVenta, { ORIGEN_VACIO } from '@/Components/Panel/OrigenVenta';
 import { notifyRecordsUpdated, useAutoRefreshCallback } from '@/Hooks/useAutoRefresh';
 import { Badge, Button, Field, Input, Segmented, Select, StepCard, Switch, Textarea, bsFmt, buttonCls } from '@/Components/Admin/ui';
 
@@ -35,7 +36,7 @@ const METODOS_PAGO = [
 
 const etiquetaTipo = (tipo) => TIPOS_PRODUCTO.find((t) => t.value === tipo)?.label ?? 'Producto';
 
-export default function VentaForm({ celulares, computadoras, productosGenerales, reservasActivas = [], Layout, prefijo = 'admin' }) {
+export default function VentaForm({ celulares, computadoras, productosGenerales, reservasActivas = [], opcionesOrigen = {}, Layout, prefijo = 'admin' }) {
   const { data, setData } = useForm({
     nombre_cliente: '',
     telefono_cliente: '',
@@ -47,6 +48,7 @@ export default function VentaForm({ celulares, computadoras, productosGenerales,
     inicio_tarjeta: '',
     fin_tarjeta: '',
     reserva_id: '',
+    ...ORIGEN_VACIO,
   });
 
   const form = data;
@@ -621,6 +623,8 @@ export default function VentaForm({ celulares, computadoras, productosGenerales,
                   <SimpleEditor minHeight={110} placeholder="Ej.: se entregó con cargador y funda, o las condiciones de garantía"
                     value={data.notas_adicionales} onChange={(html) => setData('notas_adicionales', html)} />
                 </Field>
+
+                <OrigenVenta data={data} setData={setData} errores={errores} opciones={opcionesOrigen} />
 
                 {mensajesErrores.length > 0 && (
                   <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">

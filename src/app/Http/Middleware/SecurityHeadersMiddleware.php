@@ -125,7 +125,7 @@ class SecurityHeadersMiddleware
     }
 
     /**
-     * Google Analytics y Microsoft Clarity se habilitan solo si su código está cargado en Tienda online → Tráfico
+     * Google Analytics, Microsoft Clarity y el píxel de Meta se habilitan solo si su código está cargado en Tienda online → Tráfico
      * (y aun así cargan recién cuando el visitante acepta las cookies). Sin código, la política no les abre nada.
      */
     private function medicionDeTerceros(): array
@@ -141,6 +141,12 @@ class SecurityHeadersMiddleware
                 $m['script']  .= ' https://www.clarity.ms https://*.clarity.ms';
                 $m['connect'] .= ' https://*.clarity.ms https://c.bing.com';
                 $m['img']     .= ' https://*.clarity.ms https://c.bing.com';
+            }
+            // Píxel de Meta: lo mínimo que usa fbevents.js, nada de comodines de facebook.com
+            if (\App\Support\Meta\Conversiones::pixelId() !== null) {
+                $m['script']  .= ' https://connect.facebook.net';
+                $m['connect'] .= ' https://www.facebook.com';
+                $m['img']     .= ' https://www.facebook.com';
             }
         } catch (\Throwable) {
             // Sin base (por ejemplo, durante una migración) la política queda cerrada

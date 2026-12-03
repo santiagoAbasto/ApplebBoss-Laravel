@@ -44,4 +44,8 @@ return [
 
     // Minutos que se le guarda el stock al cliente antes de liberar el pedido sin pagar
     'minutos_para_pagar' => env('CHECKOUT_MINUTOS_PARA_PAGAR', 120),
+
+    // Compra sin cuenta (nombre, teléfono y correo; el seguimiento va por el enlace con token). Apagada: la decide
+    // el dueño con quien opera los pedidos.
+    'compra_invitado' => (bool) env('CHECKOUT_COMPRA_INVITADO', false),
 ];

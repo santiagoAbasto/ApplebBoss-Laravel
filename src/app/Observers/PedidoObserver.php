@@ -30,6 +30,13 @@ class PedidoObserver
     {
         if ($pedido->wasChanged('estado')) {
             $this->avisar($pedido);
+
+            // Purchase para Meta, solo al pasar a «pagado» (ver App\Support\Meta\Conversiones)
+            try {
+                \App\Support\Meta\Conversiones::alConfirmarPago($pedido);
+            } catch (\Throwable $e) {
+                Log::warning('No se pudo registrar el Purchase de Meta del pedido ' . $pedido->codigo . ': ' . $e->getMessage());
+            }
         }
     }
 

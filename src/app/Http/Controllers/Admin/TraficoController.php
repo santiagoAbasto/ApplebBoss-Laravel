@@ -35,6 +35,9 @@ class TraficoController extends Controller
             'medicion' => [
                 'ga4'     => ConfiguracionTienda::get('medicion_ga4'),
                 'clarity' => ConfiguracionTienda::get('medicion_clarity'),
+                'meta'    => ConfiguracionTienda::get('medicion_meta'),
+                // El token de la CAPI no sale nunca del servidor: solo si está o no
+                'meta_capi' => filled(config('meta.capi_token')),
             ],
             'puesta'   => $this->puestaEnMarcha(),
         ]);
@@ -46,19 +49,24 @@ class TraficoController extends Controller
         $request->merge([
             'ga4'     => strtoupper(trim((string) $request->input('ga4'))) ?: null,
             'clarity' => strtolower(trim((string) $request->input('clarity'))) ?: null,
+            'meta'    => preg_replace('/\s+/', '', (string) $request->input('meta')) ?: null,
         ]);
         $datos = $request->validate([
             'ga4'     => ['nullable', 'regex:/^G-[A-Z0-9]{4,20}$/'],
             'clarity' => ['nullable', 'regex:/^[a-z0-9]{6,20}$/'],
+            'meta'    => ['nullable', 'regex:/^\d{10,20}$/', 'not_in:' . \App\Support\Meta\Conversiones::DATASET_SIN_CONFIRMAR],
         ], [
             'ga4.regex'     => 'El ID de medición de Google Analytics empieza con «G-», por ejemplo G-AB12CD34EF.',
             'clarity.regex' => 'El ID de proyecto de Clarity son letras y números en minúscula, por ejemplo k8x2abc9de.',
+            'meta.regex'    => 'El ID del píxel (conjunto de datos) de Meta son solo números, de 10 a 20 dígitos.',
+            'meta.not_in'   => 'Ese conjunto de datos («internacional») no tiene dueño confirmado: no se puede usar.',
         ]);
 
         ConfiguracionTienda::set('medicion_ga4', $datos['ga4']);
         ConfiguracionTienda::set('medicion_clarity', $datos['clarity']);
+        ConfiguracionTienda::set('medicion_meta', $datos['meta']);
 
-        return back()->with('success', 'Medición guardada. Google Analytics y Clarity cargan solo si el visitante acepta las cookies.');
+        return back()->with('success', 'Medición guardada. Google Analytics, Clarity y el píxel de Meta cargan solo si el visitante acepta las cookies.');
     }
 
     /** Lo que falta para que Google, Bing y los buscadores de IA conozcan la tienda. */

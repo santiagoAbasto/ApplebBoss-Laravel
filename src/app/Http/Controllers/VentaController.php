@@ -580,6 +580,7 @@ class VentaController extends Controller
                 ->when(auth()->user()->rol === 'vendedor', fn($q) => $q->where('user_id', auth()->id()))
                 ->latest()
                 ->get(),
+            'opcionesOrigen' => \App\Support\Ventas\OrigenDeVenta::opciones(),
         ];
 
         if (auth()->user()->rol === 'admin') {
@@ -803,6 +804,10 @@ class VentaController extends Controller
                 ]);
             });
             $codigoVenta = $venta->codigo_nota;
+
+            // De qué anuncio o canal salió la venta (Meta Ads): campos opcionales del formulario
+            \App\Support\Ventas\OrigenDeVenta::aplicar($request, $venta);
+            $venta->save();
             /* ======================================================
  * 5) CREAR ITEMS (CON SNAPSHOT BI PROFESIONAL)
  * ====================================================== */
@@ -921,6 +926,7 @@ class VentaController extends Controller
             'entregadoProductoGeneral',
             'entregadoProductoApple',
             'reserva',
+            'pedido:id,codigo',
         ]);
 
         $inventarioEdicion = [
@@ -933,6 +939,7 @@ class VentaController extends Controller
         if (auth()->user()->rol === 'admin') {
             return Inertia::render('Admin/Ventas/Edit', [
                 'venta' => $venta,
+                'opcionesOrigen' => \App\Support\Ventas\OrigenDeVenta::opciones(),
                 'productosGenerales' => $inventarioEdicion['productosGenerales'],
                 'inventarioEdicion' => $inventarioEdicion,
             ]);
@@ -941,6 +948,7 @@ class VentaController extends Controller
         // Al vendedor no le viaja el costo ni la ganancia de la venta ni del inventario a editar.
         return Inertia::render('Vendedor/Ventas/Edit', SinCostos::purgar([
             'venta' => $venta,
+            'opcionesOrigen' => \App\Support\Ventas\OrigenDeVenta::opciones(),
             'productosGenerales' => $inventarioEdicion['productosGenerales'],
             'inventarioEdicion' => $inventarioEdicion,
         ]));
@@ -976,6 +984,8 @@ class VentaController extends Controller
         ]);
 
         return DB::transaction(function () use ($request, $venta) {
+            \App\Support\Ventas\OrigenDeVenta::aplicar($request, $venta);
+            $venta->save();
             $venta->load(['items', 'servicioTecnico']);
             $beforeEdit = $this->ventaEditSnapshot($venta);
 

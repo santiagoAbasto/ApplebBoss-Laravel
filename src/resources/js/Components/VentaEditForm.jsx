@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import CardPaymentFields from '@/Components/CardPaymentFields';
 import SimpleEditor from '@/Components/Admin/SimpleEditor';
+import OrigenVenta, { origenDe } from '@/Components/Panel/OrigenVenta';
 import { Badge, Field, Input, Segmented, Select, StepCard, Textarea, bsFmt, buttonCls, inputCls } from '@/Components/Admin/ui';
 
 const money = (value) => Number(value || 0);
@@ -111,6 +112,7 @@ export default function VentaEditForm({
   venta,
   productosGenerales = [],
   inventarioEdicion = {},
+  opcionesOrigen = {},
   routePrefix,
   // eslint-disable-next-line no-unused-vars
 }) {
@@ -190,6 +192,7 @@ export default function VentaEditForm({
       precio_costo: money(servicio.precio_costo ?? venta.precio_invertido),
       precio_venta: money(servicio.precio_venta ?? venta.precio_venta),
     },
+    ...origenDe(venta),
   });
 
   const hasDuplicate = (tipo, id, currentIndex = null) => data.items.some((item, index) => (
@@ -737,6 +740,9 @@ export default function VentaEditForm({
                   <Field label="Notas adicionales">
                     <SimpleEditor minHeight={140} value={notasIniciales} onChange={(html) => setData('notas_adicionales', html)} />
                   </Field>
+                </div>
+                <div className="md:col-span-2">
+                  <OrigenVenta data={data} setData={setData} errores={errors} opciones={opcionesOrigen} />
                 </div>
               </div>
             </StepCard>

@@ -53,7 +53,13 @@ class Venta extends Model
         'user_id',
     ];
 
-    protected $casts = ['correo_enviado_en' => 'datetime', 'resena_pedida_en' => 'datetime'];
+    protected $casts = ['correo_enviado_en' => 'datetime', 'resena_pedida_en' => 'datetime', 'costo_envio' => 'decimal:2', 'comision_cobro' => 'decimal:2'];
+
+    /** El pedido web que originó esta nota (Support\Ventas\OrigenDeVenta): su ingreso se cuenta acá, una sola vez. */
+    public function pedido(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(Pedido::class);
+    }
 
     /**
      * Las notas pueden traer formato del editor: se guarda solo lo permitido (sin scripts ni atributos).

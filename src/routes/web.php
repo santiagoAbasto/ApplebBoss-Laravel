@@ -60,6 +60,8 @@ Route::get('/security.txt', fn () => redirect('/.well-known/security.txt', 301))
 // IndexNow: la clave publicada prueba que el sitio es nuestro cuando le avisamos a Bing qué cambió
 Route::get('/indexnow.txt', fn () => response(\App\Support\Seo\IndexNow::clave(), 200, ['Content-Type' => 'text/plain; charset=UTF-8']))->name('indexnow');
 Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('sitemap');
+// Catálogo para Meta, armado en el momento desde el inventario (Meta lo lee cada hora)
+Route::get('/feeds/meta.csv', \App\Http\Controllers\FeedMetaController::class)->name('feeds.meta')->middleware('throttle:30,1');
 
 // 💱 La tasa del paralelo, para que la tienda actualice los precios en USDT sin recargar (StoreLayout la pide cada 30 s)
 Route::get('/tipo-cambio', fn () => response()->json(['data' => \App\Support\Pagos\TipoDeCambio::paraLaVista()])
@@ -154,8 +156,8 @@ Route::controller(\App\Http\Controllers\CheckoutController::class)->group(functi
     // Comprar exige cuenta: el pedido queda atado a alguien y la persona puede seguirlo
     // sin códigos. El pago y el estado NO piden sesión: se abren con el token que va en
     // el correo, que es lo que permite pagar desde otro dispositivo.
-    Route::get('/checkout', 'mostrar')->name('checkout')->middleware(['auth', 'throttle:60,1']);
-    Route::post('/checkout', 'guardar')->name('checkout.guardar')->middleware(['auth', 'throttle:10,1']);
+    Route::get('/checkout', 'mostrar')->name('checkout')->middleware([\App\Http\Middleware\CuentaParaComprar::class, 'throttle:60,1']);
+    Route::post('/checkout', 'guardar')->name('checkout.guardar')->middleware([\App\Http\Middleware\CuentaParaComprar::class, 'throttle:10,1']);
     Route::get('/pedido/{codigo}/pago', 'pago')->name('checkout.pago')->middleware('throttle:60,1');
     Route::post('/pedido/{codigo}/pago/reportar', 'reportarPago')->name('checkout.reportar')->middleware('throttle:10,1');
     Route::get('/pedido/{codigo}/estado', 'estado')->name('checkout.estado')->middleware('throttle:120,1');
@@ -585,6 +587,14 @@ Route::middleware(['auth', 'verified', 'permiso'])
         Route::post('/usuarios', [\App\Http\Controllers\Admin\UsuarioController::class, 'store'])->name('usuarios.store');
         Route::patch('/usuarios/{usuario}', [\App\Http\Controllers\Admin\UsuarioController::class, 'update'])->name('usuarios.update');
         Route::delete('/usuarios/{usuario}', [\App\Http\Controllers\Admin\UsuarioController::class, 'destroy'])->name('usuarios.destroy');
+
+        // Marketing → Meta Ads: solo administradores (no es un módulo de Permisos; además rol:admin)
+        Route::prefix('meta-ads')->name('meta-ads.')->middleware('rol:admin')->controller(\App\Http\Controllers\Admin\MetaAdsController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/importar', 'importar')->name('importar');
+            Route::patch('/ajustes', 'ajustes')->name('ajustes');
+            Route::get('/exportar', 'exportar')->name('exportar');
+        });
 
         // Tienda online → Tráfico: la medición propia y la puesta en marcha en Google, Bing y buscadores de IA
         Route::get('/trafico', [\App\Http\Controllers\Admin\TraficoController::class, 'index'])->name('trafico.index');

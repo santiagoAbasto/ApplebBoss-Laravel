@@ -82,6 +82,8 @@ class CreadorDePedido
                 'metodo_pago'        => $datos['metodo_pago'] ?? null,
                 'notas_cliente'      => $datos['notas_cliente'] ?? null,
                 'expira_en'          => now()->addMinutes((int) config('envios.minutos_para_pagar', 120)),
+                // De qué anuncio vino y, con consentimiento, lo que Meta usa para cruzar la compra (Meta\Atribucion)
+                ...($datos['atribucion'] ?? []),
             ]);
 
             foreach ($lineas as $linea) {
