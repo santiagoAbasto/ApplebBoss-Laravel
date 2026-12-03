@@ -13,7 +13,7 @@ import AccesoModal from '@/Components/Store/AccesoModal';
 import AvisoCookies from '@/Components/Store/AvisoCookies';
 import CreditoBurrow from '@/Components/Store/CreditoBurrow';
 import { medir } from '@/Components/Store/medicion';
-import { datosProducto, eventoMeta } from '@/Components/Store/meta';
+import { datosProducto, eventoMeta, idMeta } from '@/Components/Store/meta';
 import { UserRound } from 'lucide-react';
 import { nombreTienda, saludoWhatsapp } from '@/Components/Store/tienda';
 
@@ -951,7 +951,12 @@ function usarMedicion() {
     useEffect(() => { medir('pagina'); eventoMeta('PageView'); }, [ruta]);
     useEffect(() => {
         const alClic = (e) => {
-            if (e.target.closest?.('a[href*="wa.me/"], a[href*="api.whatsapp.com"], a[href*="whatsapp.com/send"]')) medir('whatsapp');
+            const enlace = e.target.closest?.('a[href*="wa.me/"], a[href*="api.whatsapp.com"], a[href*="whatsapp.com/send"]');
+            if (!enlace) return;
+            medir('whatsapp');
+            // Contact solo del navegador (sin CAPI): la venta se cierra por WhatsApp. En la ficha va con el producto.
+            const producto = enlace.dataset.metaProducto;
+            eventoMeta('Contact', producto ? { content_ids: [idMeta(producto)], content_type: 'product' } : {});
         };
         document.addEventListener('click', alClic, true);
         return () => document.removeEventListener('click', alClic, true);

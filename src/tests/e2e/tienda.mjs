@@ -7,7 +7,7 @@
  * Toda petición que no sea a 127.0.0.1 se corta: a Meta no sale nada (fbevents.js se reemplaza por un stub vacío).
  *
  *   E2E_DIR=/ruta/temporal PLAYWRIGHT_CORE=/ruta/a/node_modules/playwright-core node tests/e2e/tienda.mjs
- *   (requiere `npx vite build` hecho y el Chromium de Playwright en caché)
+ *   (requiere `npx vite build` hecho y el Chromium de Playwright en caché; otro Chromium con E2E_CHROMIUM=/ruta)
  */
 import { spawn, execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -65,7 +65,7 @@ const paso = async (nombre, fn, pagina) => {
 
 const navegadores = [];
 const contexto = async (opciones = {}) => {
-    const navegador = await chromium.launch();
+    const navegador = await chromium.launch({ executablePath: process.env.E2E_CHROMIUM || undefined }); // si el Chromium en caché es de otra versión
     navegadores.push(navegador);
     const ctx = await navegador.newContext({ locale: 'es-BO', ...opciones });
     ctx.setDefaultTimeout(15000);
@@ -133,6 +133,15 @@ try {
         const vc = await page.evaluate(() => window.fbq.queue.find((a) => a[1] === 'ViewContent')[2]);
         assert.equal(vc.currency, 'BOB');
         assert.match(vc.content_ids[0], /^celular-\d+$/);
+    });
+
+    await paso('Contact al consultar por WhatsApp desde la ficha, con el producto', async () => {
+        // Sin abrir wa.me: el listener de la tienda (fase de captura) corre antes que este preventDefault
+        await page.evaluate(() => document.addEventListener('click', (e) => e.preventDefault(), { once: true }));
+        await page.getByRole('link', { name: /Consultar por WhatsApp/ }).click();
+        await page.waitForFunction(() => (window.fbq?.queue ?? []).some((a) => a[1] === 'Contact'));
+        const [contacto, vista] = await page.evaluate(() => ['Contact', 'ViewContent'].map((n) => window.fbq.queue.find((a) => a[1] === n)[2]));
+        assert.deepEqual(contacto, { content_ids: vista.content_ids, content_type: 'product' });
     });
 
     await paso('Carrito: agregar y ver el total', async () => {

@@ -639,7 +639,7 @@ function ProductInner({ product, related, crossSell, faqs = [] }) {
                                     <span>Agregar al carrito</span>
                                 </button>
                                 {waProductUrl && (
-                                    <a href={waProductUrl}
+                                    <a href={waProductUrl} data-meta-producto={product.key}
                                         target="_blank" rel="noopener noreferrer"
                                         className="flex min-h-14 w-full items-center justify-center gap-2.5 rounded-full border bg-white px-5 py-3 text-center text-[15px] font-bold transition-[transform,background-color,border-color] duration-200 hover:bg-black/[0.03] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#585E9F]/40 focus-visible:ring-offset-2"
                                         style={{ borderColor: 'var(--border-medium)', color: 'var(--text-primary)' }}>
@@ -659,7 +659,7 @@ function ProductInner({ product, related, crossSell, faqs = [] }) {
                                     </p>
                                 </div>
                                 {waUnavailableUrl && (
-                                    <a href={waUnavailableUrl}
+                                    <a href={waUnavailableUrl} data-meta-producto={product.key}
                                         target="_blank" rel="noopener noreferrer"
                                         className="flex min-h-14 w-full items-center justify-center gap-2 rounded-full text-[15px] font-bold transition-opacity hover:opacity-90"
                                         style={{ background: 'var(--ab-navy)', color: '#FFFFFF' }}>
