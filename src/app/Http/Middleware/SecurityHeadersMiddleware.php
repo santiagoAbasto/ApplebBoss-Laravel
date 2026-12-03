@@ -110,14 +110,14 @@ class SecurityHeadersMiddleware
             // Embeds → bloqueado
             "object-src 'none'",
 
-            // iframes embebidos → solo el mapa de Google Maps de la sección de ubicación
-            "frame-src 'self' https://www.google.com https://maps.google.com",
+            // iframes embebidos → solo el mapa de Google Maps de la sección de ubicación (+ el iframe del píxel de Meta)
+            "frame-src 'self' https://www.google.com https://maps.google.com" . $m['frame'],
 
             // Base href → solo self
             "base-uri 'self'",
 
-            // Formularios → solo self
-            "form-action 'self'",
+            // Formularios → solo self (+ el POST del píxel de Meta a /tr/)
+            "form-action 'self'" . $m['form'],
 
             // iframes → solo self (refuerza X-Frame-Options)
             "frame-ancestors 'self'",
@@ -130,7 +130,7 @@ class SecurityHeadersMiddleware
      */
     private function medicionDeTerceros(): array
     {
-        $m = ['script' => '', 'connect' => '', 'img' => ''];
+        $m = ['script' => '', 'connect' => '', 'img' => '', 'frame' => '', 'form' => ''];
         try {
             if (filled(\App\Models\ConfiguracionTienda::get('medicion_ga4'))) {
                 $m['script']  .= ' https://www.googletagmanager.com';
@@ -147,6 +147,9 @@ class SecurityHeadersMiddleware
                 $m['script']  .= ' https://connect.facebook.net';
                 $m['connect'] .= ' https://www.facebook.com';
                 $m['img']     .= ' https://www.facebook.com';
+                // Contact y los clics de botón salen por un formulario oculto en un iframe que hace POST a www.facebook.com/tr/
+                $m['frame']   .= ' https://www.facebook.com';
+                $m['form']    .= ' https://www.facebook.com';
             }
         } catch (\Throwable) {
             // Sin base (por ejemplo, durante una migración) la política queda cerrada

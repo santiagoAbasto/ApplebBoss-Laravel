@@ -308,10 +308,16 @@ class MetaMedicionTest extends TestCase
         $this->assertStringContainsString("script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com https://connect.facebook.net;", $csp);
         $this->assertStringContainsString('https://cloudflareinsights.com https://static.cloudflareinsights.com https://www.facebook.com;', $csp);
         $this->assertStringContainsString('https://tile.openstreetmap.org https://www.facebook.com;', $csp);
+        // Contact sale por un formulario en un iframe que hace POST a www.facebook.com/tr/
+        $this->assertStringContainsString("frame-src 'self' https://www.google.com https://maps.google.com https://www.facebook.com;", $csp);
+        $this->assertStringContainsString("form-action 'self' https://www.facebook.com;", $csp);
+        $this->assertStringContainsString("form-action 'self';", $antes);
         // Lo único que cambió son esos tres agregados: ningún comodín ni otro dominio
         $sinMeta = str_replace([' https://connect.facebook.net', ' https://www.facebook.com'], '', $csp);
         $this->assertSame($antes, $sinMeta);
         $this->assertStringNotContainsString('*.facebook', $csp);
+        $this->assertStringNotContainsString('run.app', $csp); // medición privada de Meta: sigue cerrada
+        $this->assertStringNotContainsString('on.aws', $csp);
 
         // Un ID que no son dígitos no se guarda
         $this->actingAs($admin)->patch(route('admin.trafico.medicion'), ['ga4' => '', 'clarity' => '', 'meta' => '<script>'])->assertSessionHasErrors('meta');
