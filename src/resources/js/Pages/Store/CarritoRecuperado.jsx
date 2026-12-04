@@ -61,7 +61,7 @@ function Contenido({ nombre, items, agotados, total, recuperado, baja }) {
         <ul className="divide-y divide-slate-100">
           {items.map((i) => (
             <motion.li key={i.key} variants={pieza} className="flex items-center gap-3 py-3">
-              <span className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-2xl bg-slate-50">
+              <span className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-2xl border border-slate-200 bg-white">
                 {i.imagen ? <img src={i.imagen} alt="" className="h-full w-full object-contain" /> : <ShoppingBag className="h-6 w-6 text-slate-300" />}
               </span>
               <span className="min-w-0 flex-1">

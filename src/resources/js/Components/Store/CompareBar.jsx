@@ -25,7 +25,7 @@ export default function CompareBar() {
                         <div key={p.slug} className="flex shrink-0 items-center gap-2">
                             <div
                                 className="h-10 w-10 shrink-0 overflow-hidden rounded-lg"
-                                style={{ background: 'rgba(255,255,255,0.1)' }}
+                                style={{ background: p.image ? '#FFFFFF' : 'rgba(255,255,255,0.1)' }}
                             >
                                 {p.image ? (
                                     <img src={p.image} alt={p.name} className="h-full w-full object-contain" />

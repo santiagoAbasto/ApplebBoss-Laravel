@@ -55,6 +55,45 @@ class SeoProductoTest extends TestCase
         $this->assertLessThanOrEqual(160, mb_strlen($d));
     }
 
+    public function test_un_nombre_largo_no_deja_el_texto_cortado_a_media_frase(): void
+    {
+        $pub = $this->publicar([
+            'titulo' => 'iPhone 16 Pro Max 256 GB Titanio Color Desierto · eSIM', 'condicion' => 'Seminuevo',
+            'atributos' => ['chip' => 'A18 Pro', 'camara_principal' => '48 MP Fusion · estabilización óptica'],
+        ], ['condicion' => 'Seminuevo']);
+
+        $d = SeoProducto::descripcion($pub);
+        $this->assertLessThanOrEqual(160, mb_strlen($d));
+        $this->assertStringEndsWith('meses.', $d, 'termina en una frase entera, no cortada');
+        $this->assertStringContainsString('A18 Pro', $d);
+        $this->assertLessThanOrEqual(65, mb_strlen(SeoProducto::titulo($pub)));
+    }
+
+    public function test_el_chip_y_las_specs_largas_no_se_parten_a_media_palabra(): void
+    {
+        $this->assertSame('Intel Core i5', SeoProducto::chip('Intel Core i5 de doble núcleo a 1.3 GHz (Turbo Boost hasta 3.2 GHz)'));
+        $this->assertSame('S11 SiP', SeoProducto::chip('S11 SiP con procesador de doble núcleo de 64 bits'));
+        $this->assertSame('A19 Pro', SeoProducto::chip('A19 Pro'));
+        $this->assertSame('Hasta 20 h de audio o de películas', SeoProducto::limpio('Hasta 20 h de audio o de películas con Cancelación Activa de Ruido'));
+    }
+
+    public function test_la_descripcion_larga_no_promete_estado_ni_entrega_y_usa_lo_de_la_publicacion(): void
+    {
+        // Sin ficha vinculada: salen las specs de la propia publicación.
+        $pub = $this->publicar([
+            'titulo' => 'MacBook Pro 2020 13 Inch M1 256 GB Plata', 'condicion' => 'Seminuevo', 'producto_tipo' => 'computadora',
+            'atributos' => ['chip' => 'M1', 'ram' => '8 GB', 'almacenamiento' => '256 GB'],
+        ]);
+
+        $d = \App\Support\Catalogo\GeneradorDescripcion::para($pub);
+        $this->assertStringContainsString('chip M1, 8 GB de memoria y 256 GB de almacenamiento', $d);
+        $this->assertStringContainsString('seminuevo, revisado por nuestros técnicos', $d);
+        $this->assertDoesNotMatchRegularExpression('/excelente|inmediata|stock confirmado/ui', $d, 'el texto queda guardado: nada que cambie por unidad o por día');
+
+        $this->artisan('catalogo:generar-descripciones')->assertSuccessful();
+        $this->assertNotEmpty($pub->refresh()->descripcion, 'el comando también completa las que no tienen ficha');
+    }
+
     public function test_el_comando_completa_lo_vacio_y_respeta_lo_escrito_a_mano(): void
     {
         $auto = $this->publicar();

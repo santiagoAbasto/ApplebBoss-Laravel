@@ -81,7 +81,7 @@ function CompareTable({ products }) {
                                 <Link href={p.url} className="block">
                                     <div
                                         className="mx-auto mb-4 h-40 w-40 overflow-hidden rounded-2xl"
-                                        style={{ background: 'var(--surface-muted)' }}
+                                        style={{ background: 'var(--surface-white)', border: '1px solid var(--border-light)' }}
                                     >
                                         {p.images?.[0] ? (
                                             <img

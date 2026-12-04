@@ -143,14 +143,16 @@ function VistaPrevia({ item, reduce, onAbrir }) {
                             className="relative grid aspect-square w-full place-items-center overflow-hidden"
                             style={{
                                 borderRadius: 'var(--radius-xl)',
-                                background: 'radial-gradient(120% 90% at 50% 20%, #FFFFFF 0%, #EEF0FA 60%, #E3E6F5 100%)',
+                                // Blanco, sin degradado ni sombra: sobre un fondo teñido se ve el recuadro blanco de la foto.
+                                background: 'var(--surface-white)',
+                                border: '1px solid var(--border-light)',
                             }}
                         >
                             {item.image_large || item.image ? (
                                 <motion.img
                                     src={item.image_large || item.image}
                                     alt=""
-                                    className="h-[82%] w-[82%] object-contain drop-shadow-[0_18px_24px_rgba(1,20,70,0.18)]"
+                                    className="h-[82%] w-[82%] object-contain"
                                     initial={reduce ? false : { scale: 0.92, opacity: 0 }}
                                     animate={{ scale: 1, opacity: 1 }}
                                     transition={{ duration: 0.35, ease: suave }}

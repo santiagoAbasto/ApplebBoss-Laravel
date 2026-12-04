@@ -49,8 +49,11 @@ function useTope() {
             // treparía siguiéndolo al hacer scroll y dejaría de acompañar en la esquina.
             const topes = [...document.querySelectorAll('[data-tope-flotante]')]
                 .filter((el) => getComputedStyle(el).position === 'fixed')
-                .map((el) => el.getBoundingClientRect().top)
-                .filter((t) => Number.isFinite(t));
+                .map((el) => el.getBoundingClientRect())
+                // Una barra oculta (la de compra lleva `md:hidden`) mide 0 y dice «top: 0»: contarla mandaba el botón
+                // arriba de todo al bajar en la ficha desde una computadora.
+                .filter((r) => r.height > 0)
+                .map((r) => r.top);
             if (topes.length === 0) { setSubir(0); return; }
             // Mismo `bottom` que el CSS de .ab-wa (16 px en celular, 24 en escritorio) más un aire libre sobre el tope,
             // para que el botón nunca quede pegado a «Agregar» de la barra de compra.

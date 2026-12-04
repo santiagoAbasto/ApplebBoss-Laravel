@@ -20,8 +20,7 @@ class GenerarDescripciones extends Command
     {
         $q = CatalogoPublicacion::query()
             ->with('modeloReferencia')
-            ->where('publicado', true)
-            ->whereNotNull('modelo_referencia_id');
+            ->where('publicado', true);
 
         if (! $this->option('forzar')) {
             $q->where(fn ($w) => $w->whereNull('descripcion')->orWhere('descripcion', ''));

@@ -25,9 +25,14 @@ function PdpGallery({ product, className = '' }) {
     const images = product.images ?? [];
     const principalIdx = Math.max(images.findIndex((i) => i.es_principal), 0);
     const [active, setActive] = useState(principalIdx);
-    const [lightbox, setLightbox] = useState(false);
+    // La lupa amplía la foto en el mismo marco (antes abría un modal oscuro aparte). null = apagada; si no, el punto
+    // del marco que se mira y el tamaño del marco, en px.
+    const [lupa, setLupa] = useState(null);
     const [fondo, setFondo] = useState('#FFFFFF');
+    const marco = useRef(null);
+    const tactil = useRef(false);
     const touchStart = useRef(null);
+    const conLupa = lupa !== null;
 
     // El marco toma el color de la esquina de la foto: si su fondo no es blanco puro (por ejemplo #F7F7F7), no se
     // nota el recuadro de la foto dentro del marco. Las fotos se sirven desde el mismo sitio, así que se pueden leer.
@@ -48,20 +53,33 @@ function PdpGallery({ product, className = '' }) {
     const prev = useCallback(() => setActive((i) => (i - 1 + images.length) % images.length), [images.length]);
     const next = useCallback(() => setActive((i) => (i + 1) % images.length), [images.length]);
 
-    // Keyboard: flechas + Escape
+    // La lupa se apaga al cambiar de foto y con Escape
+    useEffect(() => { setLupa(null); }, [active]);
     useEffect(() => {
-        if (!lightbox) return;
-        const handler = (e) => {
-            if (e.key === 'ArrowLeft') prev();
-            if (e.key === 'ArrowRight') next();
-            if (e.key === 'Escape') setLightbox(false);
-        };
-        window.addEventListener('keydown', handler);
-        return () => window.removeEventListener('keydown', handler);
-    }, [lightbox, prev, next]);
+        if (!conLupa) return undefined;
+        const alTeclear = (e) => { if (e.key === 'Escape') setLupa(null); };
+        window.addEventListener('keydown', alTeclear);
+        return () => window.removeEventListener('keydown', alTeclear);
+    }, [conLupa]);
 
-    // Touch swipe en galería y lightbox
-    const handleTouchStart = (e) => { touchStart.current = e.touches[0].clientX; };
+    const apuntar = (clientX, clientY) => {
+        const el = marco.current;
+        const r = el.getBoundingClientRect();
+        setLupa({
+            x: clientX - r.left - el.clientLeft, y: clientY - r.top - el.clientTop,
+            w: el.clientWidth, h: el.clientHeight, tactil: tactil.current,
+        });
+    };
+    // Desde la foto arranca donde se tocó; desde el botón (o el teclado), en el centro.
+    const alternarLupa = (e, alCentro = false) => {
+        if (conLupa) { setLupa(null); return; }
+        const r = marco.current.getBoundingClientRect();
+        const centro = alCentro || e.detail === 0;
+        apuntar(centro ? r.left + r.width / 2 : e.clientX, centro ? r.top + r.height / 2 : e.clientY);
+    };
+
+    // Deslizar cambia de foto; con la lupa encendida, el dedo mueve la lupa
+    const handleTouchStart = (e) => { touchStart.current = conLupa ? null : e.touches[0].clientX; };
     const handleTouchEnd = (e) => {
         if (touchStart.current === null) return;
         const dx = e.changedTouches[0].clientX - touchStart.current;
@@ -84,151 +102,108 @@ function PdpGallery({ product, className = '' }) {
 
     const flecha = 'absolute top-1/2 hidden h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-white/95 shadow-sm ring-1 ring-black/5 transition-opacity md:grid md:opacity-0 md:group-hover:opacity-100';
 
+    // El círculo de la lupa: muestra la misma foto ampliada, centrada en el punto que se mira. No se sale del marco y,
+    // con el dedo, va un poco más arriba para que la mano no lo tape.
+    const AUMENTO = 2.2;
+    const D = conLupa ? Math.round(Math.min(Math.max(lupa.w * 0.46, 160), 280)) : 0;
+    const dentro = (v, max) => Math.min(Math.max(v, D / 2 + 8), Math.max(max - D / 2 - 8, D / 2 + 8));
+    const cx = conLupa ? dentro(lupa.x, lupa.w) : 0;
+    const cy = conLupa ? dentro(lupa.tactil ? lupa.y - D / 2 - 28 : lupa.y, lupa.h) : 0;
+
     return (
-        <>
-            <div className={`flex flex-col gap-3 md:flex-row md:gap-4 ${className}`}>
-                {/* Imagen principal */}
-                <div
-                    className="group relative order-1 aspect-square w-full cursor-zoom-in overflow-hidden rounded-3xl border transition-colors duration-300 md:order-2 md:aspect-auto md:min-h-[30rem] md:flex-1"
-                    style={{ borderColor: 'var(--border-light)', background: fondo }}
-                    onClick={() => setLightbox(true)}
-                    onTouchStart={handleTouchStart}
-                    onTouchEnd={handleTouchEnd}
-                >
-                    <img
-                        src={src}
-                        alt={alt}
-                        className="absolute inset-0 h-full w-full object-contain p-[6%]"
-                        loading="eager"
-                        fetchpriority="high"
-                        decoding="sync"
-                        onLoad={ajustarFondo}
-                    />
+        <div className={`flex flex-col gap-3 md:flex-row md:gap-4 ${className}`}>
+            {/* Imagen principal */}
+            <div
+                ref={marco}
+                className={`group relative order-1 aspect-square w-full select-none overflow-hidden rounded-3xl border transition-colors duration-300 md:order-2 md:aspect-auto md:min-h-[30rem] md:flex-1 ${conLupa ? 'cursor-none' : 'cursor-zoom-in'}`}
+                style={{ borderColor: 'var(--border-light)', background: fondo, touchAction: conLupa ? 'none' : undefined, WebkitTouchCallout: 'none' }}
+                onClick={alternarLupa}
+                onPointerDown={(e) => { tactil.current = e.pointerType !== 'mouse'; }}
+                onPointerMove={(e) => { if (conLupa) { tactil.current = e.pointerType !== 'mouse'; apuntar(e.clientX, e.clientY); } }}
+                onPointerLeave={(e) => { if (e.pointerType === 'mouse') setLupa(null); }}
+                onTouchStart={handleTouchStart}
+                onTouchEnd={handleTouchEnd}
+            >
+                <img
+                    src={src}
+                    alt={alt}
+                    className="absolute inset-0 h-full w-full object-contain p-[6%]"
+                    loading="eager"
+                    fetchpriority="high"
+                    decoding="sync"
+                    draggable={false}
+                    onLoad={ajustarFondo}
+                />
 
-                    {varias && (
-                        <>
-                            <button type="button" className={`${flecha} left-3`} aria-label="Foto anterior"
-                                onClick={(e) => { e.stopPropagation(); prev(); }} style={{ color: 'var(--text-primary)' }}>
-                                <ChevronLeft className="h-5 w-5" />
-                            </button>
-                            <button type="button" className={`${flecha} right-3`} aria-label="Foto siguiente"
-                                onClick={(e) => { e.stopPropagation(); next(); }} style={{ color: 'var(--text-primary)' }}>
-                                <ChevronRight className="h-5 w-5" />
-                            </button>
-                            <span className="absolute bottom-3 left-3 rounded-full px-2.5 py-1 text-xs font-bold tabular-nums text-white" style={{ background: 'rgba(1,20,70,0.72)' }}>
-                                {active + 1} / {images.length}
-                            </span>
-                        </>
-                    )}
-                    <button
-                        type="button"
-                        className="absolute bottom-3 right-3 grid h-10 w-10 place-items-center rounded-full bg-white/95 shadow-sm ring-1 ring-black/5"
-                        onClick={(e) => { e.stopPropagation(); setLightbox(true); }}
-                        aria-label="Ampliar foto"
-                        style={{ color: 'var(--text-primary)' }}
-                    >
-                        <ZoomIn className="h-[18px] w-[18px]" />
-                    </button>
-                </div>
-
-                {/* Miniaturas: debajo en celular, en columna al costado desde tablet (sin estirar el alto de la galería) */}
-                {varias && (
-                    <div className="order-2 flex gap-2 overflow-x-auto pb-1 md:order-1 md:h-0 md:min-h-full md:w-[72px] md:shrink-0 md:flex-col md:overflow-y-auto md:overflow-x-hidden md:pb-0"
-                        style={{ scrollbarWidth: 'none' }}>
-                        {images.map((img, idx) => (
-                            <button
-                                key={img.id ?? idx}
-                                type="button"
-                                onClick={() => setActive(idx)}
-                                className="h-[72px] w-[72px] shrink-0 overflow-hidden rounded-2xl border-2 bg-white transition-colors"
-                                style={{ borderColor: idx === active ? 'var(--ab-navy)' : 'var(--border-light)' }}
-                                aria-label={`Foto ${idx + 1}`}
-                                aria-current={idx === active}
-                            >
-                                <img
-                                    src={img.url_thumb ?? img.url_card}
-                                    alt=""
-                                    className="h-full w-full object-contain p-1.5"
-                                    loading="lazy"
-                                />
-                            </button>
-                        ))}
-                    </div>
+                {conLupa && (
+                    <span className="ab-lupa" aria-hidden="true"
+                        style={{ width: D, height: D, left: cx - D / 2, top: cy - D / 2, background: fondo }}>
+                        {/* La misma foto, con el mismo encuadre que en el marco, ampliada alrededor del punto que se mira */}
+                        <img
+                            src={src}
+                            alt=""
+                            draggable={false}
+                            style={{
+                                position: 'absolute', left: 0, top: 0, width: lupa.w, height: lupa.h, maxWidth: 'none',
+                                objectFit: 'contain', padding: lupa.w * 0.06, transformOrigin: '0 0',
+                                transform: `translate(${D / 2 - lupa.x * AUMENTO}px, ${D / 2 - lupa.y * AUMENTO}px) scale(${AUMENTO})`,
+                            }}
+                        />
+                    </span>
                 )}
+
+                {varias && (
+                    <>
+                        <button type="button" className={`${flecha} left-3`} aria-label="Foto anterior"
+                            onClick={(e) => { e.stopPropagation(); prev(); }} style={{ color: 'var(--text-primary)' }}>
+                            <ChevronLeft className="h-5 w-5" />
+                        </button>
+                        <button type="button" className={`${flecha} right-3`} aria-label="Foto siguiente"
+                            onClick={(e) => { e.stopPropagation(); next(); }} style={{ color: 'var(--text-primary)' }}>
+                            <ChevronRight className="h-5 w-5" />
+                        </button>
+                        <span className="absolute bottom-3 left-3 rounded-full px-2.5 py-1 text-xs font-bold tabular-nums text-white" style={{ background: 'rgba(1,20,70,0.72)' }}>
+                            {active + 1} / {images.length}
+                        </span>
+                    </>
+                )}
+                <button
+                    type="button"
+                    className="absolute bottom-3 right-3 grid h-10 w-10 cursor-pointer place-items-center rounded-full bg-white/95 shadow-sm ring-1 ring-black/5"
+                    onClick={(e) => { e.stopPropagation(); alternarLupa(e, true); }}
+                    aria-label={conLupa ? 'Quitar la lupa' : 'Ver la foto con lupa'}
+                    aria-pressed={conLupa}
+                    style={{ color: 'var(--text-primary)' }}
+                >
+                    {conLupa ? <X className="h-[18px] w-[18px]" /> : <ZoomIn className="h-[18px] w-[18px]" />}
+                </button>
             </div>
 
-            {/* Lightbox */}
-            {lightbox && (
-                <div
-                    className="fixed inset-0 z-[200] flex items-center justify-center"
-                    style={{ background: 'rgba(0,0,0,0.92)' }}
-                    onClick={() => setLightbox(false)}
-                    onTouchStart={handleTouchStart}
-                    onTouchEnd={handleTouchEnd}
-                    role="dialog"
-                    aria-modal="true"
-                    aria-label={`Fotos de ${product.name}`}
-                >
-                    <button
-                        type="button"
-                        className="absolute right-4 top-4 rounded-full p-2 text-white opacity-70 hover:opacity-100"
-                        onClick={() => setLightbox(false)}
-                        aria-label="Cerrar"
-                    >
-                        <X className="h-6 w-6" />
-                    </button>
-
-                    {varias && (
+            {/* Miniaturas: debajo en celular, en columna al costado desde tablet (sin estirar el alto de la galería) */}
+            {varias && (
+                <div className="order-2 flex gap-2 overflow-x-auto pb-1 md:order-1 md:h-0 md:min-h-full md:w-[72px] md:shrink-0 md:flex-col md:overflow-y-auto md:overflow-x-hidden md:pb-0"
+                    style={{ scrollbarWidth: 'none' }}>
+                    {images.map((img, idx) => (
                         <button
+                            key={img.id ?? idx}
                             type="button"
-                            className="absolute left-4 rounded-full p-3 text-white opacity-70 hover:opacity-100"
-                            style={{ background: 'rgba(255,255,255,0.1)' }}
-                            onClick={(e) => { e.stopPropagation(); prev(); }}
-                            aria-label="Foto anterior"
+                            onClick={() => setActive(idx)}
+                            className="h-[72px] w-[72px] shrink-0 overflow-hidden rounded-2xl border-2 bg-white transition-colors"
+                            style={{ borderColor: idx === active ? 'var(--ab-navy)' : 'var(--border-light)' }}
+                            aria-label={`Foto ${idx + 1}`}
+                            aria-current={idx === active}
                         >
-                            <ChevronLeft className="h-6 w-6" />
+                            <img
+                                src={img.url_thumb ?? img.url_card}
+                                alt=""
+                                className="h-full w-full object-contain p-1.5"
+                                loading="lazy"
+                            />
                         </button>
-                    )}
-
-                    <img
-                        src={src}
-                        alt={alt}
-                        className="max-h-[90vh] max-w-[90vw] object-contain"
-                        onClick={(e) => e.stopPropagation()}
-                    />
-
-                    {varias && (
-                        <button
-                            type="button"
-                            className="absolute right-4 rounded-full p-3 text-white opacity-70 hover:opacity-100"
-                            style={{ background: 'rgba(255,255,255,0.1)' }}
-                            onClick={(e) => { e.stopPropagation(); next(); }}
-                            aria-label="Foto siguiente"
-                        >
-                            <ChevronRight className="h-6 w-6" />
-                        </button>
-                    )}
-
-                    {varias && (
-                        <div className="absolute bottom-6 flex gap-2">
-                            {images.map((_, idx) => (
-                                <button
-                                    key={idx}
-                                    type="button"
-                                    onClick={(e) => { e.stopPropagation(); setActive(idx); }}
-                                    className="h-2 rounded-full transition-all"
-                                    style={{
-                                        width: idx === active ? '24px' : '8px',
-                                        background: idx === active ? '#fff' : 'rgba(255,255,255,0.4)',
-                                    }}
-                                    aria-label={`Ir a la foto ${idx + 1}`}
-                                />
-                            ))}
-                        </div>
-                    )}
+                    ))}
                 </div>
             )}
-        </>
+        </div>
     );
 }
 

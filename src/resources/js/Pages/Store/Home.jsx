@@ -115,7 +115,7 @@ function ProductSpotlight({ product, onAdd }) {
     return (
         <div className="overflow-hidden rounded-2xl border" style={{ borderColor: 'var(--border-light)', background: 'var(--surface-white)' }}>
             <div className="grid grid-cols-1 md:grid-cols-2">
-                <div className="nv-marco relative flex items-center justify-center bg-gray-50 p-6" style={{ minHeight: 220 }}>
+                <div className="nv-marco relative flex items-center justify-center bg-white p-6" style={{ minHeight: 220 }}>
                     {/* Navidad: la misma tapa de regalo que las tarjetas del catálogo, cubriendo todo el recuadro de la foto */}
                     <TapaDeRegalo id={product.slug ?? product.url} nombre={product.name} completa />
                     {img ? (
