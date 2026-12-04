@@ -130,6 +130,10 @@ Route::get('/iphone',       [HubController::class, 'iphone'])->name('hub.iphone'
 Route::get('/mac',          [HubController::class, 'mac'])->name('hub.mac');
 Route::get('/myskin',       [HubController::class, 'myskin'])->name('hub.myskin');
 Route::get('/seminuevos',   [HubController::class, 'seminuevos'])->name('hub.seminuevos');
+// iPad, Apple Watch y AirPods: /ipad, /apple-watch y /airpods (hub.ipad, hub.apple-watch, hub.airpods)
+foreach (array_keys(HubController::HUBS_APPLE) as $hub) {
+    Route::get("/{$hub}", [HubController::class, 'apple'])->defaults('hub', $hub)->name("hub.{$hub}");
+}
 // La página permanente de cada modelo: /iphone/iphone-15-pro-max, /mac/macbook-air-13-m5, /apple/ipad-a16-wifi
 Route::get('/{familia}/{slug}', [HubController::class, 'modelo'])
     ->whereIn('familia', HubController::FAMILIAS_CON_PAGINA)

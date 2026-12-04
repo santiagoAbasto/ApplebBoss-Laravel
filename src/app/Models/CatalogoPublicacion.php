@@ -324,13 +324,14 @@ class CatalogoPublicacion extends Model
         $m = $this->inventario();
         if (! $m || $m->estado !== 'disponible') return false;
 
+        // Con la carga en lote, «reservado» ya trae también lo apartado por pedidos en línea: no se consulta ficha por ficha.
+        if ($this->precarga !== null) {
+            return ! $this->precarga['reservado'];
+        }
+
         // Un pedido en línea sin pagar también aparta el equipo: no se le vende a otra persona.
         if (\App\Support\Checkout\StockDePedidos::estaRetenido($this->producto_tipo, (int) $this->producto_id)) {
             return false;
-        }
-
-        if ($this->precarga !== null) {
-            return ! $this->precarga['reservado'];
         }
 
         return ! ReservaItem::query()
@@ -383,6 +384,15 @@ class CatalogoPublicacion extends Model
             ->mapWithKeys(fn ($r) => ["{$r->tipo}:{$r->producto_id}" => true])
             ->all();
 
+        // Lo apartado por pedidos en línea sin pagar, una consulta por tipo (antes era una por ficha). Va aparte de
+        // $reservados porque el conteo de accesorios de abajo solo descuenta las reservas, igual que unidadesDisponibles().
+        $enPedidos = [];
+        foreach ($pubs->pluck('producto_tipo')->unique() as $tipo) {
+            foreach (\App\Support\Checkout\StockDePedidos::retenidos((string) $tipo) as $id) {
+                $enPedidos["{$tipo}:{$id}"] = true;
+            }
+        }
+
         // Accesorios: unidades disponibles (no reservadas) por artículo
         $unidades = collect();
         $reps = collect($inv['producto_general'] ?? []);
@@ -399,7 +409,7 @@ class CatalogoPublicacion extends Model
             $m = ($inv[$pub->producto_tipo] ?? collect())->get($pub->producto_id);
             $pub->precarga = [
                 'modelo'    => $m,
-                'reservado' => isset($reservados["{$pub->producto_tipo}:{$pub->producto_id}"]),
+                'reservado' => isset($reservados["{$pub->producto_tipo}:{$pub->producto_id}"]) || isset($enPedidos["{$pub->producto_tipo}:{$pub->producto_id}"]),
                 'unidades'  => $pub->producto_tipo === 'producto_general' && $m
                     ? (int) ($unidades[self::claveArticulo($m->nombre, $m->precio_venta)] ?? 0)
                     : null,

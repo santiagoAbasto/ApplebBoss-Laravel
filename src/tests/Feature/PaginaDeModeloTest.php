@@ -2,9 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Models\CatalogoImagen;
 use App\Models\CatalogoPublicacion;
 use App\Models\Celular;
 use App\Models\ModeloReferencia;
+use App\Models\NavMenuItem;
+use App\Models\ProductoApple;
 use Database\Seeders\ModelosReferenciaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -64,6 +67,11 @@ class PaginaDeModeloTest extends TestCase
         // AggregateOffer con lowPrice Y highPrice: Google marca «falta highPrice» si no está (con un solo equipo, iguales).
         $this->assertStringContainsString('"@type":"AggregateOffer","priceCurrency":"BOB","lowPrice":"4500.00","highPrice":"4500.00","offerCount":1', $html);
         $this->assertStringContainsString('"name":"iPhone 14 Plus","item":"https://appleboss.com.bo/iphone/iphone-14-plus"', $html);
+
+        // Google corta la descripción cerca de las 160 letras: los datos técnicos entran solo si caben enteros
+        preg_match('/<meta name="description" content="([^"]*)"/u', $html, $descripcion);
+        $this->assertLessThanOrEqual(160, mb_strlen(html_entity_decode($descripcion[1])));
+        $this->assertStringEndsWith('.', $descripcion[1]);
 
         // Sin JavaScript se lee la ficha y se llega al equipo publicado
         $this->assertStringContainsString('<h1>iPhone 14 Plus en Cochabamba</h1>', $html);
@@ -131,6 +139,80 @@ class PaginaDeModeloTest extends TestCase
         // Sin publicación (el slug cambió): por el modelo que encabeza el slug, el más largo que calce
         $this->get('/productos/iphone-14-plus-256-gb-vino')->assertStatus(301)->assertRedirect('/iphone/iphone-14-plus');
         $this->get('/productos/mando-dualshock-4-dragon-ball')->assertNotFound();
+        // «iPhone 17 Air» es un alias del iPhone Air: no se queda en el iPhone 17
+        $this->get('/productos/iphone-17-air-256-gb-esim')->assertStatus(301)->assertRedirect('/iphone/iphone-air');
+    }
+
+    public function test_sin_equipos_hoy_la_imagen_es_la_portada_de_la_ultima_ficha_del_modelo(): void
+    {
+        $pub = $this->publicar('iphone-14-plus');
+        CatalogoImagen::create([
+            'publicacion_id' => $pub->id, 'nombre_original' => 'foto.jpg', 'ruta_original' => "catalogo/{$pub->id}/original/0.jpg",
+            'ruta_thumb' => "catalogo/{$pub->id}/thumb/0.webp", 'ruta_card' => "catalogo/{$pub->id}/card/0.webp",
+            'ruta_medium' => "catalogo/{$pub->id}/medium/0.webp", 'ruta_detail' => "catalogo/{$pub->id}/detail/0.webp",
+            'orden' => 0, 'es_principal' => true,
+        ]);
+        $pub->update(['publicado' => false]);
+
+        $html = $this->get('/iphone/iphone-14-plus')->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('#<meta property="og:image" content="[^"]*catalogo/' . $pub->id . '/card/0\.webp#', $html);
+    }
+
+    public function test_ipad_apple_watch_y_airpods_tienen_su_pagina_con_lo_disponible_y_sus_modelos(): void
+    {
+        $modelo = ModeloReferencia::where('slug', 'ipad-a16-wifi')->firstOrFail();
+        $equipo = ProductoApple::create([
+            'modelo' => mb_strtoupper($modelo->nombre), 'capacidad' => '-', 'bateria' => '100', 'color' => 'BLANCO', 'procedencia' => 'X',
+            'numero_serie' => 'SERIE123', 'precio_costo' => 900, 'precio_venta' => 1500, 'tiene_imei' => false,
+            'estado' => 'disponible', 'condicion' => 'Nuevo',
+        ]);
+        CatalogoPublicacion::create([
+            'producto_tipo' => 'producto_apple', 'producto_id' => $equipo->id, 'storefront' => 'APPLE_BOSS', 'publicado' => true,
+            'titulo' => $modelo->nombre, 'slug' => 'ipad-a16-wifi-blanco', 'resumen' => 'Disponible.',
+            'condicion' => 'Nuevo', 'categoria' => 'productos-apple', 'modelo_referencia_id' => $modelo->id,
+        ]);
+        $ipads = ModeloReferencia::where('tipo', 'producto_apple')->where('familia', 'ipad')->where('activo', true)->count();
+
+        $html = $this->get('/ipad')->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('Store/Hubs/Apple')
+            ->where('hub.nombre', 'iPad')
+            ->has('products', 1)
+            ->where('products.0.url', route('store.product', 'ipad-a16-wifi-blanco'))
+            ->has('fichas', $ipads))->getContent();
+        $this->assertStringContainsString('<title data-inertia>Precios de iPad en Bolivia — Apple Boss Cochabamba</title>', $html);
+        $this->assertStringContainsString('"name":"iPad","item":"https://appleboss.com.bo/ipad"', $html);
+        // Sin JavaScript se llega a la ficha y a la página de cada modelo
+        $this->assertStringContainsString('/productos/ipad-a16-wifi-blanco"', $html);
+        $this->assertStringContainsString('/apple/ipad-a16-wifi"', $html);
+
+        // Las otras dos existen aunque hoy no haya nada suyo, y no muestran lo del iPad
+        $this->get('/apple-watch')->assertOk()->assertInertia(fn (Assert $page) => $page->where('hub.nombre', 'Apple Watch')->has('products', 0));
+        $this->get('/airpods')->assertOk()->assertInertia(fn (Assert $page) => $page->where('hub.nombre', 'AirPods')->has('products', 0));
+
+        // El modelo vuelve a su página y la lleva en las migas
+        $delModelo = $this->get('/apple/ipad-a16-wifi')->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('familia.volver', ['url' => '/ipad', 'nombre' => 'iPad']))->getContent();
+        $this->assertStringContainsString('"name":"iPad","item":"https://appleboss.com.bo/ipad"', $delModelo);
+
+        // El mapa del sitio las lista, y la búsqueda que antes enlazaba el menú lleva a la página
+        $this->assertStringContainsString('<loc>https://appleboss.com.bo/apple-watch</loc>', $this->get('/sitemap.xml')->getContent());
+        $this->get('/catalogo?categoria=productos-apple&q=ipad')->assertStatus(301)->assertRedirect('/ipad');
+        $this->get('/catalogo?categoria=productos-apple&q=ipad&condicion=Nuevo')->assertOk();
+    }
+
+    public function test_el_pixel_no_sale_entre_los_iphone_y_su_pagina_vieja_lleva_a_android(): void
+    {
+        $this->get('/iphone/google-pixel-11-pro')->assertStatus(301)->assertRedirect('/catalogo?categoria=celulares-android');
+        $this->get('/iphone')->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('fichas', fn ($fichas) => ! collect($fichas)->contains('nombre', 'Google Pixel 11 Pro')));
+
+        // En una base que ya lo tenía como iPhone, la migración lo saca y actualiza el menú guardado en el panel
+        ModeloReferencia::where('slug', 'google-pixel-11-pro')->update(['familia' => 'iphone']);
+        $enlace = NavMenuItem::create(['slot' => 'header', 'label' => 'iPad', 'url' => '/catalogo?categoria=productos-apple&q=ipad', 'active' => true, 'sort_order' => 1]);
+        (require database_path('migrations/2026_12_03_230000_paginas_de_ipad_watch_y_airpods.php'))->up();
+
+        $this->assertSame('android', ModeloReferencia::where('slug', 'google-pixel-11-pro')->value('familia'));
+        $this->assertSame('/ipad', $enlace->fresh()->url);
     }
 
     public function test_una_ficha_que_cambia_de_enlace_deja_el_anterior_redirigiendo_a_ella(): void
@@ -175,5 +257,37 @@ class PaginaDeModeloTest extends TestCase
 
         $this->get('/iphone')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->has('fichas', ModeloReferencia::where('tipo', 'celular')->where('familia', 'iphone')->where('activo', true)->count()));
+    }
+
+    public function test_un_equipo_apartado_por_un_pedido_no_se_ofrece_y_no_se_consulta_ficha_por_ficha(): void
+    {
+        $modelo = ModeloReferencia::where('slug', 'iphone-14-plus')->firstOrFail();
+        $celulares = [];
+        foreach ([4500, 4600, 4700] as $i => $precio) {
+            $celulares[] = $celular = Celular::create([
+                'modelo' => mb_strtoupper($modelo->nombre), 'capacidad' => '128 GB', 'color' => 'AZUL', 'bateria' => '100',
+                'imei_1' => '35678901234567' . $i, 'estado_imei' => 'registrado', 'procedencia' => 'X',
+                'precio_costo' => 3000, 'precio_venta' => $precio, 'estado' => 'disponible', 'condicion' => 'Seminuevo',
+            ]);
+            CatalogoPublicacion::create([
+                'producto_tipo' => 'celular', 'producto_id' => $celular->id, 'storefront' => 'APPLE_BOSS', 'publicado' => true,
+                'titulo' => "{$modelo->nombre} 128 GB azul {$i}", 'slug' => "iphone-14-plus-{$i}", 'resumen' => 'Disponible.',
+                'condicion' => 'Seminuevo', 'categoria' => 'celulares', 'modelo_referencia_id' => $modelo->id,
+            ]);
+        }
+        $pedido = \App\Models\Pedido::create(['codigo' => \App\Models\Pedido::nuevoCodigo(), 'token_seguimiento' => \App\Models\Pedido::nuevoToken(),
+            'nombre_cliente' => 'Ana Pérez', 'email_cliente' => 'ana@example.com', 'telefono_cliente' => '70011223', 'subtotal' => 4500, 'total' => 4500,
+            'estado' => \App\Models\Pedido::PENDIENTE_PAGO, 'metodo_pago' => 'binance_pay']);
+        $pedido->items()->create(['tipo' => 'celular', 'producto_id' => $celulares[0]->id, 'nombre' => 'iPhone', 'precio_unitario' => 4500, 'subtotal' => 4500]);
+
+        $consultas = 0;
+        \Illuminate\Support\Facades\DB::listen(function ($e) use (&$consultas) { $consultas += (int) str_contains($e->sql, 'pedido_items'); });
+
+        // El apartado no se cuenta entre las ofertas: quedan los otros dos, desde el más barato de ellos.
+        $html = $this->get('/iphone/iphone-14-plus')->assertOk()->getContent();
+        $this->assertStringContainsString('"lowPrice":"4600.00","highPrice":"4700.00","offerCount":2', $html);
+        // Una consulta por carga en lote, no una por equipo: con 3 o con 300 equipos son las mismas.
+        $porTresEquipos = $consultas;
+        $this->assertLessThanOrEqual(4, $porTresEquipos);
     }
 }

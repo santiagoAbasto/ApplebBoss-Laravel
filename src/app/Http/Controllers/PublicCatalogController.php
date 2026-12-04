@@ -109,10 +109,15 @@ class PublicCatalogController extends Controller
         ]);
     }
 
-    public function index(Request $request): Response
+    public function index(Request $request): Response|\Illuminate\Http\RedirectResponse
     {
         $query     = Str::lower(trim((string) $request->string('q')));
         $category  = (string) $request->string('categoria', 'todos');
+        // Las búsquedas que el menú enlazaba dentro de «Productos Apple» ya tienen su página (Google las tenía como copia de la categoría)
+        if ($category === 'productos-apple' && count($request->query()) === 2
+            && ($hub = ['ipad' => 'ipad', 'watch' => 'apple-watch', 'airpods' => 'airpods'][$query] ?? null)) {
+            return redirect("/{$hub}", 301);
+        }
         $sort      = (string) $request->string('orden', 'novedades');
         $condition = (string) $request->string('condicion', 'todos');
         $priceMin  = $request->integer('precio_min', 0);
@@ -463,10 +468,15 @@ class PublicCatalogController extends Controller
             ->orWhere('id', DB::table('catalogo_slugs_anteriores')->where('slug', $slug)->value('publicacion_id') ?? 0)
             ->value('modelo_referencia_id');
 
+        // Sin ficha: el modelo cuyo slug —o el de un alias suyo («iPhone 17 Air» es el iPhone Air)— encabeza el del producto; gana el más largo
+        $encabeza = fn (ModeloReferencia $m) => collect([$m->slug, ...array_map(fn ($alias) => Str::slug((string) $alias), (array) $m->alias)])
+            ->filter(fn ($prefijo) => $prefijo !== '' && str_starts_with($slug, $prefijo . '-'))
+            ->max(fn ($prefijo) => strlen($prefijo)) ?? 0;
+
         $hallados = collect(HubController::FAMILIAS_CON_PAGINA)
-            ->flatMap(fn ($familia) => ComparadorModelosController::modelosDe($familia)->map(fn ($m) => [$familia, $m]))
-            ->filter(fn ($par) => $id ? $par[1]->id === $id : str_starts_with($slug, $par[1]->slug . '-'))
-            ->sortByDesc(fn ($par) => strlen($par[1]->slug));
+            ->flatMap(fn ($familia) => ComparadorModelosController::modelosDe($familia)->map(fn ($m) => [$familia, $m, $id ? (int) ($m->id === $id) : $encabeza($m)]))
+            ->filter(fn ($par) => $par[2] > 0)
+            ->sortByDesc(fn ($par) => $par[2]);
 
         return ($par = $hallados->first()) ? "/{$par[0]}/{$par[1]->slug}" : null;
     }

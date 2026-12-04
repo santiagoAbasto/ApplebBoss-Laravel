@@ -225,6 +225,9 @@ class DatosEstructurados
             'image'       => $seo['image'] ?? null,
             'brand'       => ($marca = $pub->marca ?: DescripcionProducto::marcaPorNombre($pub->titulo)) ? ['@type' => 'Brand', 'name' => $marca] : null,
             'category'    => $pub->categoria,
+            // El mismo identificador que lleva la lista para Meta («celular-471»): nunca el IMEI ni la serie
+            'sku'         => \App\Support\Meta\Conversiones::idContenido((string) $pub->producto_tipo, (int) $pub->producto_id),
+            'color'       => is_string($pub->atributos['color'] ?? null) ? $pub->atributos['color'] : null,
             // Nuevo vs seminuevo: es un dato comercial verificable y a Google le importa
             'itemCondition' => match (mb_strtolower((string) $pub->condicion)) {
                 'nuevo'      => 'https://schema.org/NewCondition',
@@ -244,10 +247,60 @@ class DatosEstructurados
                     : 'https://schema.org/OutOfStock',
                 'itemCondition' => $datos['itemCondition'],
                 'seller'        => ['@id' => UrlPublica::de() . '#tienda'],
+                'shippingDetails'         => self::envio(),
+                'hasMerchantReturnPolicy' => self::devoluciones(),
             ]);
         }
 
         return array_filter($datos, fn ($v) => $v !== null && $v !== []);
+    }
+
+    /**
+     * El envío, tal como lo cobra el checkout (config/envios.php): se publica solo cuando todas las entregas a domicilio
+     * cuestan lo mismo (hoy, sin costo a todo el país). Los días de viaje salen de los plazos escritos («2 a 5 días hábiles»).
+     * shortcut: una sola tarifa para toda Bolivia; si un destino pasa a costar distinto no se publica nada, y toca emitir una tarifa por región.
+     */
+    private static function envio(): ?array
+    {
+        $destinos = config('envios.envio.habilitado') ? collect((array) config('envios.envio.destinos')) : collect();
+        $delivery = (bool) config('envios.delivery.habilitado');
+        $costos   = $destinos->pluck('costo')->when($delivery, fn ($c) => $c->push(config('envios.delivery.costo')))->map(fn ($c) => (float) $c);
+        if ($costos->isEmpty() || $costos->unique()->count() !== 1) {
+            return null;
+        }
+
+        preg_match_all('/\d+/', $destinos->pluck('plazo')->implode(' '), $dias);
+        $dias        = array_map('intval', $dias[0]);
+        $preparacion = (array) config('envios.preparacion_dias');
+        $cantidad    = fn (int $min, int $max) => ['@type' => 'QuantitativeValue', 'minValue' => $min, 'maxValue' => $max, 'unitCode' => 'DAY'];
+
+        return array_filter([
+            '@type'               => 'OfferShippingDetails',
+            'shippingRate'        => ['@type' => 'MonetaryAmount', 'value' => number_format($costos->first(), 2, '.', ''), 'currency' => 'BOB'],
+            'shippingDestination' => ['@type' => 'DefinedRegion', 'addressCountry' => 'BO'],
+            // El delivery en la ciudad llega el mismo día; el courier, en los días de su plazo
+            'deliveryTime'        => ($delivery || $dias) && count($preparacion) === 2 ? [
+                '@type'        => 'ShippingDeliveryTime',
+                'handlingTime' => $cantidad((int) $preparacion[0], (int) $preparacion[1]),
+                'transitTime'  => $cantidad($delivery || ! $dias ? 0 : min($dias), $dias ? max($dias) : 0),
+            ] : null,
+        ]);
+    }
+
+    /**
+     * Devoluciones: lo que dice la página «Garantía, cambios y devoluciones». Sin `envios.devoluciones.categoria` no se
+     * declara nada.
+     */
+    private static function devoluciones(): ?array
+    {
+        $categoria = config('envios.devoluciones.categoria');
+
+        return $categoria ? [
+            '@type'                => 'MerchantReturnPolicy',
+            'applicableCountry'    => 'BO',
+            'returnPolicyCategory' => 'https://schema.org/' . $categoria,
+            'merchantReturnLink'   => UrlPublica::de((string) config('envios.devoluciones.pagina', 'paginas/garantia')),
+        ] : null;
     }
 
     /**
@@ -291,6 +344,9 @@ class DatosEstructurados
             'store.catalog'  => [['Catálogo', 'catalogo']],
             'hub.iphone'     => [['iPhone', 'iphone']],
             'hub.mac'        => [['Mac', 'mac']],
+            'hub.ipad'       => [['iPad', 'ipad']],
+            'hub.apple-watch' => [['Apple Watch', 'apple-watch']],
+            'hub.airpods'    => [['AirPods', 'airpods']],
             'hub.myskin'     => [['Fundas MYSKIN', 'myskin']],
             'hub.seminuevos' => [['Seminuevos', 'seminuevos']],
             'novedades.index'=> [['Novedades', 'novedades']],
@@ -314,7 +370,8 @@ class DatosEstructurados
 
         if ($ruta === 'store.modelo' && ($modelo = app(\App\Support\Seo::class)->dato('modelo'))) {
             $ruta_migas = [
-                $modelo['familia'] === 'apple' ? ['Catálogo', 'catalogo'] : [$modelo['familia_nombre'], $modelo['familia']],
+                // Un iPad, un Apple Watch o unos AirPods cuelgan de su propia página; el resto de «productos Apple», del catálogo
+                $modelo['hub'] ?? ($modelo['familia'] === 'apple' ? ['Catálogo', 'catalogo'] : [$modelo['familia_nombre'], $modelo['familia']]),
                 [$modelo['nombre'], ltrim($request->path(), '/')],
             ];
         }

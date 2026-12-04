@@ -50,9 +50,9 @@ class ComparadorModelosTest extends TestCase
                 ->where('familia.tipo', 'celular')
                 ->where('familia.version_actual', 'iOS 27')
                 ->where('maximo', 4)
-                // Los ocultos (iPhone 14, 16e: ya no se consiguen) no se ofrecen en la comparativa
-                ->has('opciones', ModeloReferencia::where('tipo', 'celular')->where('activo', true)->count())
-                ->where('opciones', fn ($o) => collect($o)->pluck('slug')->doesntContain('iphone-14'))
+                // Los ocultos (iPhone 14, 16e: ya no se consiguen) no se ofrecen en la comparativa, ni el Google Pixel, que no es un iPhone
+                ->has('opciones', ModeloReferencia::where('tipo', 'celular')->where('familia', 'iphone')->where('activo', true)->count())
+                ->where('opciones', fn ($o) => collect($o)->pluck('slug')->doesntContain('iphone-14') && collect($o)->pluck('slug')->doesntContain('google-pixel-11-pro'))
                 ->has('seleccion', 4)
                 ->where('seleccion.0.slug', 'iphone-14-plus')
                 ->where('seleccion.1.slug', 'iphone-16')

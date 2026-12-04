@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\CatalogoPublicacion;
 use App\Models\Faq;
+use App\Models\ModeloReferencia;
 use App\Support\Catalogo\OrdenModelo;
 use App\Support\Seo;
 use Illuminate\Http\RedirectResponse;
@@ -97,6 +98,29 @@ class HubController extends Controller
         ]);
     }
 
+    /**
+     * iPad, Apple Watch y AirPods, cada uno con su página (dirección → familia en la base de modelos). Antes el menú
+     * llevaba a una búsqueda dentro de «Productos Apple» y Google la tomaba como copia de esa categoría.
+     */
+    public const HUBS_APPLE = [
+        'ipad'        => ['familia' => 'ipad',    'nombre' => 'iPad'],
+        'apple-watch' => ['familia' => 'watch',   'nombre' => 'Apple Watch'],
+        'airpods'     => ['familia' => 'airpods', 'nombre' => 'AirPods'],
+    ];
+
+    public function apple(string $hub): Response
+    {
+        $config  = self::HUBS_APPLE[$hub];
+        $modelos = ComparadorModelosController::modelosDe('apple')->where('familia', $config['familia'])->values();
+
+        return Inertia::render('Store/Hubs/Apple', [
+            'hub'      => ['slug' => $hub, 'nombre' => $config['nombre']],
+            // Lo que hay hoy de esa familia (por el modelo de cada ficha), con lo disponible
+            'products' => $this->publicaciones($modelos->pluck('id')->all())->where('available', true)->values(),
+            'fichas'   => $modelos->map(fn ($m) => ['nombre' => $m->nombre, 'anio' => $m->anio, 'url' => route('store.modelo', ['apple', $m->slug])])->values()->all(),
+        ]);
+    }
+
     /** Las familias de la comparativa cuyos modelos tienen página propia: los equipos Apple. */
     public const FAMILIAS_CON_PAGINA = ['iphone', 'mac', 'apple'];
 
@@ -111,10 +135,20 @@ class HubController extends Controller
         $modelo  = $modelos->firstWhere('slug', $slug);
         if (! $modelo) {
             // Un modelo que se sacó de la lista tuvo su página: 301 a su familia, no un 404 (Search Console: /iphone/iphone-16e)
-            return ComparadorModelosController::modelosDe($familia, soloVisibles: false)->contains('slug', $slug)
-                ? redirect($config['volver']['url'] ?? "/{$familia}", 301)
+            if (ComparadorModelosController::modelosDe($familia, soloVisibles: false)->contains('slug', $slug)) {
+                return redirect($config['volver']['url'] ?? "/{$familia}", 301);
+            }
+
+            // Un celular de otra marca (el Google Pixel) tuvo su página bajo /iphone/: va a la sección Android
+            return $familia === 'iphone' && ModeloReferencia::where('tipo', 'celular')->where('slug', $slug)->exists()
+                ? redirect('/catalogo?categoria=celulares-android', 301)
                 : abort(404);
         }
+        // El iPad, el Apple Watch y los AirPods vuelven a su propia página, no a la categoría
+        $hub    = $familia === 'apple' ? collect(self::HUBS_APPLE)->search(fn (array $h) => $h['familia'] === $modelo->familia) : false;
+        $volver = $hub
+            ? ['url' => "/{$hub}", 'nombre' => self::HUBS_APPLE[$hub]['nombre']]
+            : ($config['volver'] ?? ['url' => "/{$familia}", 'nombre' => $config['nombre']]);
         $products = $this->publicaciones($modelo->id)->where('available', true)->values();
         $ofertas = ComparadorModelosController::ofertas($modelos, $config['categoria']);
         $ficha   = ComparadorModelosController::ficha($modelo, $ofertas);
@@ -122,28 +156,34 @@ class HubController extends Controller
         $specs   = $ficha['specs'];
         $titulo  = "{$modelo->nombre} en Cochabamba";
 
+        // Lo primero que se lee es lo que se busca: el precio en Bolivia
+        $descripcion = $oferta
+            ? "Precio del {$modelo->nombre} en Bolivia: desde Bs " . number_format($oferta['desde'], 0, ',', '.')
+                . " en Apple Boss, Cochabamba. {$oferta['unidades']} " . ($oferta['unidades'] === 1 ? 'disponible' : 'disponibles') . ' hoy'
+                . ($oferta['condiciones'] ? ' (' . implode(', ', $oferta['condiciones']) . ')' : '')
+            : "{$modelo->nombre}: precio en Bolivia, ficha técnica completa y disponibilidad en Apple Boss, Cochabamba";
         $resumen = collect([
             is_string($specs['tamano_pantalla'] ?? null) ? 'pantalla de ' . $specs['tamano_pantalla'] : null,
             is_string($specs['chip'] ?? null) ? 'chip ' . $specs['chip'] : null,
             is_string($specs['sistema_camaras'] ?? null) ? 'cámara ' . mb_strtolower(mb_substr($specs['sistema_camaras'], 0, 1)) . mb_substr($specs['sistema_camaras'], 1) : null,
-        ])->filter()->implode(', ');
+        ])->filter()->values();
+        // Google corta la descripción cerca de las 160 letras: cada dato técnico entra solo si cabe entero
+        while ($resumen->isNotEmpty() && mb_strlen($descripcion . '. ' . $resumen->implode(', ') . '.') > 160) {
+            $resumen->pop();
+        }
 
         app(Seo::class)->context([
             'titulo'      => $titulo,
             'seo_title'   => Seo::tituloDeModelo($modelo->nombre, $oferta['desde'] ?? null),   // nunca más de 65 caracteres (Bing avisaba en 24 modelos)
-            // Sin foto propia del modelo, la de un equipo que hoy se vende (si no, Google y WhatsApp muestran el logo)
-            'imagen'      => $ficha['imagen'] ?? data_get($products->first(), 'images.0.url_card'),
-            // Lo primero que se lee es lo que se busca: el precio en Bolivia (Google corta cerca de los 155 caracteres)
-            'descripcion' => collect([
-                $oferta
-                    ? "Precio del {$modelo->nombre} en Bolivia: desde Bs " . number_format($oferta['desde'], 0, ',', '.')
-                        . " en Apple Boss, Cochabamba. {$oferta['unidades']} " . ($oferta['unidades'] === 1 ? 'disponible' : 'disponibles') . ' hoy'
-                        . ($oferta['condiciones'] ? ' (' . implode(', ', $oferta['condiciones']) . ')' : '')
-                    : "{$modelo->nombre}: precio en Bolivia, ficha técnica completa y disponibilidad en Apple Boss, Cochabamba",
-                $resumen ? ucfirst($resumen) : null,
-            ])->filter()->implode('. ') . '.',
+            // Sin foto propia del modelo: la de un equipo que hoy se vende y, si no hay, la portada de la última ficha
+            // que tuvo ese modelo (si no, Google y WhatsApp muestran el logo)
+            'imagen'      => $ficha['imagen'] ?? data_get($products->first(), 'images.0.url_card') ?? $this->portadaAnterior($modelo->id),
+            'descripcion' => $descripcion . ($resumen->isNotEmpty() ? '. ' . ucfirst($resumen->implode(', ')) : '') . '.',
             // Para los datos estructurados (App\Support\Seo\DatosEstructurados)
-            'modelo'      => ['nombre' => $modelo->nombre, 'familia' => $familia, 'familia_nombre' => $config['nombre'], 'oferta' => $oferta],
+            'modelo'      => [
+                'nombre' => $modelo->nombre, 'familia' => $familia, 'familia_nombre' => $config['nombre'], 'oferta' => $oferta,
+                'hub'    => $hub ? [$volver['nombre'], $hub] : null,
+            ],
         ]);
 
         // Los vecinos del modelo en su lista (los de su año y los de al lado), para seguir mirando
@@ -156,7 +196,7 @@ class HubController extends Controller
                 'slug'   => $familia,
                 'nombre' => $config['nombre'],
                 'tipo'   => $config['tipo'],
-                'volver' => $config['volver'] ?? ['url' => "/{$familia}", 'nombre' => $config['nombre']],
+                'volver' => $volver,
             ],
             'products' => $products,
             'comparar' => route('store.compare.modelos', ['familia' => $familia, 'modelos' => $modelo->slug]),
@@ -181,11 +221,19 @@ class HubController extends Controller
 
     // ─── Privados ─────────────────────────────────────────────────────────────
 
-    private function publicaciones(?int $modeloId = null): Collection
+    /** Sin fotos propias y sin equipos hoy: la portada de la última ficha que tuvo ese modelo. */
+    private function portadaAnterior(int $modeloId): ?string
+    {
+        return CatalogoPublicacion::with('imagenes')->where('modelo_referencia_id', $modeloId)->has('imagenes')
+            ->latest('id')->first()?->imagenes->first()?->urlCard();
+    }
+
+    /** Lo publicado hoy; con modelos (uno o una lista), solo lo de esos modelos: una lista vacía no trae nada. */
+    private function publicaciones(int|array|null $modelos = null): Collection
     {
         return CatalogoPublicacion::with('imagenes')
             ->publicadoAhora()
-            ->when($modeloId, fn ($q) => $q->where('modelo_referencia_id', $modeloId))
+            ->when($modelos !== null, fn ($q) => $q->whereIn('modelo_referencia_id', (array) $modelos))
             ->orderByDesc('destacado')
             ->orderBy('orden')
             ->orderByDesc('id')

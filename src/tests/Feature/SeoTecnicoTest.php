@@ -146,6 +146,31 @@ class SeoTecnicoTest extends TestCase
         $this->assertSame('https://schema.org/NewCondition', $producto['itemCondition']);
     }
 
+    public function test_el_producto_declara_su_identificador_y_el_envio_tal_como_lo_cobra_la_tienda(): void
+    {
+        $pub = $this->productoPublicado();
+        $pub->update(['atributos' => ['color' => 'Azul']]);
+
+        $producto = collect($this->jsonLd('/productos/' . $pub->slug))->firstWhere('@type', 'Product');
+        // El mismo identificador de la lista para Meta: nunca el IMEI
+        $this->assertSame('celular-' . $pub->producto_id, $producto['sku']);
+        $this->assertSame('Azul', $producto['color']);
+
+        $envio = $producto['offers']['shippingDetails'];
+        $this->assertSame(['@type' => 'MonetaryAmount', 'value' => '0.00', 'currency' => 'BOB'], $envio['shippingRate']);
+        $this->assertSame('BO', $envio['shippingDestination']['addressCountry']);
+        $this->assertSame([0, 1], [$envio['deliveryTime']['handlingTime']['minValue'], $envio['deliveryTime']['handlingTime']['maxValue']]);
+        $this->assertSame([0, 5], [$envio['deliveryTime']['transitTime']['minValue'], $envio['deliveryTime']['transitTime']['maxValue']]);
+        $this->assertSame('https://schema.org/MerchantReturnNotPermitted', $producto['offers']['hasMerchantReturnPolicy']['returnPolicyCategory']);
+        $this->assertSame(self::DOMINIO . '/paginas/garantia', $producto['offers']['hasMerchantReturnPolicy']['merchantReturnLink']);
+
+        // Si un destino pasa a costar distinto, no se publica una tarifa que ya no es cierta; sin política cargada, no se declara
+        config(['envios.envio.destinos.La Paz.costo' => 25, 'envios.devoluciones.categoria' => null]);
+        $oferta = collect($this->jsonLd('/productos/' . $pub->slug))->firstWhere('@type', 'Product')['offers'];
+        $this->assertArrayNotHasKey('shippingDetails', $oferta);
+        $this->assertArrayNotHasKey('hasMerchantReturnPolicy', $oferta);
+    }
+
     public function test_un_producto_vendido_no_se_anuncia_como_disponible(): void
     {
         $pub = $this->productoPublicado();

@@ -42,6 +42,14 @@ return [
         'area' => ['lat_min' => -17.60, 'lat_max' => -17.20, 'lng_min' => -66.45, 'lng_max' => -65.90],
     ],
 
+    // Días hasta que sale el pedido: el mismo día en que se confirma el pago o el siguiente (página «Envíos»).
+    // Lo leen los datos de producto que se le dan a Google (DatosEstructurados::envio).
+    'preparacion_dias' => [0, 1],
+
+    // Devoluciones, también para Google: hoy no se aceptan por cambio de opinión y un defecto de fábrica se atiende por
+    // garantía (página «Garantía, cambios y devoluciones»). Con 'categoria' vacía no se declara nada.
+    'devoluciones' => ['categoria' => 'MerchantReturnNotPermitted', 'pagina' => 'paginas/garantia'],
+
     // Minutos que se le guarda el stock al cliente antes de liberar el pedido sin pagar
     'minutos_para_pagar' => env('CHECKOUT_MINUTOS_PARA_PAGAR', 120),
 

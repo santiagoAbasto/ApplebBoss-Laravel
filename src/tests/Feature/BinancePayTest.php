@@ -216,7 +216,7 @@ class BinancePayTest extends TestCase
         $this->assertSame(500.0, BinancePay::cotizar($pedido));
 
         // El paralelo cambia a 10: el mismo pedido ahora costaría 650 USDT
-        Cache::flush();
+        Cache::memo()->flush(); // otro momento: también vacía la tasa ya leída en memoria
         $this->assertSame(650.0, BinancePay::enCripto(6500));
 
         // Pero al cliente se le cobra lo que se le mostró

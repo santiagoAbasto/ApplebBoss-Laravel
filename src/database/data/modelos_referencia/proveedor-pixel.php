@@ -10,7 +10,8 @@
 return [
     [
         'tipo'       => 'celular',
-        'familia'    => 'iphone',
+        // «android» y no «iphone»: así no sale entre los modelos de iPhone ni bajo /iphone/ (la ficha sigue llenando su publicación)
+        'familia'    => 'android',
         'nombre'     => 'Google Pixel 11 Pro',
         'slug'       => 'google-pixel-11-pro',
         'alias'      => ['PIXEL 11 PRO', 'GOOGLE PIXEL 11 PRO', 'GOOGLE PIXEL 11PRO'],

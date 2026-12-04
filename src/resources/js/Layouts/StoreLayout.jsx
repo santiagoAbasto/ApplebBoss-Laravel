@@ -143,9 +143,9 @@ const MEGA_MENU_STATIC = [
         href: '/catalogo?categoria=productos-apple',
         items: [
             { label: 'Todos los productos', href: '/catalogo?categoria=productos-apple' },
-            { label: 'iPad', href: '/catalogo?categoria=productos-apple&q=ipad' },
-            { label: 'Apple Watch', href: '/catalogo?categoria=productos-apple&q=watch' },
-            { label: 'AirPods', href: '/catalogo?categoria=productos-apple&q=airpods' },
+            { label: 'iPad', href: '/ipad' },
+            { label: 'Apple Watch', href: '/apple-watch' },
+            { label: 'AirPods', href: '/airpods' },
         ],
     },
     {

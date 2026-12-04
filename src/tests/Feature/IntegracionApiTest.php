@@ -482,7 +482,7 @@ class IntegracionApiTest extends TestCase
             ->assertJsonPath('data.0.rate', '9.87')->assertJsonPath('data.0.origin', 'live')->assertJsonPath('meta.available', true);
 
         // La fuente cae, no hay último valor ni tasa manual: no se inventa
-        Cache::flush();
+        Cache::memo()->flush(); // otro momento: también vacía la tasa ya leída en memoria
         config(['pagos.binance.tasa_bob' => 0]);
         $this->api($token, '/exchange-rates')->assertOk()->assertJsonPath('data', [])->assertJsonPath('meta.available', false);
     }

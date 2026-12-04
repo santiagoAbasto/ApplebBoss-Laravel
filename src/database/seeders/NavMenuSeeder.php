@@ -49,9 +49,9 @@ class NavMenuSeeder extends Seeder
                 'myskin' => false,
                 'children' => [
                     ['label' => 'Todos los productos', 'url' => '/catalogo?categoria=productos-apple'],
-                    ['label' => 'iPad', 'url' => '/catalogo?categoria=productos-apple&q=ipad'],
-                    ['label' => 'Apple Watch', 'url' => '/catalogo?categoria=productos-apple&q=watch'],
-                    ['label' => 'AirPods', 'url' => '/catalogo?categoria=productos-apple&q=airpods'],
+                    ['label' => 'iPad', 'url' => '/ipad'],
+                    ['label' => 'Apple Watch', 'url' => '/apple-watch'],
+                    ['label' => 'AirPods', 'url' => '/airpods'],
                 ],
             ],
             [

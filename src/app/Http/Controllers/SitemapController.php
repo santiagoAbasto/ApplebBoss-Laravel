@@ -42,7 +42,7 @@ class SitemapController extends Controller
         $urls->push(['loc' => $base . '/catalogo', 'priority' => '0.9', 'changefreq' => 'daily', 'lastmod' => $ultimoCambio]);
 
         // Hubs fijos + Trade-In
-        foreach (['/iphone', '/mac', '/seminuevos', '/myskin', '/trade-in', '/servicio-tecnico'] as $hub) {
+        foreach (['/iphone', '/mac', '/ipad', '/apple-watch', '/airpods', '/seminuevos', '/myskin', '/trade-in', '/servicio-tecnico'] as $hub) {
             $urls->push(['loc' => $base . $hub, 'priority' => '0.8', 'changefreq' => 'weekly', 'lastmod' => $ultimoCambio]);
         }
 
