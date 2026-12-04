@@ -58,3 +58,6 @@ MEMORY.md
 # Cerebro del proyecto (graphify): local, nunca entra al repositorio ni a la imagen
 graphify-out/
 .graphifyignore
+
+# Listas de unidades del proveedor: llevan costos y este repositorio es público. Locales, nunca entran en un commit
+src/database/data/unidades-proveedor/

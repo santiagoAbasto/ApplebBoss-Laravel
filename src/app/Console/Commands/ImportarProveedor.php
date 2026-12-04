@@ -258,12 +258,24 @@ class ImportarProveedor extends Command
         }
     }
 
+    /**
+     * Los productos de proveedor DISPONIBLES que salen de las listas: tienen costo en USD y el margen de su categoría
+     * (sin margen propio). Una unidad cargada aparte (catalogo:cargar-unidades-proveedor: un seminuevo con su batería)
+     * no viene de ninguna lista: va a precio fijo en Bs (sin costo) o con costo y MARGEN PROPIO, así que la
+     * reconstrucción no la borra ni le toca las fotos.
+     * shortcut: «margen propio = no es de lista»; si algún día el panel deja ponerle margen a una tarjeta de lista, hará falta una marca aparte.
+     */
+    private static function deListas(string $clase)
+    {
+        return $clase::where('es_proveedor', true)->whereNotNull('costo_usd')->whereNull('margen_usd')->where('estado', 'disponible');
+    }
+
     /** @return list<array{0: CatalogoPublicacion, 1: \Illuminate\Database\Eloquent\Model}> las tarjetas de proveedor disponibles con su equipo */
     private function tarjetasDeProveedor(bool $conImagenes): array
     {
         $lista = [];
         foreach (self::MODELOS as $tipo => $clase) {
-            $regs = $clase::where('es_proveedor', true)->where('estado', 'disponible')->get()->keyBy('id');
+            $regs = self::deListas($clase)->get()->keyBy('id');
             if ($regs->isEmpty()) {
                 continue;
             }
@@ -357,7 +369,7 @@ class ImportarProveedor extends Command
     private function limpiarDisponibles(): void
     {
         foreach (self::MODELOS as $tipo => $clase) {
-            $ids = $clase::where('es_proveedor', true)->where('estado', 'disponible')->pluck('id');
+            $ids = self::deListas($clase)->pluck('id');
             if ($ids->isEmpty()) {
                 continue;
             }

@@ -48,12 +48,37 @@ class TipoDeCambioTest extends TestCase
         $this->assertSame(541.67, TipoDeCambio::aUsdt(6500));
     }
 
+    public function test_los_productos_de_proveedor_usan_lo_que_cuesta_comprar_el_dolar(): void
+    {
+        // El número grande de dolarbluebolivia.click es el lado «sell»: con ese se paga al proveedor.
+        // Después la fuente responde tres veces más: sin ese lado, con un disparate y con uno menor que el de cobrar.
+        Http::fake(['*dolarbluebolivia*' => Http::sequence()
+            ->push(['data' => ['blue' => ['buy' => 12.04, 'sell' => 12.09]]])
+            ->push(['data' => ['blue' => ['buy' => 12.04]]])
+            ->push(['data' => ['blue' => ['buy' => 12.04, 'sell' => 20.0]]])
+            ->push(['data' => ['blue' => ['buy' => 12.04, 'sell' => 11.0]]])]);
+
+        $this->assertSame(12.09, TipoDeCambio::bobPorDolar());
+        $this->assertSame(12.04, TipoDeCambio::bobPorUsdt(), 'cobrar en USDT sigue con el lado compra');
+
+        $celular = new \App\Models\Celular(['es_proveedor' => true, 'costo_usd' => 1050, 'margen_usd' => 29.08]);
+        $this->assertSame(13046.08, $celular->precio_venta);
+        $this->assertSame(12694.5, $celular->precio_costo);
+
+        // Si ese lado no viene o no tiene sentido, no mueve los precios: vale el de cobrar
+        foreach (range(1, 3) as $lectura) {
+            Cache::memo()->flush(); // también vacía lo ya leído en memoria (Cache::memo en TipoDeCambio)
+            $this->assertSame(12.04, TipoDeCambio::bobPorDolar(), "lectura {$lectura}");
+        }
+        Http::assertSentCount(4);
+    }
+
     public function test_un_valor_absurdo_se_descarta(): void
     {
         // Si la fuente devuelve el oficial disfrazado, un cero o una barbaridad,
         // es mejor no cobrar que cobrar mal
         foreach ([0, 1.5, 250] as $absurdo) {
-            Cache::flush();
+            Cache::memo()->flush(); // también vacía lo ya leído en memoria (Cache::memo en TipoDeCambio)
             $this->fuenteResponde(['blue' => ['buy' => $absurdo]]);
 
             $this->assertSame(0.0, TipoDeCambio::bobPorUsdt(), "{$absurdo} no puede aceptarse");

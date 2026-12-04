@@ -34,6 +34,7 @@ class TipoDeCambio
     private const ULTIMO  = 'tc.blue.ultimo';
     private const MOMENTO = 'tc.blue.momento';
     private const INTENTO = 'tc.blue.intento';
+    private const VENTA   = 'tc.blue.venta';
 
     /** Bolivianos por 1 USDT. 0 si no hay forma de saberlo. */
     public static function bobPorUsdt(): float
@@ -42,19 +43,32 @@ class TipoDeCambio
     }
 
     /**
+     * Bolivianos que cuesta COMPRAR 1 dólar al paralelo: el número grande que muestra dolarbluebolivia.click (el lado
+     * «sell» de la fuente, algo mayor que el de cobrar). Con este se calculan el costo y el precio de los productos de
+     * proveedor: al proveedor se le paga en dólares y hay que comprarlos. Si la fuente no lo trajo, vale el de cobrar.
+     */
+    public static function bobPorDolar(): float
+    {
+        $cobro = self::bobPorUsdt(); // también renueva la lectura si hace falta
+
+        return max($cobro, (float) Cache::memo()->get(self::VENTA, 0));
+    }
+
+    /**
      * La tasa, de dónde salió y cuándo la midió la fuente: 'live' (hace menos de 5 minutos), 'last_known' (la fuente
      * falló o se quedó atrás y vale el último valor bueno) o 'manual' (BINANCE_PAY_TASA_BOB). null si no hay ninguna.
      */
     public static function detalle(): ?array
     {
-        $momento = Cache::get(self::MOMENTO);
+        // Cache::memo(): una página calcula cientos de precios y cada uno pide la tasa; con memoria, la base se lee una vez por página.
+        $momento = Cache::memo()->get(self::MOMENTO);
         if (! self::reciente($momento) && Cache::add(self::INTENTO, true, 60)) {
             self::actualizar();
-            $momento = Cache::get(self::MOMENTO);
+            $momento = Cache::memo()->get(self::MOMENTO);
         }
 
         // Si la fuente falló, el último valor bueno sirve más que quedarse sin cobrar
-        $tasa = (float) Cache::get(self::ULTIMO, 0);
+        $tasa = (float) Cache::memo()->get(self::ULTIMO, 0);
         if ($tasa > 0) {
             return ['tasa' => $tasa, 'origen' => self::reciente($momento) ? 'live' : 'last_known', 'momento' => $momento];
         }
@@ -114,8 +128,13 @@ class TipoDeCambio
         // La hora en que la fuente midió el mercado, no la de esta consulta: si la fuente se queda pegada, se nota
         $momento = rescue(fn () => Carbon::parse($r->json('data.fetched_at'))->setTimezone(config('app.timezone'))->min(now()), now(), false);
 
-        Cache::put(self::ULTIMO, $tasa, now()->addDays(7));
-        Cache::put(self::MOMENTO, $momento->toIso8601String(), now()->addDays(7));
+        // Se escribe por la misma caché con memoria para que lo leído antes en este pedido no quede viejo
+        Cache::memo()->put(self::ULTIMO, $tasa, now()->addDays(7));
+        // El otro lado se guarda en la misma lectura (nunca uno de una medición y otro de otra). Mueve los precios de
+        // la tienda: si no viene, o se aleja más de un 10 % del de cobrar, no se usa.
+        $venta = (float) $r->json('data.blue.sell', 0);
+        Cache::memo()->put(self::VENTA, $venta >= $tasa && $venta <= $tasa * 1.1 ? $venta : 0, now()->addDays(7));
+        Cache::memo()->put(self::MOMENTO, $momento->toIso8601String(), now()->addDays(7));
 
         return $tasa;
     }

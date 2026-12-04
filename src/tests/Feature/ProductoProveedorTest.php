@@ -99,4 +99,21 @@ class ProductoProveedorTest extends TestCase
         $this->assertSame(30.0, MargenProveedor::enUsd('producto_apple', 'AirPods Pro'));
         $this->assertSame(40.0, MargenProveedor::enUsd('producto_apple', 'AirPods Max'));
     }
+
+    public function test_el_tipo_de_cambio_se_lee_una_vez_y_no_una_por_cada_precio(): void
+    {
+        $lecturas = 0;
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Cache\Events\CacheHit::class, function ($e) use (&$lecturas) { $lecturas += (int) ($e->key === 'tc.blue.ultimo'); });
+
+        foreach (['Negro', 'Blanco', 'Azul'] as $color) {
+            $c = Celular::create([
+                'modelo' => 'iPhone 16', 'marca' => 'iphone', 'capacidad' => '128 GB', 'color' => $color, 'estado_imei' => 'libre', 'procedencia' => 'EEUU',
+                'es_proveedor' => true, 'proveedor' => 'Apple Land', 'costo_usd' => 730, 'estado' => 'disponible', 'condicion' => 'Nuevo',
+            ]);
+            $this->assertEqualsWithDelta((730 + 60) * self::TASA, $c->precio_venta, 0.01);
+            $this->assertEqualsWithDelta(730 * self::TASA, $c->precio_costo, 0.01);
+        }
+
+        $this->assertSame(1, $lecturas); // seis precios, una sola lectura de la tasa guardada
+    }
 }

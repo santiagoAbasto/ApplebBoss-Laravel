@@ -30,7 +30,7 @@ final class Colores
      */
     private const SINONIMOS = [
         'silver' => ['Plata'], 'starlight' => ['Blanco estelar'], 'midnight' => ['Medianoche'],
-        'cosmic' => ['Naranja cósmico'], 'deep' => ['Azul profundo'],
+        'cosmic' => ['Naranja cósmico'], 'deep' => ['Azul profundo'], 'desert' => ['Titanio color desierto'],
         'vino' => ['Borgoña'], 'borbona' => ['Borgoña'], 'burgundy' => ['Borgoña'],
         'azul' => ['Glaciar', 'Ultramarino'], 'blue' => ['Azul', 'Glaciar', 'Ultramarino'],
         'teal' => ['Verde azulado'], 'sage' => ['Salvia'], 'verde' => ['Salvia'],

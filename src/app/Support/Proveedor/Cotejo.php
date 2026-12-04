@@ -24,7 +24,7 @@ final class Cotejo
             $porClave[$k][] = $it;
         }
 
-        $tasa = TipoDeCambio::bobPorUsdt();
+        $tasa = TipoDeCambio::bobPorDolar();
         $items = [];
         $filas = [];
         $nuevos = 0;

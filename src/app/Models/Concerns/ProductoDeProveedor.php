@@ -8,8 +8,8 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 
 /**
  * Productos «de proveedor» (consignación): no son nuestro capital. El costo y el margen van EN DÓLARES; el precio
- * y el costo en Bs se calculan al vuelo con el dólar paralelo, así el margen (p. ej. 60 USD) no se mueve si sube el
- * dólar. En los productos propios (es_proveedor=false) no cambia nada: devuelve lo que está guardado en Bs.
+ * y el costo en Bs se calculan al vuelo con el dólar paralelo (lo que cuesta comprar un dólar: el número que muestra
+ * dolarbluebolivia.click), así el margen (p. ej. 60 USD) no se mueve si sube el dólar. En los productos propios (es_proveedor=false) no cambia nada: devuelve lo que está guardado en Bs.
  * Cada modelo que lo usa define `const TIPO_INVENTARIO` (celular, computadora, producto_apple, producto_general).
  */
 trait ProductoDeProveedor
@@ -33,7 +33,7 @@ trait ProductoDeProveedor
     {
         return Attribute::make(
             get: fn ($value) => $this->es_proveedor && $this->costo_usd !== null
-                ? round(((float) $this->costo_usd + $this->margenVigenteUsd()) * TipoDeCambio::bobPorUsdt(), 2)
+                ? round(((float) $this->costo_usd + $this->margenVigenteUsd()) * TipoDeCambio::bobPorDolar(), 2)
                 : ($value === null ? null : (float) $value),
         );
     }
@@ -43,7 +43,7 @@ trait ProductoDeProveedor
     {
         return Attribute::make(
             get: fn ($value) => $this->es_proveedor && $this->costo_usd !== null
-                ? round((float) $this->costo_usd * TipoDeCambio::bobPorUsdt(), 2)
+                ? round((float) $this->costo_usd * TipoDeCambio::bobPorDolar(), 2)
                 : ($value === null ? null : (float) $value),
         );
     }
