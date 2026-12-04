@@ -27,6 +27,7 @@ class ModeloReferencia extends Model
         'activo'                => 'boolean',
         'foto_meta'             => 'array',
         'foto_actualizada_at'   => 'datetime',
+        'fotos_colores'         => 'array',
     ];
 
     public function publicaciones(): HasMany
@@ -45,6 +46,26 @@ class ModeloReferencia extends Model
         $ruta = $variante === 'detalle' ? ($this->foto_detalle ?: $this->foto_card) : $this->foto_card;
 
         return $ruta ? asset('storage/' . $ruta) : null;
+    }
+
+    /** La foto de cada color que tiene imagen oficial, con el nombre del color tal como lo muestra la ficha: {color: URL}. */
+    public function urlsFotosColores(): array
+    {
+        $fotos = $this->fotos_colores ?? [];
+
+        return collect($this->specs['colores_disponibles'] ?? [])
+            ->filter(fn ($color) => isset($fotos[Str::slug($color)]))
+            ->mapWithKeys(fn ($color) => [$color => asset('storage/' . $fotos[Str::slug($color)]['ruta'])])
+            ->all();
+    }
+
+    /** El color de la foto del modelo, cuando esa foto es la imagen oficial de uno de sus colores: es el que se ve marcado al abrir. */
+    public function colorDeLaFoto(): ?string
+    {
+        $origen = $this->foto_meta['nombre'] ?? null;
+
+        return $origen === null ? null : collect($this->specs['colores_disponibles'] ?? [])
+            ->first(fn ($color) => ($this->fotos_colores[Str::slug($color)]['origen'] ?? null) === $origen);
     }
 
     /** Medidas (y cámaras, en celulares) para dibujar la ilustración a escala mientras no haya foto. */

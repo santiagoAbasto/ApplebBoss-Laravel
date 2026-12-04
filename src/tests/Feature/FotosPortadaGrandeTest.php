@@ -68,6 +68,27 @@ class FotosPortadaGrandeTest extends TestCase
         $this->assertSame([], $this->heroDeLaTienda()['settings']['pantallas']);
     }
 
+    public function test_las_copias_se_rehacen_desde_el_original_sin_volver_a_subir_la_foto(): void
+    {
+        Storage::fake('public');
+        $hero = $this->hero();
+        $this->actingAs(User::factory()->create(['rol' => 'admin']))
+            ->post(route('admin.home-builder.pantallas.subir', [$hero, 'mac']), ['foto' => UploadedFile::fake()->image('mac.jpg', 2600, 1734)])
+            ->assertSessionHasNoErrors();
+        $antes = $hero->fresh()->settings['pantallas']['mac'];
+
+        $this->artisan('portada:rehacer-fotos')->expectsOutputToContain('rehechas: 1')->assertSuccessful();
+
+        $p = $hero->fresh()->settings['pantallas']['mac'];
+        $this->assertSame([$antes['original'], $antes['nombre']], [$p['original'], $p['nombre']]);
+        $this->assertNotSame($antes['grande'], $p['grande']); // nombre nuevo: Cloudflare no sirve la copia anterior
+        Storage::disk('public')->assertExists([$p['original'], $p['grande'], $p['chica']]);
+        Storage::disk('public')->assertMissing([$antes['grande'], $antes['chica']]);
+        $this->assertSame(2000, getimagesize(Storage::disk('public')->path($p['grande']))[0]);
+        $this->assertSame(1024, getimagesize(Storage::disk('public')->path($p['chica']))[0]);
+        $this->assertSame('/storage/' . $p['grande'], $this->heroDeLaTienda()['settings']['pantallas']['mac']['grande']);
+    }
+
     public function test_rechaza_fotos_chicas_otras_secciones_y_categorias_que_no_existen(): void
     {
         Storage::fake('public');

@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\CatalogoPublicacion;
 use App\Services\ImagenProductoService;
+use App\Services\PortadaOficialService;
 use Illuminate\Console\Command;
 use Illuminate\Http\UploadedFile;
 
@@ -64,14 +65,17 @@ class CargarFotosDeFichas extends Command
             $pub = CatalogoPublicacion::with('imagenes')->where('slug', $slug)->first();
             $deLaCarpeta = fn ($img) => preg_match('/^' . preg_quote($slug, '/') . '(-\d+)?\.(' . implode('|', self::EXTENSIONES) . ')$/i', (string) $img->nombre_original);
 
-            if ($pub->imagenes->contains(fn ($img) => ! $deLaCarpeta($img))) {
+            // La portada oficial (PortadaOficialService) no es una foto del panel: no frena la carga ni se quita
+            $oficial = fn ($img) => str_starts_with((string) $img->nombre_original, PortadaOficialService::PREFIJO);
+
+            if ($pub->imagenes->contains(fn ($img) => ! $deLaCarpeta($img) && ! $oficial($img))) {
                 $delPanel[] = $slug; // ya tiene fotos subidas en el panel: no se mezclan
 
                 continue;
             }
 
             if ($this->option('reemplazar')) {
-                foreach ($pub->imagenes->filter(fn ($img) => ! in_array($img->nombre_original, $lista, true)) as $vieja) {
+                foreach ($pub->imagenes->filter(fn ($img) => ! in_array($img->nombre_original, $lista, true) && ! $oficial($img)) as $vieja) {
                     $this->line("  quitar  {$slug}: {$vieja->nombre_original}");
                     $simulado || $servicio->eliminar($vieja);
                     $quitadas++;

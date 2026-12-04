@@ -71,6 +71,13 @@ class FotoModeloService
         Storage::disk('public')->delete($anteriores);
     }
 
+    /** La foto de un color del modelo, con el mismo tamaño y encuadre que la del modelo. Devuelve su ruta (null si no se pudo leer). */
+    public function guardarColor(ModeloReferencia $modelo, string $color, string $ruta): ?string
+    {
+        return $this->variantesDesdePath($ruta, (string) mime_content_type($ruta), "modelos/{$modelo->slug}/colores",
+            $color . '-' . Str::lower(Str::random(8)), ['card' => self::VARIANTES['card']], encuadrar: true)['card'] ?? null;
+    }
+
     private function rutas(ModeloReferencia $modelo): array
     {
         return array_values(array_filter([$modelo->foto_original, $modelo->foto_card, $modelo->foto_detalle]));

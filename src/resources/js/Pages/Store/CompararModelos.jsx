@@ -2,6 +2,7 @@ import { Link, router } from '@inertiajs/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import StoreLayout, { StoreContainer, money, useWhatsApp } from '@/Layouts/StoreLayout';
 import ModeloVisual from '@/Components/Store/ModeloVisual';
+import ColoresModelo, { useColorModelo } from '@/Components/Store/ColoresModelo';
 import {
   LIMITE_LISTA, clave, conMayuscula, esencialesDe, formatoDe, noTiene, partesDe, partir, seccionesComparativa,
 } from '@/Components/Store/comparativa';
@@ -157,6 +158,7 @@ function CabeceraModelo({ modelo, tipo, altoMaximo, grupos, enTienda, ocupados, 
   const colores = specs.colores_disponibles ?? [];
   const capacidades = specs.capacidades_disponibles ?? [];
   const waUrl = wa.enabled ? wa.url(`${wa.saludo} busco un ${modelo.nombre}. ¿Lo pueden conseguir?`) : null;
+  const { elegido, elegir, conFoto } = useColorModelo(modelo);
 
   return (
     <div className="flex min-w-0 snap-start flex-col">
@@ -164,7 +166,7 @@ function CabeceraModelo({ modelo, tipo, altoMaximo, grupos, enTienda, ocupados, 
         etiqueta={`Cambiar el ${modelo.nombre} por otro modelo`} />
 
       <div className="relative mt-4">
-        <ModeloVisual modelo={modelo} tipo={tipo} altoMaximo={altoMaximo} className="aspect-[5/6] w-full rounded-3xl" />
+        <ModeloVisual modelo={conFoto} tipo={tipo} altoMaximo={altoMaximo} className="aspect-[5/6] w-full rounded-3xl" />
         {onQuitar && (
           <button type="button" onClick={onQuitar} aria-label={`Quitar el ${modelo.nombre} de la comparación`} title="Quitar de la comparación"
             className="absolute right-2.5 top-2.5 grid h-9 w-9 place-items-center rounded-full bg-white/90 shadow-sm ring-1 ring-black/5 transition-colors hover:bg-white"
@@ -179,15 +181,11 @@ function CabeceraModelo({ modelo, tipo, altoMaximo, grupos, enTienda, ocupados, 
         {modelo.nombre}
       </h2>
       {colores.length > 0 && (
-        <div className="mt-2.5 flex flex-wrap items-center gap-x-1.5 gap-y-1">
-          <ul className="flex flex-wrap gap-1.5" aria-label={`Colores: ${colores.join(', ')}`}>
-            {colores.map((c) => (
-              <li key={c} title={c}><Muestra color={c} modelo={modelo.nombre} className="h-4 w-4" /></li>
-            ))}
-          </ul>
-          <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
-            {colores.length} {colores.length === 1 ? 'color' : 'colores'}
-          </span>
+        <div className="mt-1.5 min-w-0">
+          <ColoresModelo modelo={modelo} elegido={elegido} onElegir={elegir} />
+          <p className="truncate text-xs font-medium" style={{ color: 'var(--text-secondary)' }} aria-live="polite">
+            {elegido ?? `${colores.length} ${colores.length === 1 ? 'color' : 'colores'}`}
+          </p>
         </div>
       )}
       {capacidades.length > 0 && (

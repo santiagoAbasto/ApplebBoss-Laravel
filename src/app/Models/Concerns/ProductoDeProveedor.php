@@ -28,13 +28,26 @@ trait ProductoDeProveedor
             : MargenProveedor::enUsd(static::TIPO_INVENTARIO, $this->nombreParaMargen());
     }
 
+    /**
+     * Una unidad con margen propio nace de un precio que el dueño fijó en Bs (5.100, 8.300): el paralelo la mueve de a
+     * Bs 50, no al centavo, para que la tienda no muestre 5.092 donde él anotó 5.100.
+     */
+    public const PASO_PRECIO_BS = 50;
+
     /** Precio de venta en Bs. Proveedor: (costo + margen) USD × paralelo. Propio: lo guardado. */
     protected function precioVenta(): Attribute
     {
         return Attribute::make(
-            get: fn ($value) => $this->es_proveedor && $this->costo_usd !== null
-                ? round(((float) $this->costo_usd + $this->margenVigenteUsd()) * TipoDeCambio::bobPorDolar(), 2)
-                : ($value === null ? null : (float) $value),
+            get: function ($value) {
+                if (! $this->es_proveedor || $this->costo_usd === null) {
+                    return $value === null ? null : (float) $value;
+                }
+                $bs = ((float) $this->costo_usd + $this->margenVigenteUsd()) * TipoDeCambio::bobPorDolar();
+
+                return $this->margen_usd !== null
+                    ? round($bs / self::PASO_PRECIO_BS) * self::PASO_PRECIO_BS
+                    : round($bs, 2);
+            },
         );
     }
 

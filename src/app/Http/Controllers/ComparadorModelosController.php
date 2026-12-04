@@ -136,6 +136,8 @@ class ComparadorModelosController extends Controller
             'anio'     => $m->anio,
             'etiqueta' => self::grupo($m),
             'imagen'   => $m->urlFoto('card'),
+            'fotos_colores' => $m->urlsFotosColores(),
+            'color_foto'    => $m->colorDeLaFoto(),
             'specs'    => $m->specs ?? [],
             'visual'   => $m->visual(),
             'oferta'   => $ofertas[$m->id] ?? null,

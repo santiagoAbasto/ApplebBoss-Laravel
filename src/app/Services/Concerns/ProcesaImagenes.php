@@ -130,12 +130,16 @@ trait ProcesaImagenes
         $maxX = min($w - 1, $maxX + $paso); $maxY = min($h - 1, $maxY + $paso);
         $cw = $maxX - $minX + 1; $ch = $maxY - $minY + 1;
 
-        // Lienzo cuadrado: el contenido ocupa (1 - 2*margen) del lado, centrado. Fondo transparente.
+        // Lienzo cuadrado: el contenido ocupa (1 - 2*margen) del lado, centrado. Fondo: transparente si la foto lo
+        // era; si tenía un fondo liso, ese mismo color (un cuadro entero: sin franjas transparentes, que WhatsApp y
+        // Meta pintan de negro).
         $lado = (int) ceil(max($cw, $ch) / max(0.5, 1 - 2 * $margen));
         $dst = imagecreatetruecolor($lado, $lado);
         imagealphablending($dst, false);
         imagesavealpha($dst, true);
-        imagefilledrectangle($dst, 0, 0, $lado, $lado, imagecolorallocatealpha($dst, 255, 255, 255, 127));
+        imagefilledrectangle($dst, 0, 0, $lado, $lado, $porAlpha
+            ? imagecolorallocatealpha($dst, 255, 255, 255, 127)
+            : imagecolorallocate($dst, $bg[0], $bg[1], $bg[2]));
         imagecopy($dst, $src, (int) round(($lado - $cw) / 2), (int) round(($lado - $ch) / 2), $minX, $minY, $cw, $ch);
 
         return $dst;

@@ -15,6 +15,15 @@ class CatalogoPublicacion extends Model
 
     protected static function booted(): void
     {
+        // Una ficha nueva nace con su portada: la oficial de su modelo y color o, si no hay, la que ya tuvo ese producto
+        static::created(function (self $pub) {
+            try {
+                app(\App\Services\PortadaOficialService::class)->ponerEnFicha($pub);
+            } catch (\Throwable $e) {
+                report($e); // un alta nunca falla por la portada
+            }
+        });
+
         // Una ficha que cambia de enlace deja el anterior apuntando a ella: la tienda responde 301 a la de hoy, no un 404
         static::updated(function (self $pub) {
             if (! $pub->wasChanged('slug')) {

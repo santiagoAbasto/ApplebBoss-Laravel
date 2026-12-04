@@ -18,7 +18,8 @@ class ImagenProductoService
         'thumb'  => ['w' => 120, 'h' => 120, 'q' => 80],
         'card'   => ['w' => 600, 'h' => 600, 'q' => 85],
         'medium' => ['w' => 900, 'h' => 900, 'q' => 85],
-        'detail' => ['w' => 1200, 'h' => 1200, 'q' => 90],
+        // La lupa de la ficha amplía 2,2 veces esta copia; una foto más chica no se agranda
+        'detail' => ['w' => 2000, 'h' => 2000, 'q' => 90],
     ];
 
     // Tipos MIME aceptados
@@ -115,7 +116,8 @@ class ImagenProductoService
      */
     public function marcarPrincipal(CatalogoImagen $imagen): void
     {
-        CatalogoImagen::where('publicacion_id', $imagen->publicacion_id)
+        // Las demás, no ella: si ya era la principal, el update de abajo no escribe nada y la ficha quedaba sin principal
+        CatalogoImagen::where('publicacion_id', $imagen->publicacion_id)->where('id', '!=', $imagen->id)
             ->update(['es_principal' => false]);
         $imagen->update(['es_principal' => true]);
     }

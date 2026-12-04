@@ -80,6 +80,19 @@ class CargarFotosDeFichasTest extends TestCase
         $this->assertSame(['iphone-15-pro-256-gb-titanio-blanco-esim-2.png'], $sinFoto->imagenes()->pluck('nombre_original')->all());
     }
 
+    public function test_la_portada_oficial_no_cuenta_como_foto_del_panel_ni_se_quita(): void
+    {
+        $ficha = $this->ficha('iphone-16-128-gb-negro');
+        $ficha->imagenes()->create(['nombre_original' => 'portada-oficial-iphone-16-finish-select-202409-black.webp', 'ruta_original' => 'catalogo/oficial.webp', 'orden' => 0, 'es_principal' => true]);
+        $this->foto('iphone-16-128-gb-negro.png');
+
+        $this->artisan('catalogo:cargar-fotos-fichas', ['carpeta' => $this->carpeta, '--reemplazar' => true])
+            ->expectsOutputToContain('Subidas: 1 · ya estaban: 0 · quitadas: 0')->assertSuccessful();
+
+        $this->assertSame(['portada-oficial-iphone-16-finish-select-202409-black.webp', 'iphone-16-128-gb-negro.png'], $ficha->imagenes()->pluck('nombre_original')->all());
+        $this->assertTrue((bool) $ficha->imagenes()->first()->es_principal, 'la portada oficial sigue de principal');
+    }
+
     public function test_en_produccion_sin_confirmar_no_sube_nada(): void
     {
         $ficha = $this->ficha('macbook-air-15-m4-256-gb-plata');

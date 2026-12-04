@@ -3,7 +3,7 @@ import StoreLayout, { StoreContainer, money, useStoreCart, useWhatsApp } from '@
 import ModeloVisual from '@/Components/Store/ModeloVisual';
 import ProductCard from '@/Components/Store/ProductCard';
 import { FichaTecnica } from '@/Components/Store/fichaTecnica';
-import { esClaro, tonoDe } from '@/Components/Store/tonosColor';
+import ColoresModelo, { useColorModelo } from '@/Components/Store/ColoresModelo';
 import { ArrowRight, ChevronDown, ChevronRight, GitCompare, MessageCircle } from '@/Components/Store/Icons';
 
 // La página permanente de un modelo (/iphone/iphone-15-pro-max). La ficha técnica sale de la base de modelos de
@@ -77,6 +77,7 @@ function ModeloContenido({ modelo, familia, products = [], comparar, otros = [],
   const colores = modelo.specs.colores_disponibles ?? [];
   const capacidades = modelo.specs.capacidades_disponibles ?? [];
   const accesorio = familia.tipo === 'producto_general';
+  const { elegido, elegir, conFoto } = useColorModelo(modelo);
 
   return (
     <StoreContainer>
@@ -90,7 +91,7 @@ function ModeloContenido({ modelo, familia, products = [], comparar, otros = [],
 
       <section className="grid items-center gap-8 pb-12 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:gap-12">
         {/* En celulares va primero el título con el precio y después la imagen */}
-        <ModeloVisual modelo={modelo} tipo={familia.tipo} className="order-2 mx-auto aspect-[5/6] w-full max-w-[280px] rounded-3xl md:order-1 md:max-w-[420px]" />
+        <ModeloVisual modelo={conFoto} tipo={familia.tipo} className="order-2 mx-auto aspect-[5/6] w-full max-w-[280px] rounded-3xl md:order-1 md:max-w-[420px]" />
 
         <div className="order-1 min-w-0 md:order-2">
           <p className="text-xs font-bold" style={{ color: 'var(--ab-periwinkle)' }}>{modelo.etiqueta ?? modelo.anio}</p>
@@ -99,17 +100,16 @@ function ModeloContenido({ modelo, familia, products = [], comparar, otros = [],
           </h1>
 
           {colores.length > 0 && (
-            <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1">
-              <ul className="flex flex-wrap gap-1.5" aria-label={`Colores: ${colores.join(', ')}`}>
-                {colores.map((c) => {
-                  const tono = tonoDe(c, modelo.nombre);
-                  return tono && (
-                    <li key={c} title={c} className="h-5 w-5 rounded-full"
-                      style={{ background: tono, boxShadow: `inset 0 0 0 1px ${esClaro(tono) ? 'rgba(1,20,70,0.22)' : 'rgba(0,0,0,0.10)'}` }} />
-                  );
-                })}
-              </ul>
-              <span className="text-sm" style={{ color: 'var(--text-secondary)' }}>{colores.join(' · ')}</span>
+            <div className="mt-3 min-w-0">
+              <ColoresModelo modelo={modelo} elegido={elegido} onElegir={elegir} grande />
+              <p className="mt-0.5 text-sm" style={{ color: 'var(--text-secondary)' }}>
+                {colores.map((c, i) => (
+                  <span key={c}>
+                    {i > 0 && ' · '}
+                    <span style={c === elegido ? { color: 'var(--text-primary)', fontWeight: 700 } : undefined}>{c}</span>
+                  </span>
+                ))}
+              </p>
             </div>
           )}
           {capacidades.length > 0 && (

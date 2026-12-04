@@ -55,7 +55,8 @@ class ProductoProveedorTest extends TestCase
         ]);
 
         $this->assertSame(90.0, $c->margenVigenteUsd());
-        $this->assertEqualsWithDelta((730 + 90) * self::TASA, $c->precio_venta, 0.01);
+        // Con margen propio el precio va de a Bs 50 (ProductoDeProveedor::PASO_PRECIO_BS)
+        $this->assertSame(round((730 + 90) * self::TASA / 50) * 50, $c->precio_venta);
     }
 
     public function test_el_apple_watch_de_proveedor_gana_30_y_el_ipad_40(): void

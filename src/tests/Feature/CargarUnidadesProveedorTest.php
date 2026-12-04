@@ -118,7 +118,10 @@ class CargarUnidadesProveedorTest extends TestCase
         $this->assertSame(8300.0, $c->fresh()->precio_venta);
         $this->assertSame(7648.2, $c->fresh()->precio_costo);
         Cache::memo()->put('tc.blue.ultimo', 13.0); // como lo escribe TipoDeCambio::actualizar(): por la caché con memoria
-        $this->assertSame(8887.97, $c->fresh()->precio_venta);
+        $this->assertSame(8900.0, $c->fresh()->precio_venta);     // 8.887,97: el precio de una unidad suelta se mueve de a Bs 50
+        Cache::memo()->put('tc.blue.ultimo', 12.12);               // el paralelo baja dos centavos: sigue el precio que anotó el dueño
+        $this->assertSame(8300.0, $c->fresh()->precio_venta);     // y no 8.286,32
+        Cache::memo()->put('tc.blue.ultimo', 13.0);
         $this->assertSame(8190.0, $c->fresh()->precio_costo);
         // La que no trajo costo sigue a precio fijo
         $this->assertSame(3400.0, Celular::where('modelo', 'iPhone 13')->sole()->precio_venta);

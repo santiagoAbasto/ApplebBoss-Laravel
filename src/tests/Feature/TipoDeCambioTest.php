@@ -62,7 +62,7 @@ class TipoDeCambioTest extends TestCase
         $this->assertSame(12.04, TipoDeCambio::bobPorUsdt(), 'cobrar en USDT sigue con el lado compra');
 
         $celular = new \App\Models\Celular(['es_proveedor' => true, 'costo_usd' => 1050, 'margen_usd' => 29.08]);
-        $this->assertSame(13046.08, $celular->precio_venta);
+        $this->assertSame(13050.0, $celular->precio_venta); // 13.046,08 de a Bs 50; con el lado de cobrar (12,04) daría 13.000
         $this->assertSame(12694.5, $celular->precio_costo);
 
         // Si ese lado no viene o no tiene sentido, no mueve los precios: vale el de cobrar

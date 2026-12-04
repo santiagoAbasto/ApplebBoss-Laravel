@@ -23,10 +23,13 @@ class ImagenPortadaService
     /** Las categorías de la portada grande (las mismas claves que HeroMac.jsx). */
     public const CLAVES = ['iphone' => 'iPhone', 'mac' => 'Mac', 'apple' => 'Más Apple', 'myskin' => 'MYSKIN'];
 
-    /** La ventana de la MacBook es 3:2; la chica sirve para el Dock, el fondo, el destacado y los celulares. */
+    /**
+     * La ventana de la MacBook es 3:2; la chica sirve para el Dock, el fondo, el destacado y los celulares. La ventana
+     * mide hasta unos 600 px en pantalla: 2000 la cubre en las pantallas más densas. Si cambian, `portada:rehacer-fotos`.
+     */
     public const VARIANTES = [
-        'grande' => ['w' => 1500, 'h' => 1000, 'q' => 82],
-        'chica'  => ['w' => 760, 'h' => 507, 'q' => 78],
+        'grande' => ['w' => 2000, 'h' => 1334, 'q' => 90],
+        'chica'  => ['w' => 1024, 'h' => 683, 'q' => 85],
     ];
 
     public const MAX_KB = 10240;
@@ -62,6 +65,41 @@ class ImagenPortadaService
         $hero->forceFill(['settings' => $settings])->save();
 
         Storage::disk('public')->delete($anteriores);
+    }
+
+    /**
+     * Rehace la grande y la chica de cada foto cargada desde su original guardado, con las medidas de arriba (nadie
+     * tiene que volver a subir nada). El original no se toca. Devuelve cuántas rehízo.
+     */
+    public function regenerar(HomeSection $hero): int
+    {
+        $disco = Storage::disk('public');
+        $settings = $hero->settings ?? [];
+        $anteriores = [];
+        $hechas = 0;
+
+        foreach ($settings['pantallas'] ?? [] as $clave => $p) {
+            if (empty($p['original']) || ! $disco->exists($p['original'])) {
+                continue;
+            }
+            $variantes = $this->variantesDesdePath($disco->path($p['original']), $disco->mimeType($p['original']) ?: 'image/jpeg',
+                "portada/hero/{$clave}", Str::uuid()->toString(), self::VARIANTES);
+            if (! isset($variantes['grande'], $variantes['chica'])) {
+                $disco->delete(array_values($variantes));
+
+                continue;
+            }
+            array_push($anteriores, $p['grande'] ?? null, $p['chica'] ?? null);
+            $settings['pantallas'][$clave] = ['grande' => $variantes['grande'], 'chica' => $variantes['chica']] + $p;
+            $hechas++;
+        }
+
+        if ($hechas) {
+            $hero->forceFill(['settings' => $settings])->save();
+            $disco->delete(array_values(array_filter($anteriores)));
+        }
+
+        return $hechas;
     }
 
     /** Vuelve a la foto que trae la tienda. */
