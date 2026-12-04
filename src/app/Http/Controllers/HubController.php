@@ -6,6 +6,7 @@ use App\Models\CatalogoPublicacion;
 use App\Models\Faq;
 use App\Support\Catalogo\OrdenModelo;
 use App\Support\Seo;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Collection;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -20,12 +21,12 @@ class HubController extends Controller
         $usados   = OrdenModelo::aplicar($all->where('category', 'celulares')->whereIn('condition', \App\Models\CatalogoPublicacion::USADAS));
         $myskin   = $all->where('is_myskin', true)->take(4)->values();
 
-        $modelos = $nuevos->merge($usados)
-            ->pluck('name')
-            ->map(fn ($n) => preg_match('/(iPhone\s+\d+(?:\s+\w+)*)/i', $n, $m) ? $m[1] : null)
-            ->filter()
-            ->unique()
-            ->sort()
+        // Los modelos con equipos hoy, cada uno a su página. Antes eran títulos recortados («…256 GB Borgo») que
+        // llevaban a una búsqueda: Google rastreaba unas 50 búsquedas en vez de las páginas de modelo.
+        $deIphone = ComparadorModelosController::modelosDe('iphone');
+        $conStock = ComparadorModelosController::ofertas($deIphone, ComparadorModelosController::FAMILIAS['iphone']['categoria']);
+        $modelos  = $deIphone->filter(fn ($m) => isset($conStock[$m->id]))
+            ->map(fn ($m) => ['nombre' => $m->nombre, 'url' => route('store.modelo', ['iphone', $m->slug])])
             ->values();
 
         return Inertia::render('Store/Hubs/IPhone', [
@@ -103,11 +104,18 @@ class HubController extends Controller
      * La página permanente de un modelo (/iphone/iphone-15-pro-max): su ficha técnica de la base de modelos y, del
      * inventario, lo que hay hoy con su precio. Sigue en pie aunque el modelo se quede sin stock.
      */
-    public function modelo(string $familia, string $slug): Response
+    public function modelo(string $familia, string $slug): Response|RedirectResponse
     {
         $config  = ComparadorModelosController::FAMILIAS[$familia];
         $modelos = ComparadorModelosController::modelosDe($familia);
-        $modelo  = $modelos->firstWhere('slug', $slug) ?? abort(404);
+        $modelo  = $modelos->firstWhere('slug', $slug);
+        if (! $modelo) {
+            // Un modelo que se sacó de la lista tuvo su página: 301 a su familia, no un 404 (Search Console: /iphone/iphone-16e)
+            return ComparadorModelosController::modelosDe($familia, soloVisibles: false)->contains('slug', $slug)
+                ? redirect($config['volver']['url'] ?? "/{$familia}", 301)
+                : abort(404);
+        }
+        $products = $this->publicaciones($modelo->id)->where('available', true)->values();
         $ofertas = ComparadorModelosController::ofertas($modelos, $config['categoria']);
         $ficha   = ComparadorModelosController::ficha($modelo, $ofertas);
         $oferta  = $ficha['oferta'];
@@ -123,7 +131,8 @@ class HubController extends Controller
         app(Seo::class)->context([
             'titulo'      => $titulo,
             'seo_title'   => Seo::tituloDeModelo($modelo->nombre, $oferta['desde'] ?? null),   // nunca más de 65 caracteres (Bing avisaba en 24 modelos)
-            'imagen'      => $ficha['imagen'],
+            // Sin foto propia del modelo, la de un equipo que hoy se vende (si no, Google y WhatsApp muestran el logo)
+            'imagen'      => $ficha['imagen'] ?? data_get($products->first(), 'images.0.url_card'),
             // Lo primero que se lee es lo que se busca: el precio en Bolivia (Google corta cerca de los 155 caracteres)
             'descripcion' => collect([
                 $oferta
@@ -149,7 +158,7 @@ class HubController extends Controller
                 'tipo'   => $config['tipo'],
                 'volver' => $config['volver'] ?? ['url' => "/{$familia}", 'nombre' => $config['nombre']],
             ],
-            'products' => $this->publicaciones($modelo->id)->where('available', true)->values(),
+            'products' => $products,
             'comparar' => route('store.compare.modelos', ['familia' => $familia, 'modelos' => $modelo->slug]),
             'otros'    => $otros->map(fn ($m) => [
                 'nombre'    => $m->nombre,

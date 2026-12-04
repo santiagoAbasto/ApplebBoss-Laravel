@@ -67,11 +67,11 @@ function IPhoneHubContent({ nuevos, usados, myskin, modelos, fichas = [], totalN
                     <div className="mx-auto max-w-6xl flex flex-wrap gap-2">
                         {modelos.map((m) => (
                             <Link
-                                key={m}
-                                href={`/catalogo?categoria=celulares&q=${encodeURIComponent(m)}`}
+                                key={m.url}
+                                href={m.url}
                                 className="rounded-full border border-gray-200 px-3 py-1 text-xs font-medium text-gray-600 hover:border-gray-900 hover:text-gray-900 transition-colors"
                             >
-                                {m}
+                                {m.nombre}
                             </Link>
                         ))}
                     </div>

@@ -114,10 +114,10 @@ class ComparadorModelosController extends Controller
     }
 
     /** Los modelos de una familia de FAMILIAS, en el orden en que se muestran. Lo usan la comparativa y la página de cada modelo. */
-    public static function modelosDe(string $familia): Collection
+    public static function modelosDe(string $familia, bool $soloVisibles = true): Collection
     {
         $config  = self::FAMILIAS[$familia];
-        $modelos = ModeloReferencia::delTipo($config['tipo'], soloVisibles: true);
+        $modelos = ModeloReferencia::delTipo($config['tipo'], soloVisibles: $soloVisibles);
         if ($config['familia'] !== null) {
             $modelos = $modelos->where('familia', $config['familia'])->values();
         }

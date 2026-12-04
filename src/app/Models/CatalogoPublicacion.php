@@ -13,6 +13,21 @@ class CatalogoPublicacion extends Model
 {
     protected $table = 'catalogo_publicaciones';
 
+    protected static function booted(): void
+    {
+        // Una ficha que cambia de enlace deja el anterior apuntando a ella: la tienda responde 301 a la de hoy, no un 404
+        static::updated(function (self $pub) {
+            if (! $pub->wasChanged('slug')) {
+                return;
+            }
+            DB::table('catalogo_slugs_anteriores')->where('slug', $pub->slug)->delete();
+            DB::table('catalogo_slugs_anteriores')->updateOrInsert(
+                ['slug' => $pub->getOriginal('slug')],
+                ['publicacion_id' => $pub->id, 'created_at' => now()],
+            );
+        });
+    }
+
     protected $fillable = [
         'producto_tipo',
         'producto_id',

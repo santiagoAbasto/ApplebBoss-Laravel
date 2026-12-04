@@ -15,6 +15,7 @@ use App\Models\StoreService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -256,6 +257,12 @@ class PublicCatalogController extends Controller
 
         // Un equipo vendido o despublicado: 301 a la página de su modelo (que sigue en pie), no un 404 (GSC: 9 así)
         if (! $pub) {
+            // El enlace anterior de una ficha que cambió de nombre: 301 a la ficha de hoy
+            $anterior = DB::table('catalogo_slugs_anteriores')->where('slug', $slug)->value('publicacion_id');
+            if ($anterior && ($actual = CatalogoPublicacion::publicadoAhora()->whereKey($anterior)->value('slug'))) {
+                return redirect('/productos/' . $actual, 301);
+            }
+
             return ($destino = self::paginaDelModelo($slug)) ? redirect($destino, 301) : abort(404);
         }
 
@@ -451,7 +458,10 @@ class PublicCatalogController extends Controller
      */
     public static function paginaDelModelo(string $slug): ?string
     {
-        $id = CatalogoPublicacion::where('slug', $slug)->value('modelo_referencia_id');
+        // Por la ficha que tiene ese enlace o que lo tuvo antes de cambiar de nombre
+        $id = CatalogoPublicacion::where('slug', $slug)
+            ->orWhere('id', DB::table('catalogo_slugs_anteriores')->where('slug', $slug)->value('publicacion_id') ?? 0)
+            ->value('modelo_referencia_id');
 
         $hallados = collect(HubController::FAMILIAS_CON_PAGINA)
             ->flatMap(fn ($familia) => ComparadorModelosController::modelosDe($familia)->map(fn ($m) => [$familia, $m]))

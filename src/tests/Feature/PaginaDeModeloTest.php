@@ -133,6 +133,38 @@ class PaginaDeModeloTest extends TestCase
         $this->get('/productos/mando-dualshock-4-dragon-ball')->assertNotFound();
     }
 
+    public function test_una_ficha_que_cambia_de_enlace_deja_el_anterior_redirigiendo_a_ella(): void
+    {
+        $pub = $this->publicar('iphone-14-plus');
+        $pub->update(['slug' => 'oferta-de-la-semana']);
+        $this->get('/productos/iphone-14-plus-128gb-azul')->assertStatus(301)->assertRedirect('/productos/oferta-de-la-semana');
+
+        // Si vuelve a su enlace de antes, ese deja de ser «anterior» (no se redirige a sí misma) y el otro pasa a serlo
+        $pub->update(['slug' => 'iphone-14-plus-128gb-azul']);
+        $this->get('/productos/iphone-14-plus-128gb-azul')->assertOk();
+        $this->get('/productos/oferta-de-la-semana')->assertStatus(301)->assertRedirect('/productos/iphone-14-plus-128gb-azul');
+
+        // Vendida o despublicada: su enlace anterior va a la página de su modelo, aunque no lo nombre
+        $pub->update(['publicado' => false]);
+        $this->get('/productos/oferta-de-la-semana')->assertStatus(301)->assertRedirect('/iphone/iphone-14-plus');
+    }
+
+    public function test_un_modelo_retirado_redirige_301_a_su_familia(): void
+    {
+        ModeloReferencia::where('slug', 'iphone-14-plus')->update(['activo' => false]);
+
+        $this->get('/iphone/iphone-14-plus')->assertStatus(301)->assertRedirect('/iphone');
+        $this->get('/mac/iphone-14-plus')->assertNotFound();
+    }
+
+    public function test_el_hub_de_iphone_enlaza_cada_modelo_con_stock_a_su_pagina(): void
+    {
+        $this->publicar('iphone-14-plus');
+
+        $this->get('/iphone')->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('modelos', [['nombre' => 'iPhone 14 Plus', 'url' => route('store.modelo', ['iphone', 'iphone-14-plus'])]]));
+    }
+
     public function test_el_sitemap_llms_y_el_hub_enlazan_las_paginas_de_los_modelos(): void
     {
         $sitemap = $this->get('/sitemap.xml')->assertOk()->getContent();
