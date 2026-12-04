@@ -144,9 +144,9 @@ class FeedCatalogo
             return $inventario->marca === 'iphone' ? 'Apple' : Str::title((string) $inventario->marca);
         }
 
-        // Equipos (no accesorios genéricos) cuyo nombre ya dice qué Apple son
+        // Equipos (no accesorios genéricos) cuyo nombre ya dice qué Apple son. Sin distinguir mayúsculas: la ficha puede decir «Apple Tv 4k»
         if ($pub->producto_tipo !== 'producto_general'
-            && preg_match('/\b(iPhone|iPad|iMac|MacBook|Mac mini|Mac Studio|AirPods|AirTag|Apple Watch|Apple TV|Apple Pencil)\b/u', (string) $pub->titulo)) {
+            && preg_match('/\b(iPhone|iPad|iMac|MacBook|Mac mini|Mac Studio|AirPods|AirTag|Apple Watch|Apple TV|Apple Pencil|Magic Mouse|Magic Keyboard|Magic Trackpad)\b/iu', (string) $pub->titulo)) {
             return 'Apple';
         }
 

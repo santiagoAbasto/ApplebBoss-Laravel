@@ -110,6 +110,28 @@ class MetaCatalogoYTableroTest extends TestCase
         $this->assertSame(['sin foto' => 1, 'vendido o sin unidades' => 1], $feed->excluidos);
     }
 
+    public function test_un_equipo_apple_entra_con_su_marca_aunque_el_titulo_venga_en_minusculas(): void
+    {
+        // Así están escritos en la tienda: quedaban fuera del feed por «sin marca»
+        foreach (['Apple Tv 4k 64 GB', 'Magic Mouse (usb-c)'] as $titulo) {
+            $equipo = \App\Models\ProductoApple::create([
+                'modelo' => mb_strtoupper($titulo), 'capacidad' => '-', 'bateria' => '100', 'color' => 'NEGRO', 'procedencia' => 'X',
+                'precio_costo' => 900, 'precio_venta' => 1500, 'tiene_imei' => false, 'estado' => 'disponible', 'condicion' => 'Nuevo',
+            ]);
+            $pub = CatalogoPublicacion::create([
+                'producto_tipo' => 'producto_apple', 'producto_id' => $equipo->id, 'storefront' => 'APPLE_BOSS', 'publicado' => true,
+                'titulo' => $titulo, 'slug' => fake()->unique()->slug(3), 'resumen' => 'Disponible.', 'condicion' => 'Nuevo', 'categoria' => 'productos-apple',
+            ]);
+            $pub->imagenes()->create(['nombre_original' => 'f.jpg', 'ruta_original' => 'catalogo/f.jpg', 'ruta_detail' => 'catalogo/detail/f.webp', 'orden' => 0, 'es_principal' => true]);
+        }
+
+        $feed = new FeedCatalogo;
+        $filas = $feed->filas();
+
+        $this->assertSame([], $feed->excluidos);
+        $this->assertSame(['Apple', 'Apple'], array_column($filas, 'brand'));
+    }
+
     public function test_apartar_o_vender_una_unidad_unica_se_ve_en_la_lectura_siguiente(): void
     {
         $a = $this->celular();
