@@ -1,5 +1,5 @@
 import { Head, Link, usePage } from '@inertiajs/react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
     ArrowRight, BadgeCheck, Battery, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Cpu, DeliveryTruck, Factory,
     GitCompare, HardDrive, Layers, Link as Enlace, MapPin, Memory, MessageCircle, Package, Palette, ScreenSize, SecureBox, ShieldCheck,
@@ -20,23 +20,28 @@ const money = (v) =>
 // Marco blanco: las fotos de producto suelen tener fondo blanco y así no queda una franja dentro de un recuadro gris.
 // Desde tablet, el marco ocupa todo el alto de la caja de compra (las miniaturas van al costado): así los botones de
 // compra quedan siempre alineados con el final de la foto.
+const AUMENTO = 2.2; // cuánto agranda la lupa
 function PdpGallery({ product, className = '' }) {
     const nombreDeLaTienda = useNombreTienda();
     const images = product.images ?? [];
     const principalIdx = Math.max(images.findIndex((i) => i.es_principal), 0);
     const [active, setActive] = useState(principalIdx);
     // La lupa amplía la foto en el mismo marco (antes abría un modal oscuro aparte). null = apagada; si no, el punto
-    // del marco que se mira y el tamaño del marco, en px.
+    // del marco que se mira y el tamaño del marco, en px. Con el mouse es un círculo que sigue al puntero; con el dedo
+    // (`ampliada`) la foto entera se agranda dentro del marco y se mueve arrastrándola, sin círculo que la mano tape.
     const [lupa, setLupa] = useState(null);
-    const [fondo, setFondo] = useState('#FFFFFF');
+    const [fondos, setFondos] = useState({});
     const marco = useRef(null);
+    const pista = useRef(null);
     const tactil = useRef(false);
-    const touchStart = useRef(null);
     const conLupa = lupa !== null;
+    const ampliada = conLupa && lupa.tactil;
+    const fondo = fondos[active] ?? '#FFFFFF';
 
     // El marco toma el color de la esquina de la foto: si su fondo no es blanco puro (por ejemplo #F7F7F7), no se
     // nota el recuadro de la foto dentro del marco. Las fotos se sirven desde el mismo sitio, así que se pueden leer.
-    const ajustarFondo = (e) => {
+    const ajustarFondo = (e, idx) => {
+        let color = '#FFFFFF';
         try {
             const lienzo = document.createElement('canvas');
             lienzo.width = 8;
@@ -44,14 +49,35 @@ function PdpGallery({ product, className = '' }) {
             const ctx = lienzo.getContext('2d', { willReadFrequently: true });
             ctx.drawImage(e.currentTarget, 0, 0, 8, 8);
             const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
-            setFondo(a > 250 && r > 200 && g > 200 && b > 200 ? `rgb(${r}, ${g}, ${b})` : '#FFFFFF');
-        } catch {
-            setFondo('#FFFFFF');
-        }
+            if (a > 250 && r > 200 && g > 200 && b > 200) color = `rgb(${r}, ${g}, ${b})`;
+        } catch { /* queda blanco */ }
+        setFondos((f) => (f[idx] === color ? f : { ...f, [idx]: color }));
     };
 
-    const prev = useCallback(() => setActive((i) => (i - 1 + images.length) % images.length), [images.length]);
-    const next = useCallback(() => setActive((i) => (i + 1) % images.length), [images.length]);
+    // Las fotos van una al lado de la otra en una pista que desliza el propio navegador (con imán en cada foto): en
+    // el celular la foto sigue al dedo, sin gestos propios que se traben. La foto activa sale de la posición de la pista.
+    // Solo se piden la foto a la vista y sus dos vecinas (y las que ya se vieron): al deslizar, la siguiente ya está
+    // bajada, y la ficha no carga de entrada todas las fotos.
+    const [pedidas, setPedidas] = useState(() => new Set([principalIdx - 1, principalIdx, principalIdx + 1]));
+    const pedir = (...cuales) => setPedidas((s) => (cuales.every((c) => s.has(c)) ? s : new Set([...s, ...cuales])));
+    useEffect(() => { pedir(active - 1, active, active + 1); }, [active]);
+
+    const irA = (i) => {
+        const el = pista.current;
+        const quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        pedir(i);
+        el?.scrollTo({ left: i * el.clientWidth, behavior: quieto ? 'auto' : 'smooth' });
+    };
+    const prev = () => irA((active - 1 + images.length) % images.length);
+    const next = () => irA((active + 1) % images.length);
+    const alDeslizar = (e) => {
+        const el = e.currentTarget;
+        if (el.clientWidth) setActive(Math.min(Math.max(Math.round(el.scrollLeft / el.clientWidth), 0), images.length - 1));
+    };
+    // Si la foto principal no es la primera, la pista arranca en ella
+    useEffect(() => {
+        if (principalIdx && pista.current) pista.current.scrollLeft = principalIdx * pista.current.clientWidth;
+    }, []);
 
     // La lupa se apaga al cambiar de foto y con Escape
     useEffect(() => { setLupa(null); }, [active]);
@@ -61,6 +87,11 @@ function PdpGallery({ product, className = '' }) {
         window.addEventListener('keydown', alTeclear);
         return () => window.removeEventListener('keydown', alTeclear);
     }, [conLupa]);
+
+    // Al agrandar con el dedo, el punto que se tocó queda debajo del dedo
+    useLayoutEffect(() => {
+        if (ampliada) pista.current?.children[active]?.scrollTo(lupa.x * (AUMENTO - 1), lupa.y * (AUMENTO - 1));
+    }, [ampliada]);
 
     const apuntar = (clientX, clientY) => {
         const el = marco.current;
@@ -78,18 +109,10 @@ function PdpGallery({ product, className = '' }) {
         apuntar(centro ? r.left + r.width / 2 : e.clientX, centro ? r.top + r.height / 2 : e.clientY);
     };
 
-    // Deslizar cambia de foto; con la lupa encendida, el dedo mueve la lupa
-    const handleTouchStart = (e) => { touchStart.current = conLupa ? null : e.touches[0].clientX; };
-    const handleTouchEnd = (e) => {
-        if (touchStart.current === null) return;
-        const dx = e.changedTouches[0].clientX - touchStart.current;
-        if (Math.abs(dx) > 40) dx < 0 ? next() : prev();
-        touchStart.current = null;
-    };
-
+    // En celular la foto va en tamaño mediano (900 px, la cuarta parte del peso); la grande es para pantallas anchas y la lupa
+    const mediana = (img) => img?.url_medium ?? img?.url_detail ?? img?.url_card;
     const current = images[active];
-    const src = current?.url_detail ?? current?.url_medium ?? current?.url_card;
-    const alt = current?.alt || product.name || nombreDeLaTienda;
+    const src = current?.url_detail ?? mediana(current);
     const varias = images.length > 1;
 
     if (images.length === 0) {
@@ -102,43 +125,66 @@ function PdpGallery({ product, className = '' }) {
 
     const flecha = 'absolute top-1/2 hidden h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-white/95 shadow-sm ring-1 ring-black/5 transition-opacity md:grid md:opacity-0 md:group-hover:opacity-100';
 
-    // El círculo de la lupa: muestra la misma foto ampliada, centrada en el punto que se mira. No se sale del marco y,
-    // con el dedo, va un poco más arriba para que la mano no lo tape.
-    const AUMENTO = 2.2;
-    const D = conLupa ? Math.round(Math.min(Math.max(lupa.w * 0.46, 160), 280)) : 0;
+    // El círculo de la lupa (solo con mouse): muestra la misma foto ampliada, centrada en el punto que se mira, sin
+    // salirse del marco.
+    const conCirculo = conLupa && !ampliada;
+    const D = conCirculo ? Math.round(Math.min(Math.max(lupa.w * 0.46, 160), 280)) : 0;
     const dentro = (v, max) => Math.min(Math.max(v, D / 2 + 8), Math.max(max - D / 2 - 8, D / 2 + 8));
-    const cx = conLupa ? dentro(lupa.x, lupa.w) : 0;
-    const cy = conLupa ? dentro(lupa.tactil ? lupa.y - D / 2 - 28 : lupa.y, lupa.h) : 0;
+    const cx = conCirculo ? dentro(lupa.x, lupa.w) : 0;
+    const cy = conCirculo ? dentro(lupa.y, lupa.h) : 0;
 
     return (
         <div className={`flex flex-col gap-3 md:flex-row md:gap-4 ${className}`}>
             {/* Imagen principal */}
             <div
                 ref={marco}
-                className={`group relative order-1 aspect-square w-full select-none overflow-hidden rounded-3xl border transition-colors duration-300 md:order-2 md:aspect-auto md:min-h-[30rem] md:flex-1 ${conLupa ? 'cursor-none' : 'cursor-zoom-in'}`}
-                style={{ borderColor: 'var(--border-light)', background: fondo, touchAction: conLupa ? 'none' : undefined, WebkitTouchCallout: 'none' }}
+                className={`group relative order-1 aspect-square w-full select-none overflow-hidden rounded-3xl border transition-colors duration-300 md:order-2 md:aspect-auto md:min-h-[30rem] md:flex-1 ${conCirculo ? 'cursor-none' : ampliada ? 'cursor-zoom-out' : 'cursor-zoom-in'}`}
+                style={{ borderColor: 'var(--border-light)', background: fondo, WebkitTouchCallout: 'none' }}
                 onClick={alternarLupa}
                 onPointerDown={(e) => { tactil.current = e.pointerType !== 'mouse'; }}
-                onPointerMove={(e) => { if (conLupa) { tactil.current = e.pointerType !== 'mouse'; apuntar(e.clientX, e.clientY); } }}
+                onPointerMove={(e) => { if (conCirculo) { tactil.current = e.pointerType !== 'mouse'; apuntar(e.clientX, e.clientY); } }}
                 onPointerLeave={(e) => { if (e.pointerType === 'mouse') setLupa(null); }}
-                onTouchStart={handleTouchStart}
-                onTouchEnd={handleTouchEnd}
             >
-                <img
-                    src={src}
-                    alt={alt}
-                    className="absolute inset-0 h-full w-full object-contain p-[6%]"
-                    loading="eager"
-                    fetchpriority="high"
-                    decoding="sync"
-                    draggable={false}
-                    onLoad={ajustarFondo}
-                />
+                {/* Con la lupa encendida la pista queda quieta. Con el dedo, la foto activa pasa a ser más grande que su
+                    casilla y se arrastra con el desplazamiento del propio navegador; al llegar al borde, sigue la página. */}
+                <div ref={pista} onScroll={alDeslizar}
+                    className="ab-pista absolute inset-0 flex snap-x snap-mandatory overflow-y-hidden overscroll-x-contain"
+                    style={{ overflowX: conLupa ? 'hidden' : 'auto' }}>
+                    {images.map((img, idx) => {
+                        const grande = ampliada && idx === active;
+                        return (
+                            <div key={img.id ?? idx}
+                                className={`relative h-full w-full shrink-0 snap-center snap-always ${grande ? 'ab-pista overflow-auto overscroll-x-contain' : ''}`}>
+                                {pedidas.has(idx) && (
+                                    <picture>
+                                        {img.url_detail && <source media="(min-width: 768px)" srcSet={img.url_detail} />}
+                                        {/* Agrandada: la foto grande, con la mediana (ya bajada) de fondo mientras llega */}
+                                        <img
+                                            src={grande ? (img.url_detail ?? mediana(img)) : mediana(img)}
+                                            alt={img.alt || product.name || nombreDeLaTienda}
+                                            className={grande ? 'ab-acerca block max-w-none object-contain' : 'absolute inset-0 h-full w-full object-contain p-[6%]'}
+                                            style={grande ? {
+                                                width: `${AUMENTO * 100}%`, height: `${AUMENTO * 100}%`, padding: `${6 * AUMENTO}%`,
+                                                transformOrigin: `${lupa.x * AUMENTO}px ${lupa.y * AUMENTO}px`, '--desde': 1 / AUMENTO,
+                                                background: `url("${mediana(img)}") center / contain no-repeat content-box`,
+                                            } : undefined}
+                                            fetchpriority={idx === principalIdx ? 'high' : undefined}
+                                            decoding="async"
+                                            draggable={false}
+                                            onLoad={(e) => ajustarFondo(e, idx)}
+                                        />
+                                    </picture>
+                                )}
+                            </div>
+                        );
+                    })}
+                </div>
 
-                {conLupa && (
+                {conCirculo && (
                     <span className="ab-lupa" aria-hidden="true"
                         style={{ width: D, height: D, left: cx - D / 2, top: cy - D / 2, background: fondo }}>
-                        {/* La misma foto, con el mismo encuadre que en el marco, ampliada alrededor del punto que se mira */}
+                        {/* La misma foto, con el mismo encuadre que en el marco, ampliada alrededor del punto que se mira.
+                            De fondo va la mediana, que ya está bajada: la lupa nunca aparece vacía mientras llega la grande. */}
                         <img
                             src={src}
                             alt=""
@@ -147,6 +193,7 @@ function PdpGallery({ product, className = '' }) {
                                 position: 'absolute', left: 0, top: 0, width: lupa.w, height: lupa.h, maxWidth: 'none',
                                 objectFit: 'contain', padding: lupa.w * 0.06, transformOrigin: '0 0',
                                 transform: `translate(${D / 2 - lupa.x * AUMENTO}px, ${D / 2 - lupa.y * AUMENTO}px) scale(${AUMENTO})`,
+                                background: `url("${mediana(current)}") center / contain no-repeat content-box`,
                             }}
                         />
                     </span>
@@ -187,7 +234,7 @@ function PdpGallery({ product, className = '' }) {
                         <button
                             key={img.id ?? idx}
                             type="button"
-                            onClick={() => setActive(idx)}
+                            onClick={() => irA(idx)}
                             className="h-[72px] w-[72px] shrink-0 overflow-hidden rounded-2xl border-2 bg-white transition-colors"
                             style={{ borderColor: idx === active ? 'var(--ab-navy)' : 'var(--border-light)' }}
                             aria-label={`Foto ${idx + 1}`}
