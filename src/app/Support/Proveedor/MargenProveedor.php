@@ -13,7 +13,7 @@ final class MargenProveedor
 {
     /** Margen por defecto en USD según el tipo de inventario. */
     public const POR_TIPO = [
-        'celular'          => 60,  // iPhone (y Android)
+        'celular'          => 70,  // iPhone (y Android). 60 → 70 el 10-12-2026 (dueño): cerca del catálogo y más barato por Navidad
         'computadora'      => 70,  // Mac
         'producto_apple'   => 40,  // iPad, Pencil, teclados… (Watch y AirPods se afinan abajo)
         'producto_general' => 40,  // accesorios Apple sueltos

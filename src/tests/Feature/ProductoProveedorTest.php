@@ -25,7 +25,7 @@ class ProductoProveedorTest extends TestCase
 
     public function test_el_precio_de_un_celular_de_proveedor_sale_del_costo_en_usd_mas_su_margen(): void
     {
-        // iPhone de proveedor: no es nuestro capital, no tiene IMEI todavía. Costo 1250 USD, margen celular 60 USD.
+        // iPhone de proveedor: no es nuestro capital, no tiene IMEI todavía. Costo 1250 USD, margen celular 70 USD.
         $c = Celular::create([
             'modelo'       => 'iPhone 17 Pro Max',
             'marca'        => 'iphone',
@@ -40,8 +40,8 @@ class ProductoProveedorTest extends TestCase
             'condicion'    => 'Nuevo',
         ]);
 
-        $this->assertSame(60.0, $c->margenVigenteUsd());
-        $this->assertEqualsWithDelta((1250 + 60) * self::TASA, $c->precio_venta, 0.01); // 15720 Bs
+        $this->assertSame(70.0, $c->margenVigenteUsd());
+        $this->assertEqualsWithDelta((1250 + 70) * self::TASA, $c->precio_venta, 0.01); // 15840 Bs
         $this->assertEqualsWithDelta(1250 * self::TASA, $c->precio_costo, 0.01);        // 15000 Bs (lo que se le paga al proveedor)
         $this->assertNull($c->imei_1);
     }
@@ -93,7 +93,7 @@ class ProductoProveedorTest extends TestCase
 
     public function test_el_catalogo_de_margenes_es_el_pedido(): void
     {
-        $this->assertSame(60.0, MargenProveedor::enUsd('celular'));
+        $this->assertSame(70.0, MargenProveedor::enUsd('celular'));
         $this->assertSame(70.0, MargenProveedor::enUsd('computadora'));
         $this->assertSame(40.0, MargenProveedor::enUsd('producto_apple', 'iPad Pro M5'));
         $this->assertSame(30.0, MargenProveedor::enUsd('producto_apple', 'Apple Watch Ultra'));
@@ -111,7 +111,7 @@ class ProductoProveedorTest extends TestCase
                 'modelo' => 'iPhone 16', 'marca' => 'iphone', 'capacidad' => '128 GB', 'color' => $color, 'estado_imei' => 'libre', 'procedencia' => 'EEUU',
                 'es_proveedor' => true, 'proveedor' => 'Apple Land', 'costo_usd' => 730, 'estado' => 'disponible', 'condicion' => 'Nuevo',
             ]);
-            $this->assertEqualsWithDelta((730 + 60) * self::TASA, $c->precio_venta, 0.01);
+            $this->assertEqualsWithDelta((730 + 70) * self::TASA, $c->precio_venta, 0.01);
             $this->assertEqualsWithDelta(730 * self::TASA, $c->precio_costo, 0.01);
         }
 

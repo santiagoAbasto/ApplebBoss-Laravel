@@ -7,6 +7,7 @@ use App\Models\Celular;
 use App\Models\Computadora;
 use App\Models\ModeloReferencia;
 use App\Models\ProductoApple;
+use App\Services\PortadaOficialService;
 use App\Support\Celulares\Marcas;
 use App\Support\InventarioCatalogo;
 use App\Support\Proveedor\Colores;
@@ -14,8 +15,9 @@ use Illuminate\Console\Command;
 
 /**
  * Carga los productos «de proveedor» desde las listas en database/data/proveedores (una por proveedor) y los publica.
- * Por cada equipo (tipo + modelo + capacidad) toma el COSTO MÁS BAJO entre las listas que lo tengan; si solo una lo
- * tiene, de esa. Junta los colores de todas. Reusa InventarioCatalogo::crear, así cada equipo se enlaza a su ficha
+ * Por cada equipo (tipo + modelo + capacidad + SIM) y color toma el COSTO MÁS ALTO entre las listas que lo tengan
+ * (regla del dueño, 10-12-2026: si el más barato se queda sin stock, se compra al otro y se sigue ganando); Planet solo
+ * cuenta si está a UMBRAL o menos del más barato. Si solo una lista lo tiene, de esa. Así las listas se completan entre sí. Junta los colores de todas. Reusa InventarioCatalogo::crear, así cada equipo se enlaza a su ficha
  * técnica (specs + foto) si ya existe. Idempotente: al re-correr actualiza el costo/proveedor, no duplica.
  * Mañana entra otra lista: se agrega su .json a la carpeta y se vuelve a correr.
  */
@@ -23,7 +25,7 @@ class ImportarProveedor extends Command
 {
     protected $signature = 'catalogo:importar-proveedor {--dry : Solo muestra lo que haría} {--dir= : Carpeta de listas}';
 
-    protected $description = 'Carga/actualiza los productos de proveedor (el más barato por equipo) y los publica';
+    protected $description = 'Carga/actualiza los productos de proveedor (al costo más alto entre las listas) y los publica';
 
     private const MODELOS = [
         'celular'        => Celular::class,
@@ -33,6 +35,9 @@ class ImportarProveedor extends Command
 
     /** Colores cuyo costo difiere en más de esto (USD) van en tarjetas distintas. */
     private const UMBRAL = 40;
+
+    /** Proveedores que solo cuentan si están a UMBRAL o menos del más barato: su lista a veces trae precios muy altos (dueño, 10-12-2026). */
+    private const SOLO_SI_CERCA = ['planet cell'];
 
     /**
      * Colores que van SIEMPRE en su propia tarjeta, cueste lo que cueste: el Vino (Borgoña) del iPhone 18 Pro tiene su
@@ -82,7 +87,7 @@ class ImportarProveedor extends Command
             }
         }
 
-        // 2) Por equipo, el precio MÁS BARATO de cada color. Los colores salen de la unión de todas las listas; una
+        // 2) Por equipo, el precio MÁS CARO de cada color entre las listas que lo tienen. Los colores salen de la unión de todas las listas; una
         //    entrada SIN colores es un precio para cualquier color (así un proveedor que no detalla color igual compite).
         $porColor = collect();
         $entradas->groupBy(fn ($e) => $this->clave($e))->each(function ($g) use ($porColor) {
@@ -90,12 +95,17 @@ class ImportarProveedor extends Command
             $colores = $nombrados->isEmpty() ? collect(['']) : $nombrados;
             foreach ($colores as $color) {
                 $cand = $g->filter(fn ($e) => $color === '' || empty($e['colores']) || in_array($color, $e['colores'], true));
-                $barato = $cand->sortBy('usd')->first();
-                if ($barato) {
+                // Planet a más de UMBRAL del más barato no cuenta: inflaría la tarjeta y espanta al cliente (ahí no se compra)
+                $min = $cand->min('usd');
+                $cand = $cand->filter(fn ($e) => ! in_array(mb_strtolower($e['proveedor']), self::SOLO_SI_CERCA, true) || $e['usd'] - $min <= self::UMBRAL);
+                $caro = $cand->sortByDesc('usd')->first();
+                if ($caro) {
                     $porColor->push([
-                        'tipo' => $barato['tipo'], 'modelo' => $barato['modelo'], 'capacidad' => $barato['capacidad'],
-                        'color' => $color, 'usd' => (float) $barato['usd'], 'sim' => $barato['sim'], 'proveedor' => $barato['proveedor'],
-                        'condicion' => $barato['condicion'] ?? 'Nuevo',
+                        'tipo' => $caro['tipo'], 'modelo' => $caro['modelo'], 'capacidad' => $caro['capacidad'],
+                        'color' => $color, 'usd' => (float) $caro['usd'], 'sim' => $caro['sim'],
+                        // Quién lo tiene, del más barato al más caro: a quién comprarle primero
+                        'proveedor' => $cand->sortBy('usd')->pluck('proveedor')->unique()->implode(', '),
+                        'condicion' => $caro['condicion'] ?? 'Nuevo',
                     ]);
                 }
             }
@@ -206,9 +216,10 @@ class ImportarProveedor extends Command
             $fotos[] = [
                 'titulo' => $this->claveFoto($pub->titulo),
                 'equipo' => $this->claveEquipo($reg),
-                'imgs'   => $pub->imagenes->map(fn ($img) => collect($img->getAttributes())->only([
+                // La portada oficial no se guarda: la ficha nueva la pone sola al nacer (CatalogoPublicacion::created)
+                'imgs'   => $pub->imagenes->reject(fn ($img) => self::esPortada($img->nombre_original))->map(fn ($img) => collect($img->getAttributes())->only([
                     'nombre_original', 'ruta_original', 'ruta_thumb', 'ruta_card', 'ruta_medium', 'ruta_detail', 'alt', 'orden', 'es_principal',
-                ])->all() + ['metadata' => self::metadatos($img->getRawOriginal('metadata'))])->all(),
+                ])->all() + ['metadata' => self::metadatos($img->getRawOriginal('metadata'))])->values()->all(),
             ];
         }
 
@@ -238,12 +249,16 @@ class ImportarProveedor extends Command
 
         $ok = 0;
         foreach ($tarjetas as [$pub, $reg]) {
-            $imgs = $porTitulo[$this->claveFoto($pub->titulo)] ?? $huerfanas[$this->claveEquipo($reg)] ?? null;
-            if (! $imgs || $pub->imagenes()->exists()) {
+            $imgs = array_values(array_filter($porTitulo[$this->claveFoto($pub->titulo)] ?? $huerfanas[$this->claveEquipo($reg)] ?? [],
+                fn ($img) => ! self::esPortada($img['nombre_original'] ?? null)));
+            $actuales = $pub->imagenes()->get();
+            // La portada oficial con la que nace la ficha no cuenta como foto: sin esto, las fotos no volvían (10-12-2026)
+            if (! $imgs || $actuales->contains(fn ($i) => ! self::esPortada($i->nombre_original))) {
                 continue;
             }
-            foreach ($imgs as $img) {
-                $pub->imagenes()->create($img);
+            foreach ($imgs as $n => $img) {
+                // Detrás de la portada oficial, que sigue de principal
+                $pub->imagenes()->create($actuales->isEmpty() ? $img : ['orden' => $actuales->count() + $n, 'es_principal' => false] + $img);
             }
             $ok++;
         }
@@ -256,6 +271,11 @@ class ImportarProveedor extends Command
         if ($ok) {
             $this->info("Fotos re-enlazadas a {$ok} tarjetas (no se pierden al re-importar).");
         }
+    }
+
+    private static function esPortada(?string $nombre): bool
+    {
+        return str_starts_with((string) $nombre, PortadaOficialService::PREFIJO);
     }
 
     /**

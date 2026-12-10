@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\CatalogoPublicacion;
 use App\Models\Celular;
 use App\Models\ProductoApple;
+use App\Services\PortadaOficialService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
@@ -29,7 +30,7 @@ class ImportarProveedorTest extends TestCase
             ['tipo' => 'celular', 'modelo' => 'iPhone 16', 'capacidad' => '128 GB', 'sim' => 'chip', 'colores' => ['Teal'], 'usd' => 740],
         ]]));
         file_put_contents($this->dir . '/b.json', json_encode(['proveedor' => 'Planet Cell', 'items' => [
-            ['tipo' => 'celular', 'modelo' => 'iPhone 18 Pro Max', 'capacidad' => '256 GB', 'sim' => 'eSIM', 'colores' => ['Silver'], 'usd' => 1690],
+            ['tipo' => 'celular', 'modelo' => 'iPhone 18 Pro Max', 'capacidad' => '256 GB', 'sim' => 'eSIM', 'colores' => ['Silver'], 'usd' => 1590],
             ['tipo' => 'celular', 'modelo' => 'iPhone 18 Pro Max', 'capacidad' => '256 GB', 'sim' => 'eSIM', 'colores' => ['Vino'], 'usd' => 1730],
             ['tipo' => 'celular', 'modelo' => 'iPhone 16', 'capacidad' => '128 GB', 'sim' => 'chip', 'colores' => ['Negro'], 'usd' => 730],
         ]]));
@@ -47,16 +48,17 @@ class ImportarProveedorTest extends TestCase
     {
         $this->artisan('catalogo:importar-proveedor', ['--dir' => $this->dir])->assertExitCode(0);
 
-        // 18 Pro Max 256: dos tarjetas — los colores comunes (1570) y el Vino aparte (1710, más caro)
+        // 18 Pro Max 256: dos tarjetas — los colores comunes (1570/1590) y el Vino aparte
         $this->assertSame(2, Celular::where('es_proveedor', true)->where('modelo', 'iPhone 18 Pro Max')->count());
 
         $comun = Celular::where('es_proveedor', true)->where('modelo', 'iPhone 18 Pro Max')->where('color', '')->first();
         $vino = Celular::where('es_proveedor', true)->where('modelo', 'iPhone 18 Pro Max')->where('color', 'Vino')->first();
 
-        $this->assertSame(1570.0, $comun->costo_usd);                                  // Negro/Silver, Apple Land
-        $this->assertSame(1710.0, $vino->costo_usd);                                   // Vino, Apple Land (más barato que 1730)
-        $this->assertEqualsWithDelta((1570 + 60) * 12.0, $comun->precio_venta, 0.01);
-        $this->assertEqualsWithDelta((1710 + 60) * 12.0, $vino->precio_venta, 0.01);
+        $this->assertSame(1590.0, $comun->costo_usd);                                  // Silver de Planet (el más caro de los dos)
+        $this->assertSame(1730.0, $vino->costo_usd);                                   // Vino, Planet (más caro que el 1710 de Apple Land)
+        $this->assertSame('Apple Land, Planet Cell', $vino->proveedor);                // a quién comprarle, del más barato al más caro
+        $this->assertEqualsWithDelta((1590 + 70) * 12.0, $comun->precio_venta, 0.01);
+        $this->assertEqualsWithDelta((1730 + 70) * 12.0, $vino->precio_venta, 0.01);
 
         // iPhone 16: colores de costo parecido (730/740) → una tarjeta, al costo MÁS ALTO (nadie pierde margen)
         $g16 = Celular::where('es_proveedor', true)->where('modelo', 'iPhone 16')->get();
@@ -97,6 +99,26 @@ class ImportarProveedorTest extends TestCase
         $this->assertSame(['width' => 1000, 'mime' => 'image/png'], $pub2->imagenes()->first()?->metadata);
     }
 
+    public function test_planet_muy_por_encima_del_mas_barato_no_sube_la_tarjeta_pero_la_otra_lista_si(): void
+    {
+        file_put_contents($this->dir . '/a.json', json_encode(['proveedor' => 'Apple Land', 'items' => [
+            ['tipo' => 'celular', 'modelo' => 'iPhone 17 Pro Max', 'capacidad' => '1 TB', 'sim' => 'eSIM', 'colores' => ['Deep'], 'usd' => 1570],
+        ]]));
+        file_put_contents($this->dir . '/b.json', json_encode(['proveedor' => 'Planet Cell', 'items' => [
+            ['tipo' => 'celular', 'modelo' => 'iPhone 17 Pro Max', 'capacidad' => '1 TB', 'sim' => 'eSIM', 'colores' => ['Deep'], 'usd' => 1780],
+        ]]));
+        file_put_contents($this->dir . '/c.json', json_encode(['proveedor' => 'Otra Lista', 'items' => [
+            ['tipo' => 'celular', 'modelo' => 'iPhone 17 Pro Max', 'capacidad' => '1 TB', 'sim' => 'eSIM', 'usd' => 1650],
+        ]]));
+
+        $this->artisan('catalogo:importar-proveedor', ['--dir' => $this->dir])->assertExitCode(0);
+
+        // Planet a 210 del más barato no cuenta; la otra lista, 80 más cara que Apple Land, sí (manda el más caro de los dos)
+        $c = Celular::where('es_proveedor', true)->where('modelo', 'iPhone 17 Pro Max')->sole();
+        $this->assertSame(1650.0, $c->costo_usd);
+        $this->assertSame('Apple Land, Otra Lista', $c->proveedor);
+    }
+
     public function test_el_vino_va_siempre_en_su_tarjeta_aunque_cueste_casi_lo_mismo(): void
     {
         file_put_contents($this->dir . '/a.json', json_encode(['proveedor' => 'Apple Land', 'items' => [
@@ -110,6 +132,29 @@ class ImportarProveedorTest extends TestCase
         // Solo 30 USD más caro, pero el Borgoña tiene su tarjeta (su foto y su precio); los otros tres, al suyo
         $this->assertSame(1560.0, Celular::where('es_proveedor', true)->where('color', 'Vino')->sole()->costo_usd);
         $this->assertSame(1530.0, Celular::where('es_proveedor', true)->where('color', '')->sole()->costo_usd);
+    }
+
+    public function test_la_portada_oficial_con_la_que_nace_la_ficha_no_le_quita_las_fotos_al_re_importar(): void
+    {
+        // Como en producción: toda ficha nueva nace con su portada oficial (CatalogoPublicacion::created)
+        $this->mock(PortadaOficialService::class, fn ($m) => $m->shouldReceive('ponerEnFicha')->andReturnUsing(function ($pub) {
+            $pub->imagenes()->create(['nombre_original' => PortadaOficialService::PREFIJO . 'x.webp', 'ruta_original' => "catalogo/{$pub->id}/portada.webp", 'orden' => 0, 'es_principal' => true]);
+
+            return ['oficial', 'prueba'];
+        }));
+        $this->artisan('catalogo:importar-proveedor', ['--dir' => $this->dir])->assertExitCode(0);
+        CatalogoPublicacion::where('producto_tipo', 'celular')->where('titulo', 'like', 'iPhone 16%')->firstOrFail()
+            ->imagenes()->create(['nombre_original' => 'caja.jpg', 'ruta_original' => 'catalogo/caja-16.jpg', 'orden' => 1, 'es_principal' => false]);
+
+        $this->artisan('catalogo:importar-proveedor', ['--dir' => $this->dir])->assertExitCode(0);
+        $this->artisan('catalogo:importar-proveedor', ['--dir' => $this->dir])->assertExitCode(0);
+
+        // La ficha nueva: su portada nueva de principal y la foto del dueño detrás; la portada vieja no se arrastra
+        $imgs = CatalogoPublicacion::where('producto_tipo', 'celular')->where('titulo', 'like', 'iPhone 16%')->firstOrFail()
+            ->imagenes()->orderBy('orden')->get();
+        $this->assertSame([PortadaOficialService::PREFIJO . 'x.webp', 'caja.jpg'], $imgs->pluck('nombre_original')->all());
+        $this->assertTrue((bool) $imgs[0]->es_principal);
+        $this->assertFalse((bool) $imgs[1]->es_principal);
     }
 
     public function test_una_tarjeta_que_sale_de_la_lista_y_vuelve_recupera_su_foto(): void
