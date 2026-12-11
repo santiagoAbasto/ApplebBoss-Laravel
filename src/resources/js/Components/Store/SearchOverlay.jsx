@@ -382,15 +382,16 @@ export default function SearchOverlay({ open, onClose }) {
                         />
 
                         {/* Campo: sin caja, solo la lupa y el texto */}
-                        <div className="flex items-center gap-4 px-5 pt-[max(16px,env(safe-area-inset-top))] sm:px-7 sm:pt-6">
-                            <Search className="h-[22px] w-[22px] shrink-0" style={{ color: 'var(--ab-navy)', opacity: 0.6 }} />
+                        <div className="group flex items-center gap-4 px-5 pt-[max(16px,env(safe-area-inset-top))] sm:px-7 sm:pt-6">
+                            {/* Sin caja no hay anillo de foco: la lupa se enciende cuando el campo tiene el foco. */}
+                            <Search className="h-[22px] w-[22px] shrink-0 opacity-60 transition-opacity group-focus-within:opacity-100" style={{ color: 'var(--ab-navy)' }} />
                             <input
                                 ref={inputRef}
                                 value={query}
                                 onChange={(e) => setQuery(e.target.value)}
                                 onKeyDown={handleKeyDown}
                                 placeholder="¿Qué estás buscando?"
-                                className="min-w-0 flex-1 border-0 bg-transparent p-0 text-[20px] font-semibold tracking-tight outline-none ring-0 placeholder:font-medium placeholder:opacity-40 focus:outline-none focus:ring-0 sm:text-[24px]"
+                                className="ab-campo-sin-caja min-w-0 flex-1 border-0 bg-transparent p-0 text-[20px] font-semibold tracking-tight outline-none ring-0 placeholder:font-medium placeholder:opacity-40 focus:outline-none focus:ring-0 sm:text-[24px]"
                                 style={{ color: 'var(--text-primary)' }}
                                 aria-label="Buscar productos"
                                 autoComplete="off"

@@ -443,6 +443,11 @@ html[data-season="christmas"][data-season-surface="publico"] :is(input:not([type
   box-shadow: 0 0 0 3px rgba(164, 38, 53, 0.16);
   outline: none;
 }
+/* El campo grande del buscador no tiene caja: el anillo de arriba lo dibujaba como un recuadro rosado (feo en el celular). */
+html[data-season="christmas"][data-season-surface="publico"] input.ab-campo-sin-caja:is(:focus, :focus-visible) {
+  box-shadow: none !important;
+  outline: none !important;
+}
 /* El buscador del encabezado: mismo borde dorado en su cápsula */
 html[data-season="christmas"][data-season-surface="publico"] [data-header-tienda] :is(button, div)[class*="rounded-full"][class*="border"] { border-color: rgba(184, 138, 68, 0.55) !important; }
 
