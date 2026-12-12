@@ -21,6 +21,34 @@ const money = (v) =>
 // Desde tablet, el marco ocupa todo el alto de la caja de compra (las miniaturas van al costado): así los botones de
 // compra quedan siempre alineados con el final de la foto.
 const AUMENTO = 2.2; // cuánto agranda la lupa
+
+// Color del marco a partir de las cuatro esquinas [r, g, b, a] de la foto: el de la esquina si las cuatro son claras,
+// opacas y casi iguales (un fondo liso); si no (foto con transparencia, equipo pegado al borde), blanco.
+export const fondoDeEsquinas = (esquinas) => {
+    const [r, g, b] = esquinas[0];
+    const liso = esquinas.every(([r2, g2, b2, a2]) =>
+        a2 > 250 && Math.min(r2, g2, b2) > 200 && Math.abs(r2 - r) <= 6 && Math.abs(g2 - g) <= 6 && Math.abs(b2 - b) <= 6);
+    return liso ? `rgb(${r}, ${g}, ${b})` : '#FFFFFF';
+};
+
+const colorDeFondo = (img) => {
+    try {
+        const lienzo = document.createElement('canvas');
+        lienzo.width = 1;
+        lienzo.height = 1;
+        const ctx = lienzo.getContext('2d', { willReadFrequently: true });
+        const w = img.naturalWidth - 1;
+        const h = img.naturalHeight - 1;
+        const esquinas = [[0, 0], [w, 0], [0, h], [w, h]].map(([x, y]) => {
+            ctx.clearRect(0, 0, 1, 1);
+            ctx.drawImage(img, x, y, 1, 1, 0, 0, 1, 1);
+            return ctx.getImageData(0, 0, 1, 1).data;
+        });
+        return fondoDeEsquinas(esquinas);
+    } catch {
+        return '#FFFFFF';
+    }
+};
 function PdpGallery({ product, className = '' }) {
     const nombreDeLaTienda = useNombreTienda();
     const images = product.images ?? [];
@@ -38,20 +66,15 @@ function PdpGallery({ product, className = '' }) {
     const ampliada = conLupa && lupa.tactil;
     const fondo = fondos[active] ?? '#FFFFFF';
 
-    // El marco toma el color de la esquina de la foto: si su fondo no es blanco puro (por ejemplo #F7F7F7), no se
-    // nota el recuadro de la foto dentro del marco. Las fotos se sirven desde el mismo sitio, así que se pueden leer.
+    // El marco toma el color del fondo de la foto: si no es blanco puro (por ejemplo #F7F7F7), no se nota el recuadro
+    // de la foto dentro del marco. Se leen los píxeles exactos de las cuatro esquinas (achicar la foto mezclaba la
+    // esquina con el equipo y pintaba de gris el marco de fotos con fondo blanco) y solo se usa si las cuatro coinciden.
+    // Las fotos se sirven desde el mismo sitio, así que se pueden leer.
     const ajustarFondo = (e, idx) => {
-        let color = '#FFFFFF';
-        try {
-            const lienzo = document.createElement('canvas');
-            lienzo.width = 8;
-            lienzo.height = 8;
-            const ctx = lienzo.getContext('2d', { willReadFrequently: true });
-            ctx.drawImage(e.currentTarget, 0, 0, 8, 8);
-            const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
-            if (a > 250 && r > 200 && g > 200 && b > 200) color = `rgb(${r}, ${g}, ${b})`;
-        } catch { /* queda blanco */ }
-        setFondos((f) => (f[idx] === color ? f : { ...f, [idx]: color }));
+        setFondos((f) => {
+            const color = colorDeFondo(e.currentTarget);
+            return f[idx] === color ? f : { ...f, [idx]: color };
+        });
     };
 
     // Las fotos van una al lado de la otra en una pista que desliza el propio navegador (con imán en cada foto): en
