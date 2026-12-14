@@ -90,8 +90,8 @@ Lo que quedó después de las pasadas con el dueño. Donde contradiga lo de arri
 - **Carrito:** ícono de carrito con un regalo, cabecera pino con luces, filas como tarjetas con cinta y el trineo
   sobre el total.
 - **Campos:** borde dorado y foco burdeos; los campos con error conservan su rojo.
-- **Música** (interruptor `navidad_musica`): la pista del dueño, `src/public/audio/navidad.mp3` («December
-  Morning Swing», generada con Lyria; 112 kbps, 2,5 MB). En bucle, a volumen bajo, arranca con el primer gesto,
+- **Música** (interruptor `navidad_musica`): la pista del dueño, `src/public/audio/navidad-suave.mp3` («December
+  Morning Swing», generada con Lyria; 112 kbps, 2,5 MB). En bucle, sutil (el archivo va a -32,5 LUFS desde el 12-12, pedido del dueño; antes estaba a -11,6 y en iPhone sonaba fuerte porque Safari ignora `audio.volume`), arranca con el primer gesto,
   no se descarga hasta que va a sonar y cada visitante la apaga con un botón fijo. Se descartaron tres versiones
   sintetizadas. Nunca se usan canciones con derechos.
 - **Panel (administrador y vendedor):** tematizado por completo en las dos intensidades: menú y bloque de

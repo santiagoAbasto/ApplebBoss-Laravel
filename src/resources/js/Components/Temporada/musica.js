@@ -1,4 +1,4 @@
-// Música de la campaña de Navidad: la pista de la tienda (public/audio/navidad.mp3), en bucle y de fondo.
+// Música de la campaña de Navidad: la pista de la tienda (public/audio/navidad-suave.mp3), en bucle y de fondo.
 //
 // Reglas:
 // · Los navegadores no dejan sonar nada antes de que la persona toque la página: arranca con su primer gesto.
@@ -7,8 +7,10 @@
 // · Vive fuera de React: sigue sonando (sin volver a empezar) al cambiar de página y se calla al ocultar la pestaña.
 const CLAVE = 'appleboss:navidad-musica';
 const AVISO = 'appleboss:navidad-musica-cambio';
-const PISTA = '/audio/navidad.mp3';
-const VOLUMEN = 0.35;   // de fondo: se oye, no tapa
+// El volumen va en el propio archivo (-32,5 LUFS, pedido del dueño 12-12: sutil): Safari de iPhone no hace caso a audio.volume.
+// Si se cambia el audio, va con otro nombre: Cloudflare guarda el archivo 4 h.
+const PISTA = '/audio/navidad-suave.mp3';
+const VOLUMEN = 1;
 
 let audio = null;
 let suena = false;
