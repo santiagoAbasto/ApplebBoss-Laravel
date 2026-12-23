@@ -141,6 +141,7 @@ class AniversarioTest extends TestCase
             ->where('aniversario.rebaja_propios', 200)
             ->has('ofertasAniversario', 1)
             ->where('ofertasAniversario.0.name', $pub->titulo)
+            ->where('ofertasAniversario.0.condition', 'Nuevo') // la portada compara con este texto exacto
             ->where('ofertasAniversario.0.ahorro', fn ($v) => abs($v - 40 * 12.0) < 0.01)
             ->where('ofertasAniversario.0.foto', fn ($v) => is_string($v) && $v !== '')
             ->missing('ofertasAniversario.0.costo_usd'));

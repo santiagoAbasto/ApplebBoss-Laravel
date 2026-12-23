@@ -60,7 +60,8 @@ function hora(iso) {
     return new Date(iso).toLocaleTimeString('es-BO', { hour: 'numeric', minute: '2-digit', hourCycle: 'h23', timeZone: 'America/La_Paz' });
 }
 
-const bs = (n) => `Bs ${Number(n).toLocaleString('es-BO', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+// Sin centavos, igual que las tarjetas de la tienda
+const bs = (n) => `Bs ${Math.round(Number(n)).toLocaleString('es-BO')}`;
 
 // ── Dibujos ─────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -198,7 +199,6 @@ export function FiestaDelPie() {
 
 // ── Portada del inicio ──────────────────────────────────────────────────────────────────────────────────
 
-const CONDICION = { seminuevo: 'Seminuevo', reacondicionado: 'Reacondicionado', usado: 'Seminuevo' };
 const PASO_MS = 4500;
 
 /** La oferta grande que va cambiando sola: foto, ahorro y precio. Se pausa con el puntero encima, con foco o con el botón. */
@@ -231,7 +231,7 @@ function Vitrina({ ofertas }) {
             <div className="an-vitrina-brillo" aria-hidden="true" />
             <Link key={o.key} href={o.url} className="an-vitrina-tarjeta" aria-roledescription="diapositiva" aria-label={`${i + 1} de ${n}: ${o.name}, ${bs(o.promo_price)}, antes ${bs(o.price)}`}>
                 <span className="an-vitrina-ahorro">Ahorras {bs(o.ahorro)}</span>
-                {CONDICION[o.condition] && <span className="an-vitrina-condicion">{CONDICION[o.condition]}</span>}
+                {o.condition && o.condition !== 'Nuevo' && <span className="an-vitrina-condicion">{o.condition}</span>}
                 <span className="an-vitrina-foto-marco"><img src={o.foto} alt="" className="an-vitrina-foto" width={360} height={360} /></span>
                 <span className="an-vitrina-nombre">{o.name}</span>
                 <span className="an-vitrina-precios">
@@ -291,7 +291,7 @@ export function PortadaDeAniversario() {
     const cuenta = useCuenta(aniversario);
     if (!aniversario) return null;
 
-    const nuevos = ofertas.filter((o) => o.condition === 'nuevo');
+    const nuevos = ofertas.filter((o) => o.condition === 'Nuevo');
     const hastaNuevos = nuevos.length ? Math.max(...nuevos.map((o) => o.ahorro)) : 0;
     const conVitrina = cuenta.activa && ofertas.length > 0;
     const Titulo = cuenta.activa ? 'h1' : 'h2';
