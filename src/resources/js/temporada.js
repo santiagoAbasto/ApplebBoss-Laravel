@@ -54,6 +54,18 @@ function vigilarScroll(activo) {
     }
 }
 
+/** Promo de aniversario (App\Support\Aniversario): los mismos atributos que escribe app.blade.php. */
+function aplicarAniversario(aniversario) {
+    const html = document.documentElement;
+    if (!aniversario) {
+        html.removeAttribute('data-promo');
+        html.removeAttribute('data-promo-fase');
+        return;
+    }
+    html.setAttribute('data-promo', 'aniversario');
+    html.setAttribute('data-promo-fase', aniversario.fase);
+}
+
 export function aplicarTemporada(temporada) {
     const html = document.documentElement;
     ultima = temporada ?? null;
@@ -76,5 +88,9 @@ export function aplicarTemporada(temporada) {
 /** Se llama una vez al montar la app. */
 export function iniciarTemporada(paginaInicial) {
     aplicarTemporada(paginaInicial?.props?.temporada);
-    router.on('navigate', (evento) => aplicarTemporada(evento.detail.page.props.temporada));
+    aplicarAniversario(paginaInicial?.props?.aniversario);
+    router.on('navigate', (evento) => {
+        aplicarTemporada(evento.detail.page.props.temporada);
+        aplicarAniversario(evento.detail.page.props.aniversario);
+    });
 }

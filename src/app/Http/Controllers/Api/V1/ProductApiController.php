@@ -231,7 +231,7 @@ class ProductApiController extends Controller
 
         return $pubs->map(function (CatalogoPublicacion $pub) {
             $precio = $pub->precioVigente();
-            $promo  = $pub->promocionActiva() ? (float) $pub->precio_promocional : null;
+            $promo  = $pub->precioPromocionalActivo();
             return [
                 'pub'          => $pub,
                 'precio'       => $precio,
@@ -296,7 +296,7 @@ class ProductApiController extends Controller
             'badge'               => $pub->badge,
             'destacado'           => $pub->destacado,
             'precio'              => $price,
-            'precio_promocional'  => $pub->promocionActiva() ? $pub->precio_promocional : null,
+            'precio_promocional'  => $pub->precioPromocionalActivo(),
             'moneda'              => 'BOB',
             'disponible'          => $available,
             'url'                 => route('store.product', $pub->slug),

@@ -1,0 +1,137 @@
+/* Promo de aniversario (App\Support\Aniversario + resources/js/Components/Aniversario.jsx).
+   Todo cuelga de html[data-promo="aniversario"]: fuera de la promo el atributo no existe y nada de esto se aplica. */
+
+html[data-promo="aniversario"] {
+    --an-oro: #E8B931;
+    --an-oro-claro: #F7DC7A;
+    --an-oro-oscuro: #8A6410;
+    --an-tinta: #011446;
+}
+
+/* ── Franja superior con la cuenta regresiva ─────────────────────────────── */
+.an-franja {
+    display: flex; align-items: center; justify-content: center; gap: .75rem; flex-wrap: wrap;
+    padding: .45rem 1rem; text-align: center; font-size: 12px; line-height: 1.3;
+    color: var(--an-tinta); font-weight: 600;
+    background: linear-gradient(90deg, var(--an-oro) 0%, var(--an-oro-claro) 50%, var(--an-oro) 100%);
+    background-size: 200% 100%; animation: an-brillo 6s linear infinite;
+}
+.an-franja:focus-visible { outline: 2px solid var(--an-tinta); outline-offset: -3px; }
+.an-franja-texto { display: inline-flex; align-items: center; gap: .35rem; flex-wrap: wrap; justify-content: center; }
+.an-franja-texto b { font-weight: 800; letter-spacing: .02em; }
+@media (max-width: 639px) { .an-franja { flex-wrap: nowrap; gap: .5rem; padding-inline: .5rem; font-size: 11.5px; } .an-franja-texto { flex-wrap: nowrap; white-space: nowrap; } }
+
+.an-reloj { display: inline-flex; gap: .25rem; }
+.an-reloj-celda {
+    display: inline-flex; align-items: baseline; gap: 1px; padding: 1px 6px; border-radius: 6px;
+    background: var(--an-tinta); color: #fff;
+}
+.an-reloj-celda b { font-weight: 800; font-size: 12px; }
+.an-reloj-celda small { font-size: 9px; opacity: .75; }
+.an-reloj-grande { gap: .5rem; }
+.an-reloj-grande .an-reloj-celda { padding: .4rem .7rem; border-radius: 12px; background: rgba(255,255,255,.12); border: 1px solid rgba(232,185,49,.5); }
+.an-reloj-grande .an-reloj-celda b { font-size: clamp(1.5rem, 4vw, 2.25rem); color: var(--an-oro-claro); }
+.an-reloj-grande .an-reloj-celda small { font-size: 12px; }
+
+/* ── Portada del inicio ──────────────────────────────────────────────────── */
+.an-portada {
+    position: relative; overflow: hidden; isolation: isolate;
+    background: radial-gradient(120% 140% at 50% 0%, #28224F 0%, #011446 60%, #000a26 100%);
+    color: #fff; padding: clamp(2.5rem, 6vw, 4.5rem) 1.25rem;
+    border-bottom: 3px solid var(--an-oro);
+}
+.an-portada-contenido { position: relative; z-index: 1; max-width: 60rem; margin: 0 auto; text-align: center; }
+.an-portada-sello {
+    display: inline-block; padding: .3rem .9rem; border-radius: 999px; font-size: 12px; font-weight: 800;
+    letter-spacing: .12em; text-transform: uppercase; color: var(--an-tinta);
+    background: linear-gradient(90deg, var(--an-oro), var(--an-oro-claro));
+}
+.an-portada-titulo {
+    margin-top: 1rem; font-size: clamp(2rem, 6vw, 3.75rem); font-weight: 900; line-height: 1.02; letter-spacing: -.02em;
+    background: linear-gradient(180deg, #fff 0%, var(--an-oro-claro) 70%, var(--an-oro) 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.an-portada-bajada { margin: 1rem auto 0; max-width: 40rem; font-size: clamp(1rem, 2.2vw, 1.15rem); color: rgba(255,255,255,.82); }
+.an-portada-cuenta { margin-top: 1.75rem; display: flex; flex-direction: column; align-items: center; gap: .6rem; font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.7); }
+.an-portada-boton {
+    display: inline-block; margin-top: 1.75rem; padding: .9rem 1.6rem; border-radius: 999px; font-weight: 800;
+    color: var(--an-tinta); background: linear-gradient(90deg, var(--an-oro), var(--an-oro-claro));
+    box-shadow: 0 10px 30px -10px rgba(232,185,49,.6); transition: transform .15s ease;
+}
+.an-portada-boton:hover { transform: translateY(-1px); }
+.an-portada-boton:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+
+.an-portada-ofertas { margin-top: 2rem; display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); text-align: left; }
+.an-oferta {
+    display: flex; flex-direction: column; gap: .35rem; height: 100%; padding: .9rem 1rem; border-radius: 16px;
+    background: rgba(255,255,255,.07); border: 1px solid rgba(232,185,49,.35); transition: background .15s ease;
+}
+.an-oferta:hover { background: rgba(255,255,255,.12); }
+.an-oferta-nombre { font-size: 14px; font-weight: 700; }
+.an-oferta-precios { display: flex; align-items: baseline; gap: .5rem; flex-wrap: wrap; }
+.an-oferta-precios b { font-size: 1.15rem; font-weight: 900; color: var(--an-oro-claro); }
+.an-oferta-precios s { font-size: 12px; color: rgba(255,255,255,.55); }
+
+/* Confeti: 18 papelitos que caen despacio detrás del texto */
+.an-confeti { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.an-confeti i {
+    position: absolute; top: -10%; width: 8px; height: 14px; border-radius: 2px; opacity: .85;
+    background: var(--an-oro); animation: an-caer 9s linear infinite;
+}
+.an-confeti i:nth-child(3n)   { background: #C6CB36; width: 6px; height: 10px; }
+.an-confeti i:nth-child(3n+1) { background: #585E9F; }
+.an-confeti i:nth-child(4n)   { background: #fff; width: 5px; height: 5px; border-radius: 50%; }
+.an-confeti i:nth-child(1)  { left: 4%;  animation-delay: -1s; }
+.an-confeti i:nth-child(2)  { left: 10%; animation-delay: -6s; animation-duration: 11s; }
+.an-confeti i:nth-child(3)  { left: 16%; animation-delay: -3s; }
+.an-confeti i:nth-child(4)  { left: 22%; animation-delay: -8s; animation-duration: 12s; }
+.an-confeti i:nth-child(5)  { left: 28%; animation-delay: -2s; }
+.an-confeti i:nth-child(6)  { left: 34%; animation-delay: -5s; animation-duration: 10s; }
+.an-confeti i:nth-child(7)  { left: 40%; animation-delay: -7s; }
+.an-confeti i:nth-child(8)  { left: 46%; animation-delay: -4s; animation-duration: 13s; }
+.an-confeti i:nth-child(9)  { left: 52%; animation-delay: -9s; }
+.an-confeti i:nth-child(10) { left: 58%; animation-delay: -1.5s; animation-duration: 11s; }
+.an-confeti i:nth-child(11) { left: 64%; animation-delay: -6.5s; }
+.an-confeti i:nth-child(12) { left: 70%; animation-delay: -3.5s; animation-duration: 12s; }
+.an-confeti i:nth-child(13) { left: 76%; animation-delay: -8.5s; }
+.an-confeti i:nth-child(14) { left: 82%; animation-delay: -2.5s; animation-duration: 10s; }
+.an-confeti i:nth-child(15) { left: 88%; animation-delay: -5.5s; }
+.an-confeti i:nth-child(16) { left: 94%; animation-delay: -7.5s; animation-duration: 13s; }
+.an-confeti i:nth-child(17) { left: 31%; animation-delay: -10s; }
+.an-confeti i:nth-child(18) { left: 67%; animation-delay: -11s; animation-duration: 14s; }
+
+/* ── Rótulo «Precio de aniversario» junto al precio ───────────────────────── */
+.an-rotulo {
+    display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 800;
+    letter-spacing: .06em; text-transform: uppercase; color: var(--an-tinta, #011446);
+    background: linear-gradient(90deg, #E8B931, #F7DC7A);
+}
+
+/* ── El resto de la tienda, solo con la promo activa ──────────────────────── */
+html[data-promo-fase="activa"] [data-header-tienda] { border-bottom: 2px solid var(--an-oro) !important; }
+html[data-promo-fase="activa"] footer { border-top: 3px solid var(--an-oro); }
+html[data-promo-fase="activa"] ::selection { background: var(--an-oro-claro); color: var(--an-tinta); }
+
+@keyframes an-brillo { to { background-position: -200% 0; } }
+@keyframes an-caer {
+    0%   { transform: translate3d(0, 0, 0) rotate(0deg); }
+    100% { transform: translate3d(30px, 120vh, 0) rotate(540deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .an-franja { animation: none; }
+    .an-confeti { display: none; }
+}
+
+/* ── Cinta de las páginas internas ───────────────────────────────────────── */
+.an-cinta {
+    position: relative; overflow: hidden; isolation: isolate;
+    background: linear-gradient(90deg, #011446 0%, #28224F 50%, #011446 100%);
+    border-bottom: 2px solid var(--an-oro);
+}
+.an-cinta .an-confeti i { animation-duration: 6s; }
+.an-cinta-texto {
+    position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .5rem .75rem;
+    padding: .75rem 1rem; text-align: center; font-size: 13px; font-weight: 600; color: rgba(255,255,255,.9);
+}
+.an-cinta-texto .an-portada-sello { font-size: 10px; padding: .2rem .7rem; }

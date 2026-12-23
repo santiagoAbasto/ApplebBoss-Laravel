@@ -51,6 +51,34 @@ trait ProductoDeProveedor
         );
     }
 
+    /**
+     * Precio de aniversario en Bs (App\Support\Aniversario), o null si la promo no está activa o no queda más barato.
+     * - Proveedor con el margen de su tipo: costo + el tope de la promo (40 USD), al dólar del día.
+     * - Stock propio y unidades con margen propio (seminuevos): el precio de siempre menos Bs 200 (dueño, 23-12).
+     */
+    public function precioAniversario(): ?float
+    {
+        $tope = \App\Support\Aniversario::margenUsd();
+        if ($tope === null) {
+            return null;
+        }
+        $actual = (float) $this->precio_venta;
+
+        if (! $this->es_proveedor || $this->costo_usd === null || $this->margen_usd !== null) {
+            $rebaja = \App\Support\Aniversario::rebajaPropiosBs();
+
+            // shortcut: lo de menos de Bs 1.000 (fundas, cables) no se rebaja; bajar el piso si el dueño lo pide
+            return $rebaja > 0 && $actual >= 1000 ? $actual - $rebaja : null;
+        }
+
+        if ($this->margenVigenteUsd() <= $tope) {
+            return null;
+        }
+        $precio = round(((float) $this->costo_usd + $tope) * TipoDeCambio::bobPorDolar(), 2);
+
+        return $precio < $actual ? $precio : null;
+    }
+
     /** Costo en Bs (lo que le pagamos al proveedor al vender). Proveedor: costo USD × paralelo. Propio: lo guardado. */
     protected function precioCosto(): Attribute
     {

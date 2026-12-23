@@ -11,6 +11,7 @@ import ProductVisual from '@/Components/Store/ProductVisual';
 import GuiaEsim from '@/Components/Store/GuiaEsim';
 import { BateriaNivel, FichaTecnica, porcentajeBateria, valorCorto, valorDe } from '@/Components/Store/fichaTecnica';
 import { useNombreTienda } from '@/Components/Store/tienda';
+import { RotuloDeAniversario } from '@/Components/Aniversario';
 import { datosProducto, eventoMeta } from '@/Components/Store/meta';
 
 const money = (v) =>
@@ -621,6 +622,7 @@ function ProductInner({ product, related, crossSell, faqs = [] }) {
                         )}
 
                         {/* Precio (del inventario, calculado en el servidor) */}
+                        <RotuloDeAniversario product={product} className="mt-5" />
                         <div className="mt-5 flex flex-wrap items-end gap-x-3 gap-y-2">
                             <p className="text-[2.25rem] font-black leading-none tracking-tight tabular-nums" style={{ color: 'var(--ab-navy)' }}>
                                 {money(product.promo_price ?? product.price)}

@@ -94,7 +94,8 @@ class FeedCatalogo
             return 'sin marca';
         }
 
-        $promo = $pub->promocionActiva() && $pub->precio_promocional > 0 && $pub->precio_promocional < $precio;
+        $rebajado = $pub->precioPromocionalActivo();
+        $promo = $rebajado !== null && $rebajado > 0 && $rebajado < $precio;
         $categoria = $pub->categoriaPublica();
 
         return [
@@ -104,7 +105,7 @@ class FeedCatalogo
             'availability'   => $aPedido ? 'available for order' : ($disponible ? 'in stock' : 'out of stock'),
             'condition'      => $condicion,
             'price'          => self::bob($precio),
-            'sale_price'     => $promo ? self::bob($pub->precio_promocional) : '',
+            'sale_price'     => $promo ? self::bob($rebajado) : '',
             'link'           => UrlPublica::de('productos/' . $pub->slug),
             'image_link'     => UrlPublica::absoluta($urlImagen) ?? $urlImagen,
             'brand'          => $marca,

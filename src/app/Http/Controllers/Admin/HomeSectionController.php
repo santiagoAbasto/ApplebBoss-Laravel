@@ -206,7 +206,8 @@ class HomeSectionController extends Controller
                 'condition'   => $p->condicion,
                 'is_myskin'   => $p->esMyskin(),
                 'is_featured' => (bool) $p->destacado,
-                'promo_price' => $p->promocionActiva() ? (float) $p->precio_promocional : null,
+                'promo_price' => $p->precioPromocionalActivo(),
+                'promo_aniversario' => $p->esPrecioDeAniversario(),
             ])
             ->values();
 

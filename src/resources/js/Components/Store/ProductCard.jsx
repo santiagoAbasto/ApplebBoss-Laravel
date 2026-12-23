@@ -3,6 +3,7 @@ import { TapaDeRegalo } from '@/Components/Temporada';
 import { Plus, GitCompare } from '@/Components/Store/Icons';
 import ProductVisual from './ProductVisual';
 import { useCompare } from './CompareContext';
+import { RotuloDeAniversario } from '@/Components/Aniversario';
 import { useUsdt } from '@/Layouts/StoreLayout';
 
 const money = (value) =>
@@ -44,6 +45,7 @@ export default function ProductCard({ product, onAdd, priority = false }) {
     const Precio = () =>
         product.promo_price ? (
             <>
+                <RotuloDeAniversario product={product} className="mb-1" />
                 <p className="flex flex-wrap items-baseline gap-x-2">
                     <span className="text-base font-black tabular-nums" style={{ color: 'var(--ab-navy)' }}>
                         {money(product.promo_price)}

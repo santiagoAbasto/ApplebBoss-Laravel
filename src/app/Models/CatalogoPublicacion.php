@@ -293,7 +293,14 @@ class CatalogoPublicacion extends Model
         return 'Publicado';
     }
 
+    /** ¿Tiene precio rebajado ahora? La promoción cargada en la publicación o el precio de aniversario. */
     public function promocionActiva(): bool
+    {
+        return $this->precioPromocionalActivo() !== null;
+    }
+
+    /** La promoción cargada a mano en la publicación, dentro de sus fechas. */
+    public function promocionManualActiva(): bool
     {
         if (! $this->precio_promocional) return false;
         $now = Carbon::now();
@@ -302,12 +309,35 @@ class CatalogoPublicacion extends Model
         return true;
     }
 
+    /**
+     * El precio rebajado vigente, o null si no hay: el menor entre la promoción de la publicación y el precio de
+     * aniversario (App\Support\Aniversario). Todo lo público (tienda, carrito, pedido, feed, SEO) lo lee de acá.
+     */
+    public function precioPromocionalActivo(): ?float
+    {
+        $precios = [];
+        if ($this->promocionManualActiva()) {
+            $precios[] = (float) $this->precio_promocional;
+        }
+        $m = \App\Support\Aniversario::activa() ? $this->inventario() : null;
+        if ($m && method_exists($m, 'precioAniversario') && ($aniversario = $m->precioAniversario()) !== null) {
+            $precios[] = $aniversario;
+        }
+
+        return $precios === [] ? null : min($precios);
+    }
+
+    /** ¿El precio rebajado de ahora es el de aniversario? Para rotularlo «Precio de aniversario». */
+    public function esPrecioDeAniversario(): bool
+    {
+        $promo = $this->precioPromocionalActivo();
+
+        return $promo !== null && (! $this->promocionManualActiva() || $promo < (float) $this->precio_promocional);
+    }
+
     public function precioPublico(): float
     {
-        if ($this->promocionActiva() && $this->precio_promocional) {
-            return (float) $this->precio_promocional;
-        }
-        return (float) ($this->precioVigente() ?? 0);
+        return $this->precioPromocionalActivo() ?? (float) ($this->precioVigente() ?? 0);
     }
 
     /**

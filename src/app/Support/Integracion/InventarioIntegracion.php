@@ -257,7 +257,7 @@ class InventarioIntegracion
                 'currency'            => 'BOB',
                 'amount'              => $monto,
                 'price_type'          => 'list_price',
-                'promotional_amount'  => $promo ? number_format((float) $pub->precio_promocional, 2, '.', '') : null,
+                'promotional_amount'  => $promo ? number_format((float) $pub->precioPromocionalActivo(), 2, '.', '') : null,
                 'promotion_starts_at' => $promo ? $pub->promocion_desde?->toIso8601String() : null,
                 'promotion_ends_at'   => $promo ? $pub->promocion_hasta?->toIso8601String() : null,
             ] : null,
@@ -291,7 +291,7 @@ class InventarioIntegracion
             'condicion'   => $json['condition']['value'],
             'estado'      => $disponibilidad['status'],
             // El que paga hoy quien compra: el de la promoción si está vigente (como en la tienda)
-            'precio'      => $promo ? (float) $pub->precio_promocional : ($monto !== null ? (float) $monto : null),
+            'precio'      => $promo ? (float) $pub->precioPromocionalActivo() : ($monto !== null ? (float) $monto : null),
             'actualizado' => $actualizadoEn,
             // Sin el nombre de la categoría: «iPhone» es la etiqueta de todos los celulares y un Realme saldría al buscar «iphone»
             'texto'       => Str::ascii(mb_strtolower(implode(' ', array_filter([

@@ -1,4 +1,5 @@
 import { Link, router, usePage } from '@inertiajs/react';
+import { CintaDeAniversario, FranjaDeAniversario } from '@/Components/Aniversario';
 import { ControlDeMusica, CabeceraDelCarrito, CieloDelCarrito, IconoDeCarrito, AdornosDeMargen, PaisajeDelPie, AvisoDeVistaPrevia, ControlDeEfectos, EnNavidad, FranjaDeCampana, GorroDeMarca, Ilustracion, LucesDeEncabezado, Nieve, Rama, TiraDeTemporada, useTemporada } from '@/Components/Temporada';
 import { Check, ChevronDown, ChevronRight, Exchange, GitCompare, Mail, Menu, Search, ShieldCheck, ShoppingBag, Trash2, Wrench, X } from '@/Components/Store/Icons';
 import { Fragment, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
@@ -318,6 +319,9 @@ function StoreHeader({ cart, cartOpen, setCartOpen, menuOpen, setMenuOpen, abrir
             className="sticky top-0 z-40 border-b bg-white"
             style={{ borderColor: 'var(--border-light)' }}
         >
+            {/* Promo de aniversario: cuenta regresiva hacia el inicio o el cierre. Fuera de la promo, no se dibuja. */}
+            <FranjaDeAniversario />
+
             {/* Barra de anuncio: el texto sale de Tienda online → Configuración. Vacía, la barra no se dibuja. */}
             {anuncio && (
                 <div style={{ background: 'var(--ab-navy)' }}>
@@ -544,6 +548,8 @@ function CartDrawer({ cart, remove, total, isOpen, onClose, syncing }) {
                         <X className="h-5 w-5" />
                     </button>
                 </div>
+
+                <FranjaDeAniversario />
 
                 <div className="flex-1 overflow-y-auto px-6 py-4">
                     {cart.length === 0 ? (
@@ -1085,6 +1091,7 @@ export default function StoreLayout({ children }) {
                     <StoreHeader cart={cart} cartOpen={cartOpen} setCartOpen={setCartOpen} menuOpen={menuOpen} setMenuOpen={setMenuOpen} abrirAcceso={abrirAcceso} />
 
                     <TiraDeTemporada />
+                    <CintaDeAniversario />
 
                     <main id="main-content">
                         {children}

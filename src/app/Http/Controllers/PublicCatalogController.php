@@ -280,7 +280,7 @@ class PublicCatalogController extends Controller
         $product['description']     = $pub->descripcion;
         $product['que_incluye']     = $pub->que_incluye;
         $product['observaciones']   = $pub->observaciones;
-        $product['promo_price']     = $pub->promocionActiva() ? $pub->precio_promocional : null;
+        $product['promo_price']     = $pub->precioPromocionalActivo();
         $product['promo_badge']     = $pub->badge;
         $product['battery']         = $product['atributos']['salud_bateria'] ?? null; // del inventario, o cargada a mano
         // El número de serie y el IMEI no salen en la ficha: son del comprador y se le muestran con el pago confirmado
@@ -427,7 +427,9 @@ class PublicCatalogController extends Controller
             'url'            => route('store.product', $pub->slug),
             'price'          => (float) ($price ?? 0),
             // Precio rebajado vigente (se carga en la publicación): la tarjeta lo muestra tachando el anterior
-            'promo_price'    => $pub->promocionActiva() && $pub->precio_promocional ? (float) $pub->precio_promocional : null,
+            'promo_price'    => $pub->precioPromocionalActivo(),
+            // «Precio de aniversario» en lugar de «Oferta» cuando la rebaja es la de la promo de aniversario
+            'promo_aniversario' => $pub->esPrecioDeAniversario(),
             'category'       => $pub->categoriaPublica(),
             'category_label' => $this->categoryLabel($pub),
             // La marca real del producto para la etiqueta de la tarjeta: en celulares sale de su campo `marca` (un

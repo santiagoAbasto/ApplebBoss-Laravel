@@ -1,5 +1,6 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import { BienvenidaNavidad, TapaDeRegalo } from '@/Components/Temporada';
+import { PortadaDeAniversario } from '@/Components/Aniversario';
 import {
     ArrowRight, BadgeCheck, ChevronDown, Exchange,
     MapPin, MessageCircle, Scan, ShieldCheck, Smartphone, Watch, Wrench,
@@ -443,7 +444,7 @@ function SectionRenderer({ section, products, tone, featured, categories, totalA
     switch (section.type) {
         case 'hero':
             // Con la campaña de Navidad encendida, su bloque de bienvenida va justo debajo del hero
-            return <><HeroMac featured={featured} totalAvailable={totalAvailable} cmsSettings={s} /><BienvenidaNavidad /></>;
+            return <><PortadaDeAniversario productos={featured} /><HeroMac featured={featured} totalAvailable={totalAvailable} cmsSettings={s} /><BienvenidaNavidad /></>;
         case 'trust':
             return <TrustBar />;
         case 'featured':

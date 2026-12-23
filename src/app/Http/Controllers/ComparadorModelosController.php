@@ -198,12 +198,8 @@ class ComparadorModelosController extends Controller
                 'unidades'    => $grupo->first()->producto_tipo === 'producto_general'
                     ? $grupo->sum(fn (CatalogoPublicacion $p) => $p->unidadesDisponibles())
                     : $grupo->count(),
-                'desde'       => (float) $grupo->map(fn (CatalogoPublicacion $p) => $p->promocionActiva()
-                    ? (float) $p->precio_promocional
-                    : $p->precioVigente())->min(),
-                'hasta'       => (float) $grupo->map(fn (CatalogoPublicacion $p) => $p->promocionActiva()
-                    ? (float) $p->precio_promocional
-                    : $p->precioVigente())->max(),
+                'desde'       => (float) $grupo->map(fn (CatalogoPublicacion $p) => $p->precioPromocionalActivo() ?? $p->precioVigente())->min(),
+                'hasta'       => (float) $grupo->map(fn (CatalogoPublicacion $p) => $p->precioPromocionalActivo() ?? $p->precioVigente())->max(),
                 'condiciones' => $grupo->pluck('condicion')->filter()->unique()->sort()->values()->all(),
                 'url'         => $grupo->count() === 1
                     ? route('store.product', $grupo->first()->slug)
