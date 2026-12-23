@@ -93,6 +93,8 @@ class PublicCatalogController extends Controller
         return Inertia::render('Store/Home', [
             'sections'       => $sections,
             'featured'       => $featured,
+            // Portada de aniversario: las ofertas que van pasando, solo con la promo activa
+            'ofertasAniversario' => \App\Support\Aniversario::activa() ? $this->ofertasDeAniversario($available) : [],
             // Los accesos del inicio cuentan solo lo que está a la venta («3 disponibles»)
             'categories'     => $this->categoriasInicio($available),
             'totalAvailable' => $available->count(),
@@ -107,6 +109,42 @@ class PublicCatalogController extends Controller
                 ? (\App\Support\ResenasDeGoogle::resumen() ?? \App\Models\Resena::resumenPublico()) + ['aspectos' => \App\Models\Resena::promediosDeAspectos()]
                 : null,
         ]);
+    }
+
+    /**
+     * La oferta más barata de cada modelo (y condición) con precio de aniversario y foto: primero lo que más ahorra, y
+     * entre iguales los iPhone y lo más caro (el iPhone 18 Pro Max antes que una funda).
+     */
+    private function ofertasDeAniversario(Collection $available, int $cuantas = 16): array
+    {
+        return $available
+            ->filter(fn (array $p) => $p['promo_aniversario'] && $p['promo_price'] && $p['images'] !== [] && ! $p['is_myskin'])
+            ->groupBy(fn (array $p) => $p['condition'] . '|' . ($p['modelo_slug'] ?? $p['name']))
+            ->map(fn (Collection $grupo) => $grupo->sortBy('promo_price')->first())
+            ->sortByDesc(fn (array $p) => round($p['price'] - $p['promo_price']) * 1e7 + (str_starts_with($p['name'], 'iPhone') ? 1e6 : 0) + min($p['price'], 999999))
+            ->map(function (array $p) {
+                $foto = collect($p['images'])->firstWhere('es_principal', true) ?? $p['images'][0];
+                $url = $foto['url_medium'] ?? $foto['url_card'] ?? $foto['url_detail'];
+                if (! $url) {
+                    return null; // foto sin procesar todavía: la vitrina no muestra huecos
+                }
+
+                return [
+                    'key'         => $p['key'],
+                    'name'        => $p['name'],
+                    'url'         => $p['url'],
+                    'price'       => $p['price'],
+                    'promo_price' => $p['promo_price'],
+                    'ahorro'      => round($p['price'] - $p['promo_price'], 2),
+                    'condition'   => $p['condition'],
+                    'foto'        => $url,
+                    'alt'         => $foto['alt'],
+                ];
+            })
+            ->filter()
+            ->take($cuantas)
+            ->values()
+            ->all();
     }
 
     public function index(Request $request): Response|\Illuminate\Http\RedirectResponse

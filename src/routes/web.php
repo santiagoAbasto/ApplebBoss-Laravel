@@ -296,6 +296,13 @@ Route::middleware(['auth', 'verified', 'permiso'])
             Route::post('/apagar', 'apagar')->name('apagar');
         });
 
+        // Aniversario: precios de aniversario y tema de globos de la tienda (App\Support\Aniversario). Solo admin: mueve precios
+        Route::prefix('configuracion/aniversario')->name('configuracion.aniversario.')->middleware('rol:admin')->controller(\App\Http\Controllers\Admin\AniversarioController::class)->group(function () {
+            Route::get('/', 'edit')->name('edit');
+            Route::post('/', 'update')->name('update');
+            Route::post('/apagar', 'apagar')->name('apagar');
+        });
+
         // ========================
         // 📣 MARKETING: NEWSLETTER + SEO POR PÁGINA
         // ========================

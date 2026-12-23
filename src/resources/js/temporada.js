@@ -64,6 +64,9 @@ function aplicarAniversario(aniversario) {
     }
     html.setAttribute('data-promo', 'aniversario');
     html.setAttribute('data-promo-fase', aniversario.fase);
+    // Los banderines del encabezado se esconden al bajar, igual que las luces de Navidad
+    vigilarScroll(true);
+    alDesplazar();
 }
 
 export function aplicarTemporada(temporada) {

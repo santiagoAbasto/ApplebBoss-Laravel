@@ -16,7 +16,7 @@ use Illuminate\Http\Request;
  *   activa   [inicio, fin): precio de aniversario en todo el inventario y tema de aniversario en la tienda.
  * Fuera de eso no cambia nada. El panel nunca se viste de aniversario: es una pantalla de trabajo.
  *
- * Se apaga sin despliegue con `ConfiguracionTienda::set('aniversario_modo', 'apagado')`.
+ * Se programa y se apaga desde el panel: Tienda online → Aniversario (Admin\AniversarioController).
  */
 class Aniversario
 {
@@ -108,6 +108,8 @@ class Aniversario
             'fin'    => Temporada::instante($a['aniversario_fin'])->toIso8601String(),
             // El reloj del navegador puede estar corrido: la cuenta usa la diferencia contra esta hora del servidor
             'ahora'  => CarbonImmutable::now()->toIso8601String(),
+            // Para el texto de la portada: «Bs 200 menos en seminuevos»
+            'rebaja_propios' => self::rebajaPropiosBs(),
         ];
     }
 }

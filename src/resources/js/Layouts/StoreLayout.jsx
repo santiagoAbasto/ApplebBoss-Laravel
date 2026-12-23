@@ -1,5 +1,5 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import { CintaDeAniversario, FranjaDeAniversario } from '@/Components/Aniversario';
+import { BanderinesDeAniversario, CintaDeAniversario, FiestaDelPie, FranjaDeAniversario, GlobosDeMargen, GorroDeAniversario } from '@/Components/Aniversario';
 import { ControlDeMusica, CabeceraDelCarrito, CieloDelCarrito, IconoDeCarrito, AdornosDeMargen, PaisajeDelPie, AvisoDeVistaPrevia, ControlDeEfectos, EnNavidad, FranjaDeCampana, GorroDeMarca, Ilustracion, LucesDeEncabezado, Nieve, Rama, TiraDeTemporada, useTemporada } from '@/Components/Temporada';
 import { Check, ChevronDown, ChevronRight, Exchange, GitCompare, Mail, Menu, Search, ShieldCheck, ShoppingBag, Trash2, Wrench, X } from '@/Components/Store/Icons';
 import { Fragment, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
@@ -343,6 +343,7 @@ function StoreHeader({ cart, cartOpen, setCartOpen, menuOpen, setMenuOpen, abrir
                         aria-label={`${nombre} — inicio`}
                     >
                         <GorroDeMarca />
+                        <GorroDeAniversario />
                         <img
                             src="/images/logo-appleboss-320.png"
                             alt={nombre}
@@ -515,6 +516,7 @@ function StoreHeader({ cart, cartOpen, setCartOpen, menuOpen, setMenuOpen, abrir
             {/* Search overlay — rendered as portal-like fixed element */}
             <SearchOverlay open={searchOpen} onClose={closeSearch} />
             <LucesDeEncabezado />
+            <BanderinesDeAniversario />
         </header>
     );
 }
@@ -1098,6 +1100,7 @@ export default function StoreLayout({ children }) {
                     </main>
 
                     <PaisajeDelPie />
+                    <FiestaDelPie />
                     <NewsletterBar />
                     <StoreFooter abrirAcceso={abrirAcceso} />
 
@@ -1112,6 +1115,7 @@ export default function StoreLayout({ children }) {
                     <Nieve />
                     <ControlDeMusica />
                     <AdornosDeMargen />
+                    <GlobosDeMargen />
                     <AvisoDeVistaPrevia />
                 </div>
             </CompareProvider>

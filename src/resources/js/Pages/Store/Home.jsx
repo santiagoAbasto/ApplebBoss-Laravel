@@ -1,6 +1,6 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import { BienvenidaNavidad, TapaDeRegalo } from '@/Components/Temporada';
-import { PortadaDeAniversario } from '@/Components/Aniversario';
+import { PortadaDeAniversario, useAniversario } from '@/Components/Aniversario';
 import {
     ArrowRight, BadgeCheck, ChevronDown, Exchange,
     MapPin, MessageCircle, Scan, ShieldCheck, Smartphone, Watch, Wrench,
@@ -441,10 +441,12 @@ function SectionRenderer({ section, products, tone, featured, categories, totalA
     const s = section.settings ?? {};
     const hid = `home-sec-${section.id}`;
     const nombre = useNombreTienda();
+    const conPromo = useAniversario()?.fase === 'activa';
     switch (section.type) {
         case 'hero':
+            // Con la promo de aniversario activa su portada reemplaza al hero de siempre (vuelve sola al terminar o al apagarla).
             // Con la campaña de Navidad encendida, su bloque de bienvenida va justo debajo del hero
-            return <><PortadaDeAniversario productos={featured} /><HeroMac featured={featured} totalAvailable={totalAvailable} cmsSettings={s} /><BienvenidaNavidad /></>;
+            return <><PortadaDeAniversario />{!conPromo && <HeroMac featured={featured} totalAvailable={totalAvailable} cmsSettings={s} />}<BienvenidaNavidad /></>;
         case 'trust':
             return <TrustBar />;
         case 'featured':

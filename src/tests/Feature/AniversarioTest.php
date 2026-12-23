@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\CatalogoPublicacion;
 use App\Models\Celular;
 use App\Models\ConfiguracionTienda;
+use App\Models\User;
 use App\Support\Aniversario;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -125,5 +126,49 @@ class AniversarioTest extends TestCase
         // Unidad de proveedor con margen propio (seminuevo): también −200, no costo + 30
         $semi = new Celular(['es_proveedor' => true, 'costo_usd' => 700, 'margen_usd' => 60]);
         $this->assertSame((float) $semi->precio_venta - 200, $semi->precioAniversario());
+    }
+
+    public function test_la_portada_trae_las_ofertas_que_mas_ahorran_solo_con_la_promo_activa(): void
+    {
+        [, $pub] = $this->iphone();
+        $pub->imagenes()->create(['nombre_original' => 'a.webp', 'ruta_original' => "catalogo/{$pub->id}/a.webp", 'ruta_medium' => "catalogo/{$pub->id}/a-medium.webp", 'orden' => 0, 'es_principal' => true]);
+
+        $this->a('2026-12-23 08:00');
+        $this->get('/')->assertOk()->assertInertia(fn ($p) => $p->where('ofertasAniversario', []));
+
+        $this->a('2026-12-23 12:00');
+        $this->get('/')->assertOk()->assertInertia(fn ($p) => $p
+            ->where('aniversario.rebaja_propios', 200)
+            ->has('ofertasAniversario', 1)
+            ->where('ofertasAniversario.0.name', $pub->titulo)
+            ->where('ofertasAniversario.0.ahorro', fn ($v) => abs($v - 40 * 12.0) < 0.01)
+            ->where('ofertasAniversario.0.foto', fn ($v) => is_string($v) && $v !== '')
+            ->missing('ofertasAniversario.0.costo_usd'));
+    }
+
+    public function test_solo_el_admin_programa_el_aniversario_y_las_fechas_se_validan(): void
+    {
+        $vendedor = User::factory()->create(['rol' => 'vendedor', 'email_verified_at' => now()]);
+        $this->actingAs($vendedor)->get('/admin/configuracion/aniversario')->assertForbidden();
+        $this->actingAs($vendedor)->post('/admin/configuracion/aniversario', ['aniversario_modo' => 'apagado'])->assertForbidden();
+
+        $admin = User::factory()->create(['rol' => 'admin', 'email_verified_at' => now()]);
+        $this->actingAs($admin)->get('/admin/configuracion/aniversario')->assertOk()
+            ->assertInertia(fn ($p) => $p->component('Admin/Configuracion/Aniversario')->where('ajustes.aniversario_margen_usd', '30'));
+
+        $datos = [
+            'aniversario_modo' => 'programado', 'aniversario_anuncio' => '', 'aniversario_inicio' => '2027-12-23T09:00',
+            'aniversario_fin' => '2027-12-23T08:00', 'aniversario_margen_usd' => '25', 'aniversario_rebaja_propios_bs' => '150',
+        ];
+        $this->actingAs($admin)->post('/admin/configuracion/aniversario', $datos)->assertSessionHasErrors('aniversario_fin');
+
+        $this->actingAs($admin)->post('/admin/configuracion/aniversario', ['aniversario_fin' => '2027-12-23T19:00'] + $datos)->assertSessionHasNoErrors();
+        $a = Aniversario::ajustes();
+        $this->assertSame(['programado', '2027-12-23T09:00', '2027-12-23T09:00', '2027-12-23T19:00', '25', '150'], [
+            $a['aniversario_modo'], $a['aniversario_anuncio'], $a['aniversario_inicio'], $a['aniversario_fin'], $a['aniversario_margen_usd'], $a['aniversario_rebaja_propios_bs'],
+        ]);
+
+        $this->actingAs($admin)->post('/admin/configuracion/aniversario/apagar')->assertSessionHasNoErrors();
+        $this->assertSame('apagado', Aniversario::ajustes()['aniversario_modo']);
     }
 }

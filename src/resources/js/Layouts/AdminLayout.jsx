@@ -1,5 +1,5 @@
 import {
-  CalendarCheck, ChartLine, CircleHelp, ClipboardCheck, Contact, FileDown, FileText, FileUp, Gift, Hammer, House, Images, Laptop,
+  CalendarCheck, ChartLine, CircleHelp, ClipboardCheck, Contact, FileDown, FileText, FileUp, Gift, Hammer, PartyPopper, House, Images, Laptop,
   Layers, LayoutDashboard, List, MailOpen, MapPin, Megaphone, Newspaper, Package, Receipt, Repeat, Search, Send, Settings,
   Plug, ShoppingCart, SlidersHorizontal, Smartphone, Star, Stethoscope, Store, Tablet, Tag, Truck, UserRound, Users, Wallet,
   Wrench,
@@ -51,6 +51,8 @@ const NAV = [
     { r: 'admin.solicitudes-servicio.index', icon: Wrench, label: 'Solicitudes de servicio', aviso: 'solicitud_servicio', modulo: 'tienda' },
     { r: 'admin.configuracion.tienda.edit', icon: Settings, label: 'Configuración', modulo: 'tienda' },
     { r: 'admin.configuracion.navidad.edit', icon: Gift, label: 'Campaña de Navidad', modulo: 'tienda' },
+    // Solo administradores: cambia los precios de proveedor y del stock propio
+    { r: 'admin.configuracion.aniversario.edit', icon: PartyPopper, label: 'Aniversario', modulo: '*' },
   ] },
   { key: 'marketing', label: 'Marketing y Google', items: [
     { r: 'admin.newsletter.campaigns.index', icon: Send, label: 'Campañas', modulo: 'marketing' },
