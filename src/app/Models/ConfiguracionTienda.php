@@ -36,9 +36,11 @@ class ConfiguracionTienda extends Model
 
     public static function get(string $clave, mixed $default = null): mixed
     {
-        return Cache::remember("cfg_{$clave}", 300, fn () =>
-            static::where('clave', $clave)->value('valor') ?? $default
-        );
+        // Lo que no está guardado se recuerda como false: un null en caché cuenta como «no está» y cada lectura volvía
+        // a escribir la fila. El 23-12, con los ajustes del aniversario sin guardar, eso dejó la base sin conexiones.
+        $valor = Cache::remember("cfg_{$clave}", 300, fn () => static::where('clave', $clave)->value('valor') ?? false);
+
+        return $valor === false ? $default : $valor;
     }
 
     public static function set(string $clave, mixed $valor): void

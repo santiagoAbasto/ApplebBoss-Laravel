@@ -62,7 +62,7 @@ class AniversarioTest extends TestCase
         return [$cel, $pub];
     }
 
-    public function test_durante_la_promo_el_proveedor_gana_40_usd_y_antes_y_despues_nada_cambia(): void
+    public function test_durante_la_promo_el_proveedor_gana_30_usd_y_antes_y_despues_nada_cambia(): void
     {
         $this->a('2026-12-23 08:00');
         [$cel, $pub] = $this->iphone();
@@ -73,8 +73,8 @@ class AniversarioTest extends TestCase
         $this->a('2026-12-23 09:00');
         [$cel, $pub] = $this->iphone();
         $this->assertSame('activa', Aniversario::fase());
-        $this->assertEqualsWithDelta((1590 + 40) * 12.0, $cel->precioAniversario(), 0.01);
-        $this->assertEqualsWithDelta((1590 + 40) * 12.0, $pub->precioPublico(), 0.01);
+        $this->assertEqualsWithDelta((1590 + 30) * 12.0, $cel->precioAniversario(), 0.01);
+        $this->assertEqualsWithDelta((1590 + 30) * 12.0, $pub->precioPublico(), 0.01);
         $this->assertEqualsWithDelta((1590 + 70) * 12.0, $pub->precioVigente(), 0.01); // el precio de siempre, para tacharlo
         $this->assertTrue($pub->esPrecioDeAniversario());
 
@@ -110,7 +110,7 @@ class AniversarioTest extends TestCase
             ->where('aniversario.fase', 'activa')
             ->where('temporada', null)
             ->where('product.promo_aniversario', true)
-            ->where('product.promo_price', fn ($v) => abs($v - (1590 + 40) * 12.0) < 0.01));
+            ->where('product.promo_price', fn ($v) => abs($v - (1590 + 30) * 12.0) < 0.01));
     }
 
     public function test_el_stock_propio_y_los_seminuevos_bajan_200_bs(): void
@@ -122,7 +122,7 @@ class AniversarioTest extends TestCase
         $this->assertSame(13100.0, (new Celular(['es_proveedor' => false, 'precio_venta' => 13300]))->precioAniversario());
         $this->assertNull((new Celular(['es_proveedor' => false, 'precio_venta' => 390]))->precioAniversario()); // accesorios no
 
-        // Unidad de proveedor con margen propio (seminuevo): también −200, no costo + 40
+        // Unidad de proveedor con margen propio (seminuevo): también −200, no costo + 30
         $semi = new Celular(['es_proveedor' => true, 'costo_usd' => 700, 'margen_usd' => 60]);
         $this->assertSame((float) $semi->precio_venta - 200, $semi->precioAniversario());
     }

@@ -23,6 +23,17 @@ class ConfiguracionTiendaTest extends TestCase
         $this->assertSame('default', ConfiguracionTienda::get('clave_inexistente', 'default'));
     }
 
+    public function test_una_clave_sin_guardar_se_lee_de_la_base_una_sola_vez(): void
+    {
+        \Illuminate\Support\Facades\DB::enableQueryLog();
+
+        $this->assertNull(ConfiguracionTienda::get('no_guardada'));
+        $this->assertSame('otro', ConfiguracionTienda::get('no_guardada', 'otro'));
+
+        $lecturas = collect(\Illuminate\Support\Facades\DB::getQueryLog())->filter(fn ($q) => str_contains($q['query'], 'configuracion_tienda'));
+        $this->assertCount(1, $lecturas);
+    }
+
     public function test_set_persists_and_get_reads_back(): void
     {
         ConfiguracionTienda::updateOrCreate(

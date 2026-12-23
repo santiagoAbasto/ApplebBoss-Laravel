@@ -172,4 +172,14 @@ class ResenasTest extends TestCase
         $this->actingAs(User::factory()->create(['rol' => 'vendedor']))
             ->get(route('admin.resenas.index'))->assertForbidden();
     }
+
+    public function test_la_tienda_muestra_las_resenas_sin_emojis(): void
+    {
+        Resena::create([
+            'nombre' => 'Ana', 'calificacion' => 5, 'texto' => 'Excelente atención 👍🏻 muy recomendados 🥰✨',
+            'fuente' => 'google', 'fecha' => now()->toDateString(), 'publicada' => true,
+        ]);
+
+        $this->assertSame('Excelente atención muy recomendados', Resena::paraLaTienda()[0]['texto']);
+    }
 }

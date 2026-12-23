@@ -2,6 +2,7 @@
 // «Precio de aniversario». Fuera de la promo la prop `aniversario` es null y nada de esto se dibuja.
 import { Link, router, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
+import { Sparkles } from './Store/Icons';
 
 export function useAniversario() {
     return usePage().props.aniversario ?? null;
@@ -67,7 +68,7 @@ export function FranjaDeAniversario() {
     return (
         <Link href="/catalogo" className="an-franja" aria-label="Ver la promo de aniversario en el catálogo">
             <span className="an-franja-texto">
-                <span aria-hidden="true">🎉</span>
+                <Sparkles size={16} strokeWidth={2} className="shrink-0" />
                 {cuenta.activa
                     ? <><b>Aniversario<span className="hidden sm:inline"> Apple Boss</span></b><span className="hidden sm:inline">· Precios de aniversario en toda la tienda</span><span>· termina en</span></>
                     : <><b><span className="hidden sm:inline">Mega promo</span><span className="sm:hidden">Promo</span> de aniversario</b><span className="hidden sm:inline">· hoy desde las {hora(aniversario.inicio)} hasta las {hora(aniversario.fin)}</span><span>· empieza en</span></>}

@@ -111,7 +111,8 @@ class Resena extends Model
                 'firma'        => $r->firma(),
                 'calificacion' => $r->calificacion,
                 'aspectos'     => $r->aspectos,
-                'texto'        => $r->texto,
+                // Los emojis de las reseñas (👍🥰) no van en la tienda: el dueño quiere solo íconos SVG
+                'texto'        => $r->texto ? trim(preg_replace(['/[\x{1F000}-\x{1FAFF}\x{2300}-\x{23FF}\x{2600}-\x{27BF}\x{2B00}-\x{2BFF}\x{FE0F}\x{200D}]/u', '/ {2,}/'], ['', ' '], $r->texto)) : $r->texto,
                 'fuente'       => $r->fuente,
                 'fuente_label' => self::FUENTES[$r->fuente] ?? $r->fuente,
                 'verificada'   => $r->pedido_id !== null,

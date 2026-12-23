@@ -5,7 +5,7 @@ import axios from 'axios';
 import { route } from 'ziggy-js';
 import {
   AlertTriangle, ArrowLeft, ArrowRight, BadgePercent, CheckCircle2, Circle, ClipboardList, Eye, FileText, Globe,
-  Image as ImageIcon, Loader2, Smartphone, Star, Tag, Trash2, Upload,
+  Image as ImageIcon, Loader2, Smartphone, Sparkles, Star, Tag, Trash2, Upload,
 } from 'lucide-react';
 import { Field, Input, Modal, Segmented, Select, StepCard, Switch, Textarea, Toast, bsFmt, buttonCls, inputCls, useToast } from '@/Components/Admin/ui';
 import { EncabezadoFormulario, ErroresResumen, Linea, Nota } from '@/Components/Admin/inventario';
@@ -124,7 +124,7 @@ function EditorDescripcion({ value, onChange, onGenerar }) {
         <div className="ml-auto flex items-center gap-1">
           {onGenerar && (
             <button type="button" onClick={generar} title="Armar la descripción con los datos del producto"
-              className="rounded-lg bg-[#585E9F] px-2.5 py-1 text-xs font-bold text-white hover:bg-[#474d85]">✨ Generar</button>
+              className="inline-flex items-center gap-1 rounded-lg bg-[#585E9F] px-2.5 py-1 text-xs font-bold text-white hover:bg-[#474d85]"><Sparkles className="h-3.5 w-3.5" aria-hidden="true" />Generar</button>
           )}
           <button type="button" onClick={() => setVista((v) => !v)} className="rounded-lg px-2.5 py-1 text-xs font-semibold text-[#585E9F] hover:bg-white">
             {vista ? 'Editar' : 'Vista previa'}

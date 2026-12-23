@@ -7,7 +7,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 
 /**
- * La promo de aniversario de la tienda: un día en que los equipos de proveedor ganan como mucho 40 USD, el stock
+ * La promo de aniversario de la tienda: un día en que los equipos de proveedor ganan como mucho 30 USD, el stock
  * propio y los seminuevos bajan Bs 200, y toda la
  * tienda pública se viste de aniversario (en lugar de la Navidad) con una cuenta regresiva.
  *
@@ -26,7 +26,7 @@ class Aniversario
         'aniversario_anuncio'    => '2026-12-22T20:00',
         'aniversario_inicio'     => '2026-12-23T09:00',
         'aniversario_fin'        => '2026-12-23T19:00',
-        'aniversario_margen_usd' => '40',
+        'aniversario_margen_usd' => '30',
         'aniversario_rebaja_propios_bs' => '200',
     ];
 
@@ -78,7 +78,7 @@ class Aniversario
         if (! self::activa()) {
             return null;
         }
-        $m = (float) (self::ajustes()['aniversario_margen_usd'] ?? 40);
+        $m = (float) (self::ajustes()['aniversario_margen_usd'] ?? 30);
 
         return $m >= 0 ? $m : null;
     }

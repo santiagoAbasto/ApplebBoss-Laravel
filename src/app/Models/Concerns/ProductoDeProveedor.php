@@ -53,7 +53,7 @@ trait ProductoDeProveedor
 
     /**
      * Precio de aniversario en Bs (App\Support\Aniversario), o null si la promo no está activa o no queda más barato.
-     * - Proveedor con el margen de su tipo: costo + el tope de la promo (40 USD), al dólar del día.
+     * - Proveedor con el margen de su tipo: costo + el tope de la promo (30 USD, dueño 23-12), al dólar del día.
      * - Stock propio y unidades con margen propio (seminuevos): el precio de siempre menos Bs 200 (dueño, 23-12).
      */
     public function precioAniversario(): ?float

@@ -311,7 +311,7 @@ export default function ReporteIAWidget() {
           <motion.div key="empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
             className="mt-4 flex flex-col items-center gap-3 py-3 text-center">
             <Bot mood="sad" size={92} />
-            <div className="text-sm font-extrabold" style={{ color: NAVY }}>No hubo ventas en ese período 🗓️</div>
+            <div className="text-sm font-extrabold" style={{ color: NAVY }}>No hubo ventas en ese período</div>
             <p className="max-w-sm text-sm text-slate-500">Probá con otro rango de fechas (por ejemplo "Este mes" o "Este año").</p>
             <button onClick={() => setEstado('idle')} className="rounded-2xl px-5 py-2.5 text-sm font-extrabold text-white" style={{ background: NAVY }}>
               Elegir otro período
