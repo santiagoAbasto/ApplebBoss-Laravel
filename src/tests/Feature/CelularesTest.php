@@ -306,4 +306,41 @@ class CelularesTest extends TestCase
             ]))
             ->assertSessionHasErrors(['imei_1' => 'Ya hay un celular registrado con este IMEI.']);
     }
+    public function test_registrar_una_unidad_del_proveedor_la_saca_de_la_web(): void
+    {
+        $admin = $this->admin();
+        $proveedor = Celular::create([
+            'modelo' => 'iPhone 13', 'capacidad' => '128 GB', 'color' => 'Medianoche', 'bateria' => '72%',
+            'es_proveedor' => true, 'proveedor' => 'Proveedor X', 'procedencia' => 'Proveedor X',
+            'estado_imei' => 'libre', 'estado' => 'disponible', 'precio_venta' => 3500,
+        ]);
+        $ficha = CatalogoPublicacion::create([
+            'producto_tipo' => 'celular', 'producto_id' => $proveedor->id, 'storefront' => 'APPLE_BOSS', 'publicado' => true,
+            'titulo' => 'iPhone 13 128 GB Medianoche', 'slug' => 'iphone-13-128-gb-medianoche', 'resumen' => 'Disponible.',
+            'condicion' => 'Seminuevo', 'categoria' => 'celulares',
+        ]);
+
+        // El formulario la ofrece
+        $this->actingAs($admin)->get(route('admin.celulares.create'))
+            ->assertInertia(fn (Assert $p) => $p->where('unidadesProveedor.0.id', $proveedor->id));
+
+        // Una unidad de la tienda no se puede marcar como del proveedor
+        $tienda = $this->celular();
+        $this->actingAs($admin)->from(route('admin.celulares.create'))
+            ->post(route('admin.celulares.store'), $this->datosValidos(['reemplaza_proveedor_id' => $tienda->id]))
+            ->assertSessionHasErrors('reemplaza_proveedor_id');
+        $this->assertSame('disponible', $tienda->fresh()->estado);
+
+        $this->actingAs($admin)
+            ->post(route('admin.celulares.store'), $this->datosValidos([
+                'modelo' => 'IPHONE 13', 'capacidad' => '128 GB', 'color' => 'Medianoche', 'bateria' => '72',
+                'reemplaza_proveedor_id' => $proveedor->id,
+            ]))
+            ->assertRedirect()
+            ->assertSessionHas('success', 'Celular registrado. La unidad del proveedor salió de la web.');
+
+        $this->assertSame('vendido', $proveedor->fresh()->estado);
+        $this->assertFalse($ficha->fresh()->publicado);
+        $this->assertSame('disponible', Celular::where('imei_1', '490154203237518')->value('estado'));
+    }
 }

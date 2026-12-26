@@ -7,6 +7,7 @@ use App\Models\Celular;
 use App\Support\Celulares\Marcas;
 use App\Support\CondicionInventario;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
@@ -75,8 +76,9 @@ class CelularController extends Controller
     public function create()
     {
         return Inertia::render('Admin/Celulares/Create', [
-            'sugerencias' => $this->sugerencias(),
-            'marcas'      => Marcas::paraFormulario(),
+            'sugerencias'       => $this->sugerencias(),
+            'marcas'            => Marcas::paraFormulario(),
+            'unidadesProveedor' => $this->unidadesProveedor(),
         ]);
     }
 
@@ -92,10 +94,36 @@ class CelularController extends Controller
                 ->with('success', 'Este equipo figuraba como vendido y volvió al stock. Lo reactivamos con los datos nuevos; su historial se conserva.');
         }
 
-        Celular::create($this->validar($request));
+        $datos = $this->validar($request);
+        // El equipo que se registra puede ser una unidad suelta del proveedor que ya está en la web: esa unidad sale
+        // del inventario (vendida) y su ficha se despublica sola. Sin este enlace seguía publicada después de venderla.
+        $reemplaza = $request->validate([
+            'reemplaza_proveedor_id' => ['nullable', 'integer', Rule::exists('celulares', 'id')
+                ->where('es_proveedor', true)->where('estado', Celular::ESTADO_DISPONIBLE)],
+        ], ['reemplaza_proveedor_id.exists' => 'Esa unidad del proveedor ya no está disponible. Recarga la página.'])['reemplaza_proveedor_id'] ?? null;
+
+        DB::transaction(function () use ($datos, $reemplaza) {
+            Celular::create($datos);
+            if ($reemplaza) {
+                Celular::find($reemplaza)->update(['estado' => Celular::ESTADO_VENDIDO]);
+            }
+        });
 
         return redirect($this->destinoSeguro($request->input('return_to'), route('admin.celulares.index')))
-            ->with('success', 'Celular registrado correctamente.');
+            ->with('success', $reemplaza
+                ? 'Celular registrado. La unidad del proveedor salió de la web.'
+                : 'Celular registrado correctamente.');
+    }
+
+    /** Unidades sueltas del proveedor (las de batería, una por equipo) que siguen a la venta. */
+    private function unidadesProveedor(): array
+    {
+        return Celular::where('es_proveedor', true)
+            ->where('estado', Celular::ESTADO_DISPONIBLE)
+            ->whereNotNull('bateria')->where('bateria', '!=', '')
+            ->orderBy('modelo')
+            ->get(['id', 'modelo', 'capacidad', 'color', 'bateria'])
+            ->toArray();
     }
 
     /** El equipo que vuelve: un celular ya VENDIDO con ese mismo IMEI. (Si estuviera disponible, sería un duplicado real.) */

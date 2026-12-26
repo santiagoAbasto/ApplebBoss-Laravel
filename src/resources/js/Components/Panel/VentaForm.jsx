@@ -58,7 +58,7 @@ export default function VentaForm({ celulares, computadoras, productosGenerales,
   const [modalAbierto, setModalAbierto] = useState(false);
   const [productoEntregado, setProductoEntregado] = useState(null);
   const [productoSeleccionado, setProductoSeleccionado] = useState({
-    tipo: '', codigo: '', cantidad: 1, descuento: 0, imei: '', producto: null,
+    tipo: '', codigo: '', cantidad: 1, descuento: 0, imei: '', imei_2: '', numero_serie: '', hay_mas: null, producto: null,
   });
 
   const [stocks, setStocks] = useState({ celulares: [], computadoras: [], productosGenerales: [], productosApple: [] });
@@ -114,6 +114,7 @@ export default function VentaForm({ celulares, computadoras, productosGenerales,
       cantidad: 1,
       descuento: 0,
       imei: productoPreparado.imei_1 || '',
+      imei_2: '', numero_serie: '', hay_mas: null,
       producto: productoPreparado,
     });
 
@@ -125,7 +126,11 @@ export default function VentaForm({ celulares, computadoras, productosGenerales,
 
   const agregarItem = () => {
     const { tipo, producto, cantidad, descuento, imei, codigo } = productoSeleccionado;
-    if (!producto || !tipo || cantidad <= 0 || !codigo) return showNotice('Falta seleccionar un producto', 'Busca y elige un resultado antes de agregarlo.');
+    // Un celular del proveedor no tiene IMEI ni código: se identifica por su id
+    const delProveedor = tipo === 'celular' && Boolean(producto?.es_proveedor);
+    if (!producto || !tipo || cantidad <= 0 || (!codigo && !delProveedor)) return showNotice('Falta seleccionar un producto', 'Busca y elige un resultado antes de agregarlo.');
+    if (delProveedor && !/^\d{15}$/.test(imei)) return showNotice('Falta el IMEI', 'Este celular es del proveedor y viene sin IMEI: escribe los 15 números.');
+    if (delProveedor && productoSeleccionado.hay_mas === null) return showNotice('¿Quedan más unidades?', 'Indica si el proveedor tiene más unidades de este equipo.');
 
     if (cantidad > 1) return showNotice('Cantidad no disponible', 'Este inventario se vende una unidad por registro.');
 
@@ -156,10 +161,11 @@ export default function VentaForm({ celulares, computadoras, productosGenerales,
       subtotal,
       nombre: producto.nombre || producto.modelo || '---',
       imei: tipo === 'celular' ? imei : null,
+      ...(delProveedor ? { imei_2: productoSeleccionado.imei_2 || null, numero_serie: productoSeleccionado.numero_serie || null, hay_mas: productoSeleccionado.hay_mas } : {}),
       detalles: producto,
     }]);
 
-    setProductoSeleccionado({ tipo, codigo: '', cantidad: 1, descuento: 0, imei: '', producto: null });
+    setProductoSeleccionado({ tipo, codigo: '', cantidad: 1, descuento: 0, imei: '', imei_2: '', numero_serie: '', hay_mas: null, producto: null });
     showNotice('Producto agregado', 'Ya forma parte de esta venta.', 'success');
     fetchStock();
   };
@@ -509,6 +515,30 @@ export default function VentaForm({ celulares, computadoras, productosGenerales,
                       <Plus className="h-4 w-4" /> Agregar a la venta
                     </Button>
                   </div>
+
+                  {productoSeleccionado.tipo === 'celular' && productoActual.es_proveedor && (
+                    <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                      <p className="font-semibold">Este celular es del proveedor y viene sin IMEI.</p>
+                      <p className="mt-0.5 text-xs">Escribe arriba el IMEI del equipo que entregas; el IMEI 2 y la serie son opcionales.</p>
+                      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                        <Field label="IMEI 2">
+                          <Input inputMode="numeric" maxLength={15} value={productoSeleccionado.imei_2}
+                            onChange={(e) => setProductoSeleccionado({ ...productoSeleccionado, imei_2: e.target.value.replace(/\D/g, '') })} />
+                        </Field>
+                        <Field label="Número de serie">
+                          <Input maxLength={100} value={productoSeleccionado.numero_serie}
+                            onChange={(e) => setProductoSeleccionado({ ...productoSeleccionado, numero_serie: e.target.value })} />
+                        </Field>
+                      </div>
+                      <Field label="¿El proveedor tiene más unidades de este equipo?"
+                        hint={productoSeleccionado.hay_mas === null ? 'Sí: la ficha sigue en la web. No: era la última y la ficha se oculta al vender.'
+                          : productoSeleccionado.hay_mas ? 'La ficha sigue en la web para las otras unidades.' : 'Era la última: al registrar la venta, la ficha se oculta de la web.'}>
+                        <Segmented cols="grid-cols-2" ariaLabel="¿Hay más unidades?" value={productoSeleccionado.hay_mas}
+                          options={[{ value: true, label: 'Sí, hay más' }, { value: false, label: 'No, es la última' }]}
+                          onChange={(v) => setProductoSeleccionado({ ...productoSeleccionado, hay_mas: v })} />
+                      </Field>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -527,7 +557,7 @@ export default function VentaForm({ celulares, computadoras, productosGenerales,
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-semibold text-slate-900">{item.nombre}</p>
                           <p className="text-xs text-slate-500">
-                            {etiquetaTipo(item.tipo)}{item.imei ? ` · IMEI ${item.imei}` : ''} · {bsFmt(item.precio_venta)}
+                            {etiquetaTipo(item.tipo)}{item.imei ? ` · IMEI ${item.imei}` : ''}{item.hay_mas === false ? ' · última unidad: sale de la web' : ''} · {bsFmt(item.precio_venta)}
                             {item.descuento > 0 && <span className="text-rose-600"> − {bsFmt(item.descuento)}</span>}
                           </p>
                         </div>

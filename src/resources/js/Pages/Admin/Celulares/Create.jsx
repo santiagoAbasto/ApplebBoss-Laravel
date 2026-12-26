@@ -2,20 +2,48 @@ import AdminLayout from '@/Layouts/AdminLayout';
 import { Head, router } from '@inertiajs/react';
 import { useRef, useState } from 'react';
 import { route } from 'ziggy-js';
-import { CopyPlus } from 'lucide-react';
+import { CopyPlus, Store } from 'lucide-react';
 import PremiumNotice from '@/Components/PremiumNotice';
 import { notifyRecordsUpdated } from '@/Hooks/useAutoRefresh';
 import { Toast, buttonCls, useToast } from '@/Components/Admin/ui';
-import { EncabezadoFormulario, ErroresResumen } from '@/Components/Admin/inventario';
+import { EncabezadoFormulario, ErroresResumen, bonito } from '@/Components/Admin/inventario';
 import {
   CamposCelular, ResumenCelular, datosDesde, payloadDe, useFormularioCelular, validarCelular,
 } from '@/Components/Admin/celulares';
 
-export default function Create({ sugerencias = {}, marcas = {} }) {
+// Mismo equipo si el modelo coincide (sin «iPhone» ni mayúsculas) y la capacidad tiene el mismo número
+const clave = (s) => String(s ?? '').toLowerCase().replace('iphone', '').replace(/\s+/g, ' ').trim();
+const numero = (s) => String(s ?? '').replace(/\D/g, '');
+
+/** La unidad del proveedor que se está registrando: al guardar, esa unidad sale de la web. */
+function UnidadDelProveedor({ unidades, valor, onChange }) {
+  return (
+    <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+      <p className="flex items-start gap-2 font-semibold"><Store className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+        ¿Este equipo es una de estas unidades del proveedor?</p>
+      <p className="mt-1 text-xs leading-relaxed">Si la marcas, sale de la web al guardar. Si no la marcas, la ficha sigue publicada aunque vendas este equipo.</p>
+      <div className="mt-3 space-y-1.5">
+        {[...unidades.map((u) => ({ id: u.id, texto: [bonito(u.modelo), u.capacidad, bonito(u.color), u.bateria].filter(Boolean).join(' · ') })),
+          { id: null, texto: 'No, es otro equipo' }].map((o) => (
+          <label key={o.id ?? 'ninguna'} className="flex cursor-pointer items-center gap-2 rounded-lg bg-white/70 px-3 py-2">
+            <input type="radio" name="reemplaza_proveedor" checked={valor === o.id} onChange={() => onChange(o.id)} />
+            <span>{o.texto}</span>
+          </label>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export default function Create({ sugerencias = {}, marcas = {}, unidadesProveedor = [] }) {
   const form = useFormularioCelular(datosDesde(null));
   const { data, setData, errores, setErrores } = form;
   const [guardando, setGuardando] = useState(null);
   const [registrados, setRegistrados] = useState(0);
+  const [reemplaza, setReemplaza] = useState(null);
+  const coincidencias = unidadesProveedor.filter((u) => clave(u.modelo) !== '' && clave(u.modelo) === clave(data.modelo)
+    && (!numero(data.capacidad) || numero(u.capacidad) === numero(data.capacidad)));
+  const reemplazaId = coincidencias.some((u) => u.id === reemplaza) ? reemplaza : null;
   const [notice, setNotice] = useState(null);
   const [toast] = useToast();
   const refs = { modelo: useRef(null), color: useRef(null), imei: useRef(null) };
@@ -34,6 +62,7 @@ export default function Create({ sugerencias = {}, marcas = {} }) {
 
     router.post(route('admin.celulares.store'), {
       ...payloadDe(data),
+      reemplaza_proveedor_id: reemplazaId,
       ...(otro ? { return_to: route('admin.celulares.create', undefined, false) } : {}),
     }, {
       preserveState: true,
@@ -42,6 +71,7 @@ export default function Create({ sugerencias = {}, marcas = {} }) {
       onSuccess: () => {
         notifyRecordsUpdated();
         if (!otro) return;
+        setReemplaza(null);
         setRegistrados((n) => n + 1);
         setData((d) => ({ ...d, color: '', bateria_pct: '', imei_1: '', imei_2: '', numero_serie: '' }));
         setErrores({});
@@ -73,6 +103,7 @@ export default function Create({ sugerencias = {}, marcas = {} }) {
 
           <aside className="xl:sticky xl:top-24">
             <ResumenCelular data={data}>
+              {coincidencias.length > 0 && <UnidadDelProveedor unidades={coincidencias} valor={reemplazaId} onChange={setReemplaza} />}
               <ErroresResumen errores={errores} />
               <button type="button" onClick={() => guardar(false)} disabled={Boolean(guardando)} className={buttonCls('primary', 'h-12 w-full text-[15px]')}>
                 {guardando === 'listado' ? 'Guardando…' : 'Guardar celular'}

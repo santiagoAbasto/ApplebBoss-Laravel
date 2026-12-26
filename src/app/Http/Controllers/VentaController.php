@@ -24,6 +24,8 @@ use App\Models\Reserva;
 use App\Models\ReservaItem;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\Validator;
 use App\Support\Busqueda;
 use App\Support\SinCostos;
 
@@ -304,6 +306,59 @@ class VentaController extends Controller
         }
 
         return $validated;
+    }
+
+    /**
+     * Un celular del proveedor llega sin IMEI: se carga al venderlo. Si el proveedor tiene más iguales, se vende una
+     * copia con ese IMEI y la ficha sigue publicada; si era la última, se vende esa misma unidad y su ficha sale de la web.
+     */
+    private function unidadesDeProveedor(array $validados, array $items): array
+    {
+        foreach ($validados as $i => $v) {
+            $producto = $v['producto'];
+            // Sin la respuesta (p. ej. una reserva que se convierte en venta) se vende como antes: la unidad y su ficha salen
+            if ($v['tipo'] !== 'celular' || ! $producto->es_proveedor || ! array_key_exists('hay_mas', $items[$i] ?? [])) {
+                continue;
+            }
+
+            $unico = fn (string $campo) => Rule::unique('celulares', $campo)->ignore($producto->id);
+            $val = Validator::make($items[$i] ?? [], [
+                'imei'         => ['required', 'digits:15', $unico('imei_1'), $unico('imei_2')],
+                'imei_2'       => ['nullable', 'digits:15', 'different:imei', $unico('imei_1'), $unico('imei_2')],
+                'numero_serie' => ['nullable', 'string', 'max:100', $unico('numero_serie')],
+                'hay_mas'      => ['required', 'boolean'],
+            ], [
+                'imei.required'   => 'Este celular es del proveedor y no tiene IMEI: escríbelo antes de vender.',
+                'imei.digits'     => 'El IMEI tiene 15 números.',
+                'imei.unique'     => 'Ya hay un celular registrado con este IMEI.',
+                'imei_2.digits'   => 'El IMEI 2 tiene 15 números.',
+                'imei_2.unique'   => 'Ya hay un celular registrado con este IMEI 2.',
+                'imei_2.different'=> 'El IMEI 2 no puede ser igual al IMEI 1.',
+                'numero_serie.unique' => 'Ya hay un celular con este número de serie.',
+                'hay_mas.required' => 'Indica si el proveedor tiene más unidades de este equipo.',
+            ]);
+            if ($val->fails()) {
+                throw ValidationException::withMessages(collect($val->errors()->messages())
+                    ->mapWithKeys(fn ($m, $campo) => ["items.$i.$campo" => $m])->all());
+            }
+            $d = $val->validated();
+            $campos = [
+                'imei_1'       => $d['imei'],
+                'imei_2'       => $d['imei_2'] ?? null,
+                'numero_serie' => filled($d['numero_serie'] ?? null) ? mb_strtoupper($d['numero_serie']) : null,
+            ];
+
+            if (filter_var($d['hay_mas'], FILTER_VALIDATE_BOOLEAN)) {
+                $unidad = $producto->replicate();
+                $unidad->forceFill($campos)->save();
+                $validados[$i]['producto'] = $unidad;
+                $validados[$i]['producto_id'] = (int) $unidad->id;
+            } else {
+                $producto->forceFill($campos)->save();
+            }
+        }
+
+        return $validados;
     }
 
     private function snapshotForSaleItem(string $tipo, $producto): array
@@ -764,6 +819,8 @@ class VentaController extends Controller
                     ]);
                 }
             }
+
+            $itemsValidados = $this->unidadesDeProveedor($itemsValidados, $request->input('items', []));
 
             /* ======================================================
          * 3) CÓDIGO CORRELATIVO VENTA (AT-V###)
