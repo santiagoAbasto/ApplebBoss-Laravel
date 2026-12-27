@@ -154,8 +154,10 @@ final class EsquemaComputadora
         if ($esPortatil && ($x['grosor_mm'] ?? null) === null) {
             $errores[] = 'Una portátil necesita su grosor.';
         }
-        if (($d['entrada']['touch_bar'] ?? false) && ($r['arquitectura'] ?? null) !== 'intel') {
-            $errores[] = 'La Touch Bar solo existió en MacBook Pro con Intel.';
+        // Con chip de Apple, la Touch Bar solo la tuvo la MacBook Pro de 13 pulgadas con M1 (2020) o M2 (2022)
+        $touchBarDeApple = in_array($r['chip'] ?? null, ['Apple M1', 'Apple M2'], true) && ($d['pantalla']['pulgadas'] ?? null) == 13.3;
+        if (($d['entrada']['touch_bar'] ?? false) && ($r['arquitectura'] ?? null) !== 'intel' && ! $touchBarDeApple) {
+            $errores[] = 'La Touch Bar solo existió en MacBook Pro con Intel y en la de 13 pulgadas con M1 o M2.';
         }
         if (($d['pantalla']['brillo_xdr_nits'] ?? false) !== false && ($d['pantalla']['brillo_hdr_nits'] ?? false) === false) {
             $errores[] = 'Una pantalla XDR necesita su pico de brillo en HDR.';

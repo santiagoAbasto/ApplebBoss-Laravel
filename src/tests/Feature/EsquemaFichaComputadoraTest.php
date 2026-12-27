@@ -29,7 +29,7 @@ class EsquemaFichaComputadoraTest extends TestCase
     public function test_todas_las_fichas_de_mac_estan_completas(): void
     {
         $macs = array_filter(ModelosReferenciaSeeder::modelos(), fn ($m) => $m['tipo'] === 'computadora' && $m['familia'] === 'mac');
-        $this->assertCount(18, $macs);   // + MacBook Pro 16" M5 Pro y 14" M5 Max (23-10-2026, productos de proveedor)
+        $this->assertCount(20, $macs);   // + MacBook Pro 13" M1 2020 y 2018 de cuatro puertos (26-12-2026, seminuevos de la tienda)
 
         foreach ($macs as $modelo) {
             [$errores, $pendientes] = EsquemaComputadora::revisar($modelo);
@@ -52,7 +52,7 @@ class EsquemaFichaComputadoraTest extends TestCase
         $texto = implode(' ', EsquemaComputadora::revisar($air)[0]);
         $this->assertStringContainsString('Una portátil necesita batería', $texto);
         $this->assertStringContainsString('rendimiento.ram_gb debe ir de menor a mayor', $texto);
-        $this->assertStringContainsString('La Touch Bar solo existió en MacBook Pro con Intel', $texto);
+        $this->assertStringContainsString('La Touch Bar solo existió en MacBook Pro con Intel y en la de 13 pulgadas con M1 o M2', $texto);
         $this->assertStringContainsString('diseno.peso_kg = 12.4 está fuera de rango', $texto);
         $this->assertStringContainsString('Clave desconocida: pantalla.pulgadones', $texto);
 

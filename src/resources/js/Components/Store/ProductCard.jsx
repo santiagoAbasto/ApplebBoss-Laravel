@@ -13,6 +13,9 @@ const money = (value) =>
         maximumFractionDigits: 0,
     }).format(value);
 
+// Etiqueta de oferta (tag «oferta» de la ficha): sin precio tachado, el precio ya es el rebajado
+const OFERTA_ESTILO = { background: '#C6CB36', color: '#1F2200' };
+
 // Badge de condición del producto
 function ConditionBadge({ condition }) {
     if (!condition || condition === 'Nuevo') return null;
@@ -113,6 +116,11 @@ export default function ProductCard({ product, onAdd, priority = false }) {
                         </span>
                     )}
                     <ConditionBadge condition={product.condition} />
+                    {product.oferta && (
+                        <span className="rounded-full px-2 py-0.5 text-[10px] font-bold" style={OFERTA_ESTILO}>
+                            Oferta
+                        </span>
+                    )}
                     {product.battery && product.condition === 'Seminuevo' && (
                         <span
                             className="text-[10px] font-semibold"

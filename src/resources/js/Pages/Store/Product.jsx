@@ -596,6 +596,11 @@ function ProductInner({ product, related, crossSell, faqs = [] }) {
                                     {product.condition}
                                 </span>
                             )}
+                            {product.oferta && (
+                                <span className="rounded-full px-3 py-1 text-xs font-bold" style={{ background: '#C6CB36', color: '#1F2200' }}>
+                                    Oferta · hasta agotar stock
+                                </span>
+                            )}
                             <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold"
                                 style={product.available
                                     ? { background: 'rgba(46,139,46,0.10)', color: '#1A6B1A' }

@@ -468,6 +468,8 @@ class PublicCatalogController extends Controller
             'promo_price'    => $pub->precioPromocionalActivo(),
             // «Precio de aniversario» en lugar de «Oferta» cuando la rebaja es la de la promo de aniversario
             'promo_aniversario' => $pub->esPrecioDeAniversario(),
+            // Etiqueta «Oferta · hasta agotar stock» sin precio tachado: se activa con la etiqueta (tag) «oferta» de la ficha
+            'oferta'         => collect($pub->tags ?? [])->contains(fn ($t) => \Illuminate\Support\Str::slug((string) $t) === 'oferta'),
             'category'       => $pub->categoriaPublica(),
             'category_label' => $this->categoryLabel($pub),
             // La marca real del producto para la etiqueta de la tarjeta: en celulares sale de su campo `marca` (un
