@@ -239,7 +239,7 @@ export default function ModalSeccion({ section, colecciones = [], categorias = [
 
         {section.type === 'featured' && (
           <p className="rounded-xl bg-slate-50 px-4 py-3 text-xs text-slate-600">
-            Los productos se eligen marcando <strong>Destacado</strong> en cada publicación, en «Productos en la tienda».
+            Es un carrusel que pasa solo. Primero van las publicaciones marcadas como <strong>Destacado</strong> en «Productos en la tienda» y después, solos, los equipos más vendidos que están a la venta.
           </p>
         )}
 

@@ -16,6 +16,7 @@ import TarjetaNovedad, { columnasNovedades } from '@/Components/Store/TarjetaNov
 import { FichaUbicacion, MapaUbicacion, SelectorLocales } from '@/Components/Store/Ubicacion';
 import TrustMarquee from '@/Components/Store/TrustMarquee';
 import CarruselResenas from '@/Components/Store/CarruselResenas';
+import CarruselDestacados from '@/Components/Store/CarruselDestacados';
 import HeroMac from '@/Components/Store/HeroMac';
 import Reveal from '@/Components/Store/Reveal';
 import { nombreTienda, useNombreTienda } from '@/Components/Store/tienda';
@@ -450,13 +451,16 @@ function SectionRenderer({ section, products, tone, featured, categories, totalA
         case 'trust':
             return <TrustBar />;
         case 'featured':
+            // Los marcados a mano y, después, los equipos de los modelos más vendidos, pasando solos
             return (
-                <ProductSection id={hid} tone={tone}
-                    eyebrow={`Selección ${nombre}`}
-                    title={s.titulo || 'Productos destacados'}
-                    subtitle={s.subtitle || 'Elegidos por nuestro equipo entre lo disponible hoy.'}
-                    products={products}
-                    cta="Ver todo el catálogo" ctaHref="/catalogo" />
+                <Section tone={tone} labelledBy={hid}>
+                    <SectionHeading id={hid}
+                        eyebrow={`Selección ${nombre}`}
+                        title={s.titulo || 'Productos destacados'}
+                        subtitle={s.subtitle || 'Los equipos que más se llevan nuestros clientes, disponibles hoy.'}
+                        href="/catalogo" cta="Ver todo el catálogo" />
+                    <CarruselDestacados products={products} etiqueta={s.titulo || 'Productos destacados'} />
+                </Section>
             );
         case 'category_rail':
             return <Categories categories={categories} tone={tone} />;

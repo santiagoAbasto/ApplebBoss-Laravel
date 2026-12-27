@@ -22,7 +22,7 @@ export const TIPOS = {
   },
   featured: {
     Icon: Star, nombre: 'Productos destacados',
-    ayuda: 'Las publicaciones marcadas como «Destacado».',
+    ayuda: 'Carrusel: primero las marcadas como «Destacado» y después los equipos más vendidos que están a la venta.',
     fuente: { label: 'Productos en la tienda', ruta: 'admin.catalogo.index' },
   },
   category_rail: {

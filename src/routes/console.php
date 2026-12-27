@@ -42,6 +42,17 @@ Artisan::command('pedidos:liberar-vencidos', function () {
 
 \Illuminate\Support\Facades\Schedule::command('pedidos:liberar-vencidos')->everyMinute()->withoutOverlapping(5);
 
+// Un solo producto a la vista: de las fichas repetidas (mismo nombre y condición) queda la de menor precio y las demás esperan
+Artisan::command('tienda:unificar-repetidos {--revisar : Solo muestra lo que cambiaría}', function () {
+    $cambios = \App\Support\TiendaSoloDisponible::unificar(! $this->option('revisar'));
+    foreach ($cambios as $c) {
+        $this->line(sprintf('  #%d %s → %s', $c['id'], $c['titulo'], $c['publicado'] ? 'a la vista' : ($c['en_espera'] ? 'en espera' : 'oculta')));
+    }
+    $this->info(count($cambios) . ($this->option('revisar') ? ' fichas cambiarían.' : ' fichas cambiaron.'));
+})->purpose('Deja una sola ficha visible por producto: la disponible de menor precio');
+
+\Illuminate\Support\Facades\Schedule::command('tienda:unificar-repetidos')->everyFiveMinutes()->withoutOverlapping(5);
+
 // IndexNow: Bing (y con él ChatGPT y Copilot) se entera de lo nuevo, lo que cambió y lo vendido sin esperar a rastrear
 Artisan::command('seo:indexnow {--todo : Avisa el sitemap entero}', function () {
     $n = \App\Support\Seo\IndexNow::avisarCambios((bool) $this->option('todo'));

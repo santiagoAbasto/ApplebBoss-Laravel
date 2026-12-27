@@ -8,6 +8,8 @@ import {
 import CardPaymentFields from '@/Components/CardPaymentFields';
 import SimpleEditor from '@/Components/Admin/SimpleEditor';
 import OrigenVenta, { origenDe } from '@/Components/Panel/OrigenVenta';
+import DolarEnVivo from '@/Components/Panel/DolarEnVivo';
+import { useDolar, usdFmt } from '@/Hooks/useDolar';
 import { Badge, Field, Input, Segmented, Select, StepCard, Textarea, bsFmt, buttonCls, inputCls } from '@/Components/Admin/ui';
 
 const money = (value) => Number(value || 0);
@@ -23,6 +25,11 @@ const METODOS_PAGO = [
   { value: 'efectivo', label: 'Efectivo', icon: Banknote },
   { value: 'qr', label: 'QR', icon: QrCode },
   { value: 'tarjeta', label: 'Tarjeta', icon: CreditCard },
+];
+
+const MONEDAS = [
+  { value: 'BOB', label: 'Bolivianos' },
+  { value: 'USD', label: 'Dólares' },
 ];
 
 const productoNombre = (item) => {
@@ -179,6 +186,7 @@ export default function VentaEditForm({
     nombre_cliente: venta.nombre_cliente || '',
     telefono_cliente: venta.telefono_cliente || '',
     metodo_pago: venta.metodo_pago || 'efectivo',
+    moneda: venta.moneda || 'BOB',
     inicio_tarjeta: venta.inicio_tarjeta || '',
     fin_tarjeta: venta.fin_tarjeta || '',
     notas_adicionales: venta.notas_adicionales || servicio.notas_adicionales || '',
@@ -419,6 +427,14 @@ export default function VentaEditForm({
   const capital = esServicio ? money(data.servicio_tecnico.precio_costo) : capitalProductos;
   const ganancia = esServicio ? gananciaServicio : gananciaProductos;
 
+  // Como en el servidor: la venta conserva su tipo de cambio; si cambian la moneda vale el del momento
+  const dolar = useDolar(routePrefix);
+  const esAdmin = routePrefix === 'admin';
+  const mismaMoneda = data.moneda === (venta.moneda || 'BOB');
+  const tasa = mismaMoneda && money(venta.tipo_cambio) > 0
+    ? money(venta.tipo_cambio)
+    : (data.moneda === 'USD' ? dolar?.cobro : dolar?.compra);
+
   const renderSearchBox = ({ value, placeholder, onFocus, onChange, onKeyDown, onBlur }) => (
     <div className="relative">
       <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -457,7 +473,7 @@ export default function VentaEditForm({
             </div>
             <div className="mt-0.5 truncate text-xs text-slate-500">{productSubtitle(product, tipo)}</div>
             <div className="mt-1 text-xs font-semibold text-slate-700">
-              Venta {bsFmt(product.precio_venta)} · Costo {bsFmt(product.precio_costo)}
+              Venta {bsFmt(product.precio_venta)}{esAdmin && <> · Costo {bsFmt(product.precio_costo)}</>}
             </div>
           </button>
         )) : (
@@ -519,6 +535,13 @@ export default function VentaEditForm({
                   <Field label="Forma de pago">
                     <Segmented options={METODOS_PAGO} value={data.metodo_pago} onChange={(v) => setData('metodo_pago', v)} ariaLabel="Forma de pago" />
                   </Field>
+                </div>
+                <div className="md:col-span-2">
+                  <Field label="¿En qué moneda pagó?" error={errors.moneda}
+                    hint={mismaMoneda && data.moneda === 'USD' && tasa ? `Se cobró a Bs ${Number(tasa).toFixed(2)} por dólar.` : 'Los montos de la venta siempre quedan en bolivianos.'}>
+                    <Segmented options={MONEDAS} value={data.moneda} onChange={(v) => setData('moneda', v)} ariaLabel="Moneda de pago" />
+                  </Field>
+                  {!mismaMoneda && data.moneda === 'USD' && <DolarEnVivo dolar={dolar} className="mt-3" />}
                 </div>
                 {data.metodo_pago === 'tarjeta' && (
                   <CardPaymentFields
@@ -647,9 +670,11 @@ export default function VentaEditForm({
                           <Field label="Descuento" error={errors[`items.${index}.descuento`]}>
                             <Input type="number" min="0" step="0.01" className="text-right" value={item.descuento} onChange={(e) => updateItem(index, 'descuento', e.target.value)} />
                           </Field>
-                          <Field label="Costo">
-                            <Input type="number" min="0" step="0.01" className="text-right" value={item.precio_invertido} onChange={(e) => updateItem(index, 'precio_invertido', e.target.value)} />
-                          </Field>
+                          {esAdmin && (
+                            <Field label="Costo">
+                              <Input type="number" min="0" step="0.01" className="text-right" value={item.precio_invertido} onChange={(e) => updateItem(index, 'precio_invertido', e.target.value)} />
+                            </Field>
+                          )}
                           <div className="flex items-end justify-between gap-3 sm:col-span-2 lg:col-span-1 lg:flex-col lg:items-end">
                             <div className="text-right">
                               <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-400">Subtotal</p>
@@ -775,9 +800,13 @@ export default function VentaEditForm({
                 <div className="rounded-xl bg-[#011446] px-4 py-3.5 text-white">
                   <p className="text-xs font-semibold uppercase tracking-[0.12em] text-white/60">Total a cobrar</p>
                   <p className="mt-1 text-[28px] font-extrabold leading-none tracking-tight">{bsFmt(total)}</p>
+                  {data.moneda === 'USD' && tasa && (
+                    <p className="mt-1.5 text-sm font-semibold text-white/80">{usdFmt(total / tasa)} · Bs {Number(tasa).toFixed(2)} por dólar</p>
+                  )}
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                {/* El vendedor no ve costo ni ganancia (SinCostos): el servidor pone el costo al guardar */}
+                {esAdmin && <div className="grid grid-cols-2 gap-3">
                   <div className="rounded-xl border border-slate-200 px-3 py-2.5">
                     <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-400">Costo</p>
                     <p className="mt-1 text-[15px] font-bold tabular-nums text-slate-900">{bsFmt(capital)}</p>
@@ -787,8 +816,14 @@ export default function VentaEditForm({
                     <p className={`mt-1 text-[15px] font-bold tabular-nums ${ganancia < 0 ? 'text-rose-600' : 'text-emerald-700'}`}>
                       {ganancia < 0 ? `−${bsFmt(Math.abs(ganancia))}` : bsFmt(ganancia)}
                     </p>
+                    {/* El vendedor no ve la ganancia: el dólar solo se le muestra al administrador */}
+                    {routePrefix === 'admin' && tasa && (
+                      <p className="text-xs font-semibold tabular-nums text-slate-500">
+                        {ganancia < 0 ? `−${usdFmt(Math.abs(ganancia) / tasa)}` : usdFmt(ganancia / tasa)}
+                      </p>
+                    )}
                   </div>
-                </div>
+                </div>}
 
                 <button type="submit" disabled={processing} className={buttonCls('primary', 'h-12 w-full text-[15px]')}>
                   <Save className="h-4 w-4" /> {processing ? 'Guardando…' : 'Guardar cambios'}

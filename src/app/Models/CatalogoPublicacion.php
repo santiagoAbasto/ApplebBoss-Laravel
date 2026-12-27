@@ -15,6 +15,13 @@ class CatalogoPublicacion extends Model
 
     protected static function booted(): void
     {
+        // Publicada a la vista ya no está en espera (ver TiendaSoloDisponible::unificar)
+        static::saving(function (self $pub) {
+            if ($pub->publicado) {
+                $pub->en_espera = false;
+            }
+        });
+
         // Una ficha nueva nace con su portada: la oficial de su modelo y color o, si no hay, la que ya tuvo ese producto
         static::created(function (self $pub) {
             try {
@@ -43,6 +50,7 @@ class CatalogoPublicacion extends Model
         'modelo_referencia_id',
         'storefront',
         'publicado',
+        'en_espera',
         'destacado',
         'publicar_desde',
         'publicar_hasta',
@@ -71,6 +79,7 @@ class CatalogoPublicacion extends Model
 
     protected $casts = [
         'publicado'          => 'boolean',
+        'en_espera'          => 'boolean',
         'destacado'          => 'boolean',
         'publicar_desde'     => 'datetime',
         'publicar_hasta'     => 'datetime',
@@ -286,6 +295,8 @@ class CatalogoPublicacion extends Model
 
         if (! $this->publicado) {
             if ($this->publicar_desde && $this->publicar_desde->isFuture()) return 'Programado';
+            // Repetida de otra más barata: sale sola cuando esa se vende (TiendaSoloDisponible::unificar)
+            if ($this->en_espera) return 'En espera';
             return 'Borrador';
         }
 

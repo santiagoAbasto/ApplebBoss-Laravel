@@ -416,6 +416,9 @@ Route::middleware(['auth', 'verified', 'permiso'])
             ->names('productos-generales')
             ->parameters(['productos-generales' => 'producto']);
 
+        // Dólar paralelo en vivo para las pantallas de ventas
+        Route::get('/tipo-cambio', \App\Http\Controllers\TipoCambioController::class)->name('tipoCambio');
+
         // ========================
         // 🛒 Ventas
         // ========================
@@ -939,6 +942,8 @@ Route::middleware(['auth', 'verified', 'rol:vendedor'])
 
         Route::get('/productos-generales', [ProductoGeneralController::class, 'index'])
             ->name('productos-generales.index');
+
+        Route::get('/tipo-cambio', \App\Http\Controllers\TipoCambioController::class)->name('tipoCambio');
 
         // ========================
         // 🛒 VENTAS

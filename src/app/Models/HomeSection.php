@@ -100,8 +100,7 @@ class HomeSection extends Model
     public static function filtrar(string $tipo, array $settings, Collection $disponibles, ?Collection $coleccion = null): Collection
     {
         return match ($tipo) {
-            // Mismo orden que el catálogo: modelo más nuevo primero y, dentro del modelo, más capacidad primero.
-            'featured'           => \App\Support\Catalogo\OrdenModelo::aplicar($disponibles->where('is_featured', true)),
+            'featured'           => self::destacados($disponibles),
             'category_products'  => \App\Support\Catalogo\OrdenModelo::aplicar($disponibles->where('is_myskin', false)->where('category', $settings['categoria'] ?? '')),
             'product_collection' => self::enOrdenDeColeccion($disponibles, $coleccion),
             'myskin'             => $disponibles->where('is_myskin', true)->sortByDesc('id')->values(),
@@ -110,6 +109,33 @@ class HomeSection extends Model
             'offers'             => $disponibles->whereNotNull('promo_price')->sortByDesc('id')->values(),
             default              => collect(),
         };
+    }
+
+    /**
+     * Destacados: primero los marcados a mano («Destacado» en la ficha), en el orden del catálogo; después un equipo de
+     * cada modelo de los más vendidos, de más a menos vendido; y si faltan, los equipos más nuevos (uno por modelo antes
+     * de repetir). De cada modelo va la ficha más nueva: la regla solo usa `key` e `id`, así el panel cuenta lo mismo que
+     * muestra la tienda. Los accesorios solo salen si se marcan a mano.
+     */
+    private static function destacados(Collection $disponibles): Collection
+    {
+        $equipos = $disponibles
+            ->filter(fn (array $p) => in_array(explode(':', (string) $p['key'])[0], \App\Support\Catalogo\MasVendidos::TIPOS, true))
+            ->sortByDesc('id');
+        $modelo  = \App\Support\Catalogo\MasVendidos::modeloDeCadaUno($equipos);
+        $puesto  = array_flip(\App\Support\Catalogo\MasVendidos::modelos());
+        $unoPorModelo = $equipos->unique(fn (array $p) => $modelo[$p['key']] ?? $p['key']);
+
+        $masVendidos = $unoPorModelo
+            ->filter(fn (array $p) => isset($puesto[$modelo[$p['key']] ?? '']))
+            ->sortBy(fn (array $p) => $puesto[$modelo[$p['key']]]);
+
+        return \App\Support\Catalogo\OrdenModelo::aplicar($disponibles->where('is_featured', true))
+            ->concat($masVendidos)
+            ->concat($unoPorModelo)
+            ->concat($equipos)
+            ->unique('key')
+            ->values();
     }
 
     /** Los productos de la vitrina, en el orden que eligió el administrador y solo los que siguen a la venta. */

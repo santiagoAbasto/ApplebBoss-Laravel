@@ -34,6 +34,8 @@ const ESTADOS = {
   Incompleto: { label: 'Falta completar', tone: 'amber', icon: AlertCircle },
   Programado: { label: 'Programado', tone: 'blue', icon: CalendarClock },
   Oculto: { label: 'Oculto', tone: 'slate', icon: EyeOff },
+  // Igual a otra ficha más barata: se muestra sola cuando esa se vende
+  'En espera': { label: 'En espera (repetida)', tone: 'blue', icon: CalendarClock },
 };
 
 export function EstadoPublicacionBadge({ estado }) {

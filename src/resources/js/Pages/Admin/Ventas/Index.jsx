@@ -1,14 +1,20 @@
 import AdminLayout from '@/Layouts/AdminLayout';
 import { Head, Link } from '@inertiajs/react';
 import { route } from 'ziggy-js';
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import {
   FileText, Pencil, Plus, Printer, Receipt, Search, ShoppingCart, TrendingDown, TrendingUp, Wallet, X,
 } from 'lucide-react';
 import { useAutoRefresh } from '@/Hooks/useAutoRefresh';
+import { useDolar } from '@/Hooks/useDolar';
 import { Badge, EmptyState, PageHeader, bsFmt, buttonCls, inputCls } from '@/Components/Admin/ui';
 import Compartir from '@/Components/Panel/Compartir';
+import DolarEnVivo from '@/Components/Panel/DolarEnVivo';
+import { DetalleVendido, EncabezadoMes, Usd } from '@/Components/Panel/Ventas/HistorialPiezas';
+import {
+  claveMes, coincide, datosUnidad, enUsd, mesesConVentas, nombreMes, totales,
+} from '@/Components/Panel/Ventas/historial';
 
 const TIPOS = {
   celular: { label: 'Celular', tone: 'blue' },
@@ -18,11 +24,10 @@ const TIPOS = {
   servicio_tecnico: { label: 'Servicio técnico', tone: 'emerald' },
 };
 
-const normalizar = (v) => String(v ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const fecha = (iso) => new Date(iso).toLocaleDateString('es-BO', { day: '2-digit', month: 'short', year: 'numeric' });
 const hora = (iso) => new Date(iso).toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' });
 
-function Stat({ icon: Icon, label, value, hint, tone = 'navy' }) {
+function Stat({ icon: Icon, label, value, usd, hint, tone = 'navy' }) {
   const tones = {
     navy: 'bg-[#011446]/[0.07] text-[#011446]',
     emerald: 'bg-emerald-50 text-emerald-700',
@@ -36,6 +41,7 @@ function Stat({ icon: Icon, label, value, hint, tone = 'navy' }) {
         <p className="text-[13px] font-semibold text-slate-500">{label}</p>
       </div>
       <p className="mt-4 text-[24px] font-extrabold leading-none tracking-tight text-slate-900">{value}</p>
+      {usd && <p className="mt-1.5 text-sm font-bold text-slate-500">{usd}</p>}
       {hint && <p className="mt-2 text-xs text-slate-400">{hint}</p>}
     </div>
   );
@@ -53,12 +59,23 @@ function AccionNota({ href, icon: Icon, label }) {
 
 const Divisor = () => <span className="mx-0.5 h-5 w-px shrink-0 bg-slate-200" aria-hidden="true" />;
 
+// Lo de la venta que comparten todas sus filas: teléfono, moneda y tipo de cambio (null en ventas viejas).
+const datosVenta = (venta) => ({
+  telefono: venta.telefono_cliente || '',
+  moneda: venta.moneda || null,
+  tipoCambio: Number(venta.tipo_cambio) > 0 ? Number(venta.tipo_cambio) : null,
+  mes: claveMes(venta.created_at),
+});
+
 export default function Index({ ventas }) {
   useAutoRefresh(['ventas']);
+  const dolar = useDolar('admin');
+  const dolarHoy = Number(dolar?.compra) || null;
 
   const [texto, setTexto] = useState('');
   const [tipo, setTipo] = useState('todos');
   const [vendedor, setVendedor] = useState('todos');
+  const [mes, setMes] = useState('todos');
   const [limite, setLimite] = useState(50);
   const [notas, setNotas] = useState(null);
   const [buscando, setBuscando] = useState(false);
@@ -91,6 +108,8 @@ export default function Index({ ventas }) {
       const ganancia = precioVenta - descuento - capital;
 
       return [{
+        ...datosVenta(venta),
+        ...datosUnidad(null),
         cliente: venta.nombre_cliente,
         compartir: venta.compartir,
         producto: 'Servicio Técnico',
@@ -127,9 +146,11 @@ export default function Index({ ventas }) {
           : item.producto_general?.nombre;
 
       return {
+        ...datosVenta(venta),
+        ...datosUnidad(item),
         cliente: venta.nombre_cliente,
         compartir: venta.compartir,
-        producto: nombre,
+        producto: nombre || item.nombre_producto || item.modelo, // el snapshot sirve si la unidad ya no está
         codigoNota: venta.codigo_nota,
         id_venta: venta.id,
         tipo: item.tipo,
@@ -155,23 +176,27 @@ export default function Index({ ventas }) {
   );
   const conteoTipos = useMemo(() => itemsDesglosados.reduce((acc, i) => ({ ...acc, [i.tipo]: (acc[i.tipo] || 0) + 1 }), {}), [itemsDesglosados]);
 
-  const q = normalizar(texto.trim());
-  const filtrados = useMemo(() => itemsDesglosados.filter((i) =>
-    (tipo === 'todos' || i.tipo === tipo)
-    && (vendedor === 'todos' || i.vendedor === vendedor)
-    && (!q || normalizar([i.cliente, i.codigoNota, i.producto, i.vendedor].join(' ')).includes(q)),
-  ), [itemsDesglosados, tipo, vendedor, q]);
+  const meses = useMemo(() => mesesConVentas(itemsDesglosados), [itemsDesglosados]);
 
-  useEffect(() => { setLimite(50); }, [texto, tipo, vendedor]);
+  const q = texto.trim();
+  const filtrados = useMemo(() => itemsDesglosados.flatMap((i) => {
+    if ((tipo !== 'todos' && i.tipo !== tipo) || (vendedor !== 'todos' && i.vendedor !== vendedor) || (mes !== 'todos' && i.mes !== mes)) return [];
+    const hallazgo = coincide(i, q);
+    return hallazgo ? [{ ...i, hallazgo: hallazgo === true ? null : hallazgo }] : [];
+  }), [itemsDesglosados, tipo, vendedor, mes, q]);
+
+  useEffect(() => { setLimite(50); }, [texto, tipo, vendedor, mes]);
 
   const visibles = filtrados.slice(0, limite);
-  const totalCobrado = filtrados.reduce((acc, i) => acc + i.precioFinal, 0);
-  const gananciaTotal = filtrados.reduce((acc, i) => (i.ganancia > 0 ? acc + i.ganancia : acc), 0);
-  const perdidas = filtrados.reduce((acc, i) => (i.ganancia < 0 ? acc + Math.abs(i.ganancia) : acc), 0);
-  const ventasUnicas = new Set(filtrados.map((i) => i.id_venta)).size;
-  const hayFiltros = q || tipo !== 'todos' || vendedor !== 'todos';
+  const resumen = useMemo(() => totales(filtrados, dolarHoy), [filtrados, dolarHoy]);
+  const resumenMes = useMemo(() => {
+    const porMes = {};
+    for (const i of filtrados) (porMes[i.mes] ??= []).push(i);
+    return Object.fromEntries(Object.entries(porMes).map(([clave, filas]) => [clave, totales(filas, dolarHoy)]));
+  }, [filtrados, dolarHoy]);
+  const hayFiltros = q || tipo !== 'todos' || vendedor !== 'todos' || mes !== 'todos';
 
-  const limpiar = () => { setTexto(''); setTipo('todos'); setVendedor('todos'); setNotas(null); };
+  const limpiar = () => { setTexto(''); setTipo('todos'); setVendedor('todos'); setMes('todos'); setNotas(null); };
 
   return (
     <AdminLayout>
@@ -180,20 +205,29 @@ export default function Index({ ventas }) {
       <div className="ab-reset mx-auto max-w-[1400px] space-y-5">
         <PageHeader
           title="Ventas"
-          subtitle="Cada fila es un producto vendido. Desde aquí imprimes la nota o corriges una venta."
+          subtitle="Cada fila es un producto vendido, agrupado por mes. Desde aquí imprimes la nota o corriges una venta."
           actions={
-            <Link href={route('admin.ventas.create')} className={buttonCls('primary', 'h-11 px-5')}>
-              <Plus className="h-4 w-4" /> Nueva venta
-            </Link>
+            <>
+              <DolarEnVivo dolar={dolar} className="self-center" />
+              <Link href={route('admin.ventas.create')} className={buttonCls('primary', 'h-11 px-5')}>
+                <Plus className="h-4 w-4" /> Nueva venta
+              </Link>
+            </>
           }
         />
 
-        {/* Resumen de lo filtrado */}
+        {/* Resumen de lo filtrado, en Bs y en dólares */}
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <Stat icon={Receipt} label="Ventas" value={ventasUnicas.toLocaleString('es-BO')} hint={`${filtrados.length.toLocaleString('es-BO')} productos vendidos`} />
-          <Stat icon={Wallet} label="Total cobrado" value={bsFmt(totalCobrado)} tone="lila" />
-          <Stat icon={TrendingUp} label="Ganancia" value={bsFmt(gananciaTotal)} hint="Suma de las ventas con ganancia" tone="emerald" />
-          <Stat icon={TrendingDown} label="Invertido de más" value={bsFmt(perdidas)} hint={perdidas > 0 ? 'Ventas por debajo del costo' : 'Ninguna venta bajo el costo'} tone="rose" />
+          <Stat icon={Receipt} label="Ventas" value={resumen.ventas.toLocaleString('es-BO')}
+            hint={`${resumen.productos.toLocaleString('es-BO')} productos vendidos${mes === 'todos' ? '' : ` · ${nombreMes(mes)}`}`} />
+          <Stat icon={Wallet} label="Total cobrado" value={bsFmt(resumen.bs.cobrado)} tone="lila"
+            usd={resumen.usd && <Usd valor={resumen.usd.cobrado} aprox={resumen.aprox} />}
+            hint={<>Costo {bsFmt(resumen.bs.costo)}{resumen.usd && <> · <Usd valor={resumen.usd.costo} aprox={resumen.aprox} /></>}</>} />
+          <Stat icon={TrendingUp} label="Ganancia" value={bsFmt(resumen.bs.ganancia)} hint="Suma de las ventas con ganancia" tone="emerald"
+            usd={resumen.usd && <Usd valor={resumen.usd.ganancia} aprox={resumen.aprox} />} />
+          <Stat icon={TrendingDown} label="Invertido de más" value={bsFmt(resumen.bs.perdidas)} tone="rose"
+            usd={resumen.usd && resumen.bs.perdidas > 0 && <Usd valor={resumen.usd.perdidas} aprox={resumen.aprox} />}
+            hint={resumen.bs.perdidas > 0 ? 'Ventas por debajo del costo' : 'Ninguna venta bajo el costo'} />
         </div>
 
         {/* Búsqueda y filtros */}
@@ -204,7 +238,8 @@ export default function Index({ ventas }) {
               <input
                 value={texto}
                 onChange={(e) => setTexto(e.target.value)}
-                placeholder="Buscar por cliente, código de nota, producto o vendedor"
+                placeholder="Buscar por cliente, celular, IMEI, serie, nota o producto"
+                title="Busca por nombre o celular del cliente, IMEI, número de serie, código de nota, producto o vendedor"
                 className={`${inputCls} h-11 pl-10 pr-10`}
               />
               {texto && (
@@ -214,6 +249,10 @@ export default function Index({ ventas }) {
                 </button>
               )}
             </div>
+            <select value={mes} onChange={(e) => setMes(e.target.value)} className={`${inputCls} h-11 pr-9 lg:w-60`} aria-label="Mes">
+              <option value="todos">Todos los meses</option>
+              {meses.map((m) => <option key={m.clave} value={m.clave}>{nombreMes(m.clave)} ({m.ventas.toLocaleString('es-BO')})</option>)}
+            </select>
             <select value={vendedor} onChange={(e) => setVendedor(e.target.value)} className={`${inputCls} h-11 pr-9 lg:w-56`} aria-label="Vendedor">
               <option value="todos">Todos los vendedores</option>
               {vendedores.map((v) => <option key={v} value={v}>{v}</option>)}
@@ -297,7 +336,7 @@ export default function Index({ ventas }) {
               text="Cuando registres la primera venta aparecerá aquí con su nota para imprimir."
               action={<Link href={route('admin.ventas.create')} className={buttonCls('primary')}><Plus className="h-4 w-4" /> Registrar una venta</Link>} />
           ) : filtrados.length === 0 ? (
-            <EmptyState icon={Search} title="Sin resultados" text="Prueba con otro nombre, código o quita los filtros."
+            <EmptyState icon={Search} title="Sin resultados" text="Prueba con otro nombre, celular, IMEI o código, o quita los filtros."
               action={<button type="button" onClick={limpiar} className={buttonCls('secondary')}>Quitar filtros</button>} />
           ) : (
             <>
@@ -320,21 +359,27 @@ export default function Index({ ventas }) {
                     {visibles.map((i, idx) => {
                       const tipoInfo = TIPOS[i.tipo] ?? { label: i.tipo, tone: 'slate' };
                       const rebajas = i.descuento + i.permuta;
+                      const ganancia = enUsd(i.ganancia, i, dolarHoy);
                       return (
-                        <tr key={`${i.id_venta}-${idx}`} className="align-middle transition-colors hover:bg-slate-50/70">
+                        <Fragment key={`${i.id_venta}-${idx}`}>
+                        {i.mes !== visibles[idx - 1]?.mes && <EncabezadoMes clave={i.mes} t={resumenMes[i.mes]} colSpan={9} />}
+                        <tr className="align-middle transition-colors hover:bg-slate-50/70">
                           <td className="px-5 py-3">
                             <p className="font-mono text-[13px] font-bold text-[#585E9F]">{i.codigoNota}</p>
                             <p className="mt-0.5 whitespace-nowrap text-xs text-slate-400">{fecha(i.fecha)} · {hora(i.fecha)}</p>
                           </td>
                           <td className="px-4 py-3">
                             <p className="max-w-[180px] truncate font-semibold text-slate-900">{i.cliente || 'Sin nombre'}</p>
+                            {i.telefono && <p className="mt-0.5 whitespace-nowrap text-xs tabular-nums text-slate-500">{i.telefono}</p>}
                             <p className="mt-0.5 text-xs text-slate-400">por {i.vendedor}</p>
                           </td>
                           <td className="px-4 py-3">
-                            <p className="max-w-[240px] truncate font-medium text-slate-800">{i.producto || '—'}</p>
-                            <Badge tone={tipoInfo.tone} className="mt-1">{tipoInfo.label}</Badge>
+                            <div className="min-w-[210px] max-w-[260px]">
+                              <p className="max-w-[240px] truncate font-medium text-slate-800">{i.producto || '—'}</p>
+                              <DetalleVendido fila={i} tipo={tipoInfo} />
+                            </div>
                           </td>
-                          <td className="px-4 py-3 text-right tabular-nums text-slate-700">{bsFmt(i.precioVenta)}</td>
+                          <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-slate-700">{bsFmt(i.precioVenta)}</td>
                           <td className="px-4 py-3 text-right tabular-nums">
                             {rebajas > 0 ? (
                               <>
@@ -346,19 +391,28 @@ export default function Index({ ventas }) {
                               </>
                             ) : <span className="text-slate-300">—</span>}
                           </td>
-                          <td className="px-4 py-3 text-right tabular-nums text-slate-500">{bsFmt(i.capital)}</td>
-                          <td className="px-4 py-3 text-right tabular-nums">
-                            <p className="font-bold text-slate-900">{bsFmt(i.precioFinal)}</p>
-                            {i.reserva > 0 && <p className="mt-0.5 text-[11px] text-slate-400">Abono previo {bsFmt(i.reserva)}</p>}
+                          <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-slate-500">
+                            <p>{bsFmt(i.capital)}</p>
+                            <p className="mt-0.5 text-[11px] text-slate-400"><Usd {...enUsd(i.capital, i, dolarHoy)} /></p>
                           </td>
-                          <td className="px-4 py-3 text-right tabular-nums">
+                          <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
+                            <p className="font-bold text-slate-900">{bsFmt(i.precioFinal)}</p>
+                            <p className="mt-0.5 text-[11px] text-slate-400"><Usd {...enUsd(i.precioFinal, i, dolarHoy)} /></p>
+                            {i.reserva > 0 && <p className="mt-0.5 text-[11px] text-slate-400">Abono previo {bsFmt(i.reserva)}</p>}
+                            {i.moneda === 'USD' && <Badge tone="blue" className="mt-1">Pagó en USD</Badge>}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
                             {i.ganancia < 0 ? (
                               <span className="inline-flex flex-col items-end">
                                 <span className="font-bold text-rose-600">−{bsFmt(Math.abs(i.ganancia))}</span>
+                                <span className="text-[11px] text-slate-400"><Usd {...ganancia} signo="−" /></span>
                                 <span className="text-[11px] text-slate-400">Se invirtió</span>
                               </span>
                             ) : (
-                              <span className="font-bold text-emerald-700">+{bsFmt(i.ganancia)}</span>
+                              <>
+                                <p className="font-bold text-emerald-700">+{bsFmt(i.ganancia)}</p>
+                                <p className="mt-0.5 text-[11px] text-slate-400"><Usd {...ganancia} signo="+" /></p>
+                              </>
                             )}
                           </td>
                           <td className="px-5 py-3">
@@ -375,16 +429,27 @@ export default function Index({ ventas }) {
                             </div>
                           </td>
                         </tr>
+                        </Fragment>
                       );
                     })}
                   </tbody>
                   <tfoot>
                     <tr className="border-t border-slate-200 bg-slate-50/70 text-[13px]">
-                      <td className="px-5 py-3 font-bold text-slate-900" colSpan={6}>
+                      <td className="px-5 py-3 font-bold text-slate-900" colSpan={5}>
                         Total {hayFiltros ? 'filtrado' : 'general'} · {filtrados.length.toLocaleString('es-BO')} productos
                       </td>
-                      <td className="px-4 py-3 text-right font-extrabold tabular-nums text-slate-900">{bsFmt(totalCobrado)}</td>
-                      <td className="px-4 py-3 text-right font-extrabold tabular-nums text-emerald-700">+{bsFmt(gananciaTotal)}</td>
+                      <td className="whitespace-nowrap px-4 py-3 text-right font-bold tabular-nums text-slate-500">
+                        <p>{bsFmt(resumen.bs.costo)}</p>
+                        <p className="mt-0.5 text-[11px] font-semibold text-slate-400"><Usd valor={resumen.usd?.costo} aprox={resumen.aprox} /></p>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-right font-extrabold tabular-nums text-slate-900">
+                        <p>{bsFmt(resumen.bs.cobrado)}</p>
+                        <p className="mt-0.5 text-[11px] font-semibold text-slate-400"><Usd valor={resumen.usd?.cobrado} aprox={resumen.aprox} /></p>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-right font-extrabold tabular-nums text-emerald-700">
+                        <p>+{bsFmt(resumen.bs.ganancia)}</p>
+                        <p className="mt-0.5 text-[11px] font-semibold text-slate-400"><Usd valor={resumen.usd?.ganancia} aprox={resumen.aprox} signo="+" /></p>
+                      </td>
                       <td />
                     </tr>
                   </tfoot>

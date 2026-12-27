@@ -11,6 +11,8 @@ import CardPaymentFields from '@/Components/CardPaymentFields';
 import PremiumNotice from '@/Components/PremiumNotice';
 import SimpleEditor from '@/Components/Admin/SimpleEditor';
 import OrigenVenta, { ORIGEN_VACIO } from '@/Components/Panel/OrigenVenta';
+import DolarEnVivo from '@/Components/Panel/DolarEnVivo';
+import { useDolar, usdFmt } from '@/Hooks/useDolar';
 import { notifyRecordsUpdated, useAutoRefreshCallback } from '@/Hooks/useAutoRefresh';
 import { Badge, Button, Field, Input, Segmented, Select, StepCard, Switch, Textarea, bsFmt, buttonCls } from '@/Components/Admin/ui';
 
@@ -26,6 +28,13 @@ const TIPOS_PERMUTA = [
   { value: 'celular', label: 'Celular' },
   { value: 'computadora', label: 'Computadora' },
   { value: 'producto_general', label: 'Producto general' },
+  { value: 'producto_apple', label: 'Producto Apple (iPad, AirPods, Apple Watch…)' },
+];
+
+// Los montos se guardan en Bs; la moneda solo dice cómo pagó el cliente
+const MONEDAS = [
+  { value: 'BOB', label: 'Bolivianos' },
+  { value: 'USD', label: 'Dólares' },
 ];
 
 const METODOS_PAGO = [
@@ -43,6 +52,7 @@ export default function VentaForm({ celulares, computadoras, productosGenerales,
     correo_cliente: '',
     tipo_venta: 'producto',
     metodo_pago: 'efectivo',
+    moneda: 'BOB',
     descuento: 0,
     notas_adicionales: '',
     inicio_tarjeta: '',
@@ -52,6 +62,7 @@ export default function VentaForm({ celulares, computadoras, productosGenerales,
   });
 
   const form = data;
+  const dolar = useDolar(prefijo);
 
   const [esPermuta, setEsPermuta] = useState(false);
   const [tipoPermuta, setTipoPermuta] = useState('');
@@ -177,6 +188,8 @@ export default function VentaForm({ celulares, computadoras, productosGenerales,
   const calcularTotal = () => subtotalItems - valorPermuta - Number(form.descuento || 0);
   const montoReserva = Number(reservaSeleccionada?.monto_reserva || 0);
   const totalACobrar = Math.max(0, calcularTotal() - montoReserva);
+  // Solo para mostrar: el servidor guarda su propia tasa al registrar
+  const totalEnDolares = data.moneda === 'USD' && dolar?.cobro ? totalACobrar / dolar.cobro : null;
   const mensajesErrores = Object.values(errores || {}).flat();
 
   const productoDesdeReserva = (item) =>
@@ -428,6 +441,14 @@ export default function VentaForm({ celulares, computadoras, productosGenerales,
                   </Field>
                 </div>
 
+                <div className="md:col-span-2">
+                  <Field label="¿En qué moneda paga?" error={errores.moneda?.[0]}
+                    hint={data.moneda === 'USD' ? 'Se cobra al dólar del momento. En la nota sale lo que pagó en dólares.' : 'Los montos de la venta siempre quedan en bolivianos.'}>
+                    <Segmented options={MONEDAS} value={data.moneda} onChange={(v) => setData('moneda', v)} ariaLabel="Moneda de pago" />
+                  </Field>
+                  {data.moneda === 'USD' && <DolarEnVivo dolar={dolar} className="mt-3" />}
+                </div>
+
                 {data.metodo_pago === 'tarjeta' && (
                   <CardPaymentFields
                     titular={data.nombre_cliente}
@@ -645,8 +666,17 @@ export default function VentaForm({ celulares, computadoras, productosGenerales,
 
                 <div className="rounded-xl bg-[#011446] px-4 py-3.5 text-white">
                   <p className="text-xs font-semibold uppercase tracking-[0.12em] text-white/60">Total a cobrar</p>
-                  <p className="mt-1 text-[28px] font-extrabold leading-none tracking-tight">{bsFmt(totalACobrar)}</p>
-                  <p className="mt-1.5 text-xs text-white/60">{METODOS_PAGO.find((m) => m.value === data.metodo_pago)?.label}</p>
+                  {totalEnDolares !== null ? (
+                    <>
+                      <p className="mt-1 text-[28px] font-extrabold leading-none tracking-tight">{usdFmt(totalEnDolares)}</p>
+                      <p className="mt-1.5 text-xs text-white/60">{bsFmt(totalACobrar)} · Bs {Number(dolar.cobro).toFixed(2)} por dólar</p>
+                    </>
+                  ) : (
+                    <p className="mt-1 text-[28px] font-extrabold leading-none tracking-tight">{bsFmt(totalACobrar)}</p>
+                  )}
+                  <p className="mt-1.5 text-xs text-white/60">
+                    {METODOS_PAGO.find((m) => m.value === data.metodo_pago)?.label}{data.moneda === 'USD' ? ' en dólares' : ''}
+                  </p>
                 </div>
 
                 <Field label="Notas (opcional)">

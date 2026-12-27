@@ -43,9 +43,18 @@ const CAMPOS = {
     { name: 'codigo', label: 'Código', placeholder: 'Código único', req: true },
     { name: 'procedencia', label: 'Procedencia', placeholder: 'Ej.: cliente', req: true },
   ],
+  // Tabla productos_apple: capacidad y batería sin dato se guardan con "-", como en inventario
+  producto_apple: [
+    { name: 'modelo', label: 'Modelo', placeholder: 'Ej.: iPad Air 5, AirPods Pro 2, Apple Watch S8', req: true },
+    { name: 'capacidad', label: 'Capacidad (opcional)', placeholder: 'Ej.: 64 GB' },
+    { name: 'color', label: 'Color', req: true },
+    { name: 'bateria', label: 'Batería (opcional)', placeholder: 'Ej.: 90%' },
+    { name: 'numero_serie', label: 'Número de serie (opcional)' },
+    { name: 'procedencia', label: 'Procedencia', placeholder: 'Ej.: cliente', req: true },
+  ],
 };
 
-const TITULOS = { celular: 'celular', computadora: 'computadora', producto_general: 'producto general' };
+const TITULOS = { celular: 'celular', computadora: 'computadora', producto_general: 'producto general', producto_apple: 'producto Apple' };
 
 export default function ModalPermutaComponent({ show, onClose, tipo, onGuardar }) {
   const [formData, setFormData] = useState({});

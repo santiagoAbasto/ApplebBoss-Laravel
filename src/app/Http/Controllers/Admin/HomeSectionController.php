@@ -369,7 +369,7 @@ class HomeSectionController extends Controller
         $categoria = collect($contexto['categorias'])->firstWhere('value', $s->settings['categoria'] ?? '');
 
         return match ($s->type) {
-            'featured'           => 'Ninguna publicación está marcada como «Destacado».',
+            'featured'           => 'No hay equipos a la venta ni publicaciones marcadas como «Destacado».',
             'category_products'  => 'No hay productos a la venta en ' . ($categoria['label'] ?? 'esa categoría') . '.',
             'product_collection' => empty($s->settings['collection_id'])
                 ? 'No elegiste qué colección mostrar.'

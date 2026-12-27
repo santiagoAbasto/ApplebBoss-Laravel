@@ -329,6 +329,12 @@
             <div class="total-amount">Bs {{ number_format($totalAPagar, 2) }}</div>
         </div>
 
+        @if($venta->moneda === 'USD' && (float) $venta->tipo_cambio > 0)
+        <div class="price-line">
+            <span>Pagado en dólares: $ {{ number_format($totalAPagar / $venta->tipo_cambio, 2) }} (Bs {{ number_format((float) $venta->tipo_cambio, 2) }} por dólar)</span>
+        </div>
+        @endif
+
         <!-- NOTES -->
         @if($venta->notas_adicionales)
         <div class="notes">

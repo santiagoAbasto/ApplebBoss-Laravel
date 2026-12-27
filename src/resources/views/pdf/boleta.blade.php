@@ -56,6 +56,7 @@
   $montoReserva      = $montoReserva ?? ($venta->monto_reserva_aplicado ?? 0);
   $totalAPagar       = $totalAPagar ?? ($sumaSubtotalItems - $valorPermuta - $montoReserva);
   $pago              = mb_strlen((string) $venta->metodo_pago) <= 3 ? mb_strtoupper($venta->metodo_pago) : ucfirst($venta->metodo_pago);
+  $enDolares         = $venta->moneda === 'USD' && (float) $venta->tipo_cambio > 0;
   $cubiertos         = array_values(array_filter($lineas, fn ($l) => $l[5]));
   $secciones         = $doc['garantia']['secciones'];
   $hayLugar          = ! $garantiaEnNota && (count($lineas) + count($permutas)) <= 2 && mb_strlen(strip_tags($notas)) < 220;
@@ -122,6 +123,9 @@
       <td class="letras">
         <div class="gris">Son</div>
         <div><b>{{ MontoEnLetras::bolivianos($totalAPagar) }}</b></div>
+        @if ($enDolares)
+        <div style="margin-top: 5px;"><b>Pagado en dólares: $ {{ number_format($totalAPagar / $venta->tipo_cambio, 2) }}</b> (Bs {{ number_format((float) $venta->tipo_cambio, 2) }} por dólar)</div>
+        @endif
         <div class="gris" style="margin-top: 5px;">Pago en {{ mb_strtolower($pago) === 'qr' ? 'QR' : mb_strtolower($pago) }}. Documento interno sin valor fiscal.</div>
       </td>
       <td class="totales">

@@ -51,6 +51,8 @@ class Venta extends Model
         'fin_tarjeta',
         'notas_adicionales',
         'user_id',
+        'moneda',
+        'tipo_cambio',
     ];
 
     protected $casts = ['correo_enviado_en' => 'datetime', 'resena_pedida_en' => 'datetime', 'costo_envio' => 'decimal:2', 'comision_cobro' => 'decimal:2'];

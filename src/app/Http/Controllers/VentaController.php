@@ -28,6 +28,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Validator;
 use App\Support\Busqueda;
 use App\Support\SinCostos;
+use App\Support\Pagos\TipoDeCambio;
 
 
 
@@ -433,6 +434,7 @@ class VentaController extends Controller
             'cliente' => $venta->nombre_cliente,
             'telefono' => $venta->telefono_cliente,
             'metodo_pago' => $venta->metodo_pago,
+            'moneda' => $venta->moneda === 'USD' ? 'Dólares' : 'Bolivianos',
             'tarjeta' => $venta->metodo_pago === 'tarjeta'
                 ? trim(($venta->inicio_tarjeta ?? '----') . '...' . ($venta->fin_tarjeta ?? '----'))
                 : null,
@@ -483,6 +485,7 @@ class VentaController extends Controller
             'cliente' => 'Cliente',
             'telefono' => 'Teléfono',
             'metodo_pago' => 'Método de pago',
+            'moneda' => 'Moneda',
             'tarjeta' => 'Tarjeta',
             'descuento' => 'Descuento',
             'valor_permuta' => 'Valor permuta',
@@ -569,6 +572,21 @@ class VentaController extends Controller
                 implode("\n- ", $visibleChanges),
             'sale_id' => $venta->id,
         ]);
+    }
+
+    /**
+     * La tasa del servidor en este momento (nunca la del navegador). USD: lo que la tienda recibe por cada dólar,
+     * igual que el cobro en USDT. BOB: lo que cuesta un dólar, para pasar la ganancia a dólares.
+     */
+    private function tipoDeCambioPara(string $moneda): ?float
+    {
+        $tasa = $moneda === 'USD' ? TipoDeCambio::bobPorUsdt() : TipoDeCambio::bobPorDolar();
+
+        if ($moneda === 'USD' && $tasa <= 0) {
+            throw ValidationException::withMessages(['moneda' => 'Hoy no hay dólar del día: cobra en bolivianos.']);
+        }
+
+        return $tasa > 0 ? $tasa : null;
     }
 
     public function index()
@@ -679,8 +697,9 @@ class VentaController extends Controller
             'correo_cliente' => 'nullable|email:rfc|max:191',
             'tipo_venta' => 'required|in:producto,servicio_tecnico',
             'es_permuta' => 'boolean',
-            'tipo_permuta' => 'nullable|in:celular,computadora,producto_general',
+            'tipo_permuta' => 'nullable|in:celular,computadora,producto_general,producto_apple',
             'metodo_pago' => 'required|in:efectivo,qr,tarjeta',
+            'moneda' => 'nullable|in:BOB,USD',
             'inicio_tarjeta' => 'required_if:metodo_pago,tarjeta|nullable|digits:4',
             'fin_tarjeta' => 'required_if:metodo_pago,tarjeta|nullable|digits:4',
             'reserva_id' => 'nullable|integer|exists:reservas,id',
@@ -694,7 +713,10 @@ class VentaController extends Controller
             'tecnico' => 'required_if:tipo_venta,servicio_tecnico|string',
         ]);
 
-        return DB::transaction(function () use ($request) {
+        $moneda = $request->input('moneda') ?: 'BOB';
+        $tipoCambio = $this->tipoDeCambioPara($moneda);
+
+        return DB::transaction(function () use ($request, $moneda, $tipoCambio) {
 
             $permutaCosto = 0;
             $entregado = null;
@@ -783,6 +805,32 @@ class VentaController extends Controller
                         $entregado->refresh();
                         $permutaCosto = floatval($entregado->precio_costo);
                         break;
+
+                    case 'producto_apple':
+                        // Serie en mayúsculas antes de validar, como en inventario: así se detecta una repetida escrita distinto
+                        $serie = trim((string) ($permutaData['numero_serie'] ?? ''));
+                        $request->merge(['producto_entregado' => array_merge($permutaData, ['numero_serie' => $serie !== '' ? mb_strtoupper($serie) : null])]);
+
+                        $datos = $request->validate([
+                            'producto_entregado.modelo' => 'required|string|max:255',
+                            'producto_entregado.capacidad' => 'nullable|string|max:100',
+                            'producto_entregado.color' => 'required|string|max:100',
+                            'producto_entregado.bateria' => 'nullable|string|max:100',
+                            'producto_entregado.numero_serie' => 'nullable|string|max:100|unique:productos_apple,numero_serie',
+                            'producto_entregado.procedencia' => 'required|string|max:100',
+                            'producto_entregado.precio_costo' => 'required|numeric|min:0',
+                            'producto_entregado.precio_venta' => 'required|numeric|min:0',
+                        ])['producto_entregado'];
+
+                        // Solo lo validado (no es_proveedor ni costo_usd del navegador); sin capacidad o batería va "-", como en inventario
+                        $entregado = ProductoApple::create(array_merge($datos, [
+                            'capacidad' => filled($datos['capacidad'] ?? null) ? $datos['capacidad'] : '-',
+                            'bateria' => filled($datos['bateria'] ?? null) ? $datos['bateria'] : '-',
+                            'estado' => 'permuta',
+                        ]));
+                        $entregado->refresh();
+                        $permutaCosto = floatval($entregado->precio_costo);
+                        break;
                 }
             }
 
@@ -825,7 +873,7 @@ class VentaController extends Controller
             /* ======================================================
          * 3) CÓDIGO CORRELATIVO VENTA (AT-V###)
          * ====================================================== */
-            $venta = GeneradorCodigos::crearVentaConCodigo(function (string $codigoVenta) use ($request, $subtotal, $aplicaPermuta, $permutaCosto, $entregado, $precioInvertidoTotal, $reserva, $montoReservaAplicado) {
+            $venta = GeneradorCodigos::crearVentaConCodigo(function (string $codigoVenta) use ($request, $subtotal, $aplicaPermuta, $permutaCosto, $entregado, $precioInvertidoTotal, $reserva, $montoReservaAplicado, $moneda, $tipoCambio) {
                 return Venta::create([
                     'codigo_nota' => $codigoVenta,
                     'reserva_id' => $reserva?->id,
@@ -847,6 +895,8 @@ class VentaController extends Controller
                     'valor_permuta' => $permutaCosto,
                     'monto_reserva_aplicado' => $montoReservaAplicado,
                     'metodo_pago' => $request->metodo_pago,
+                    'moneda' => $moneda,
+                    'tipo_cambio' => $tipoCambio,
                     'inicio_tarjeta' => $request->metodo_pago === 'tarjeta' ? $request->inicio_tarjeta : null,
                     'fin_tarjeta' => $request->metodo_pago === 'tarjeta' ? $request->fin_tarjeta : null,
                     'notas_adicionales' => $request->notas_adicionales,
@@ -856,6 +906,7 @@ class VentaController extends Controller
                     'entregado_celular_id' => $request->tipo_permuta === 'celular' ? $entregado?->id : null,
                     'entregado_computadora_id' => $request->tipo_permuta === 'computadora' ? $entregado?->id : null,
                     'entregado_producto_general_id' => $request->tipo_permuta === 'producto_general' ? $entregado?->id : null,
+                    'entregado_producto_apple_id' => $request->tipo_permuta === 'producto_apple' ? $entregado?->id : null,
                     'user_id' => auth()->id(),
                     'fecha' => now('America/La_Paz'),
                 ]);
@@ -1020,6 +1071,7 @@ class VentaController extends Controller
             'telefono_cliente' => 'nullable|string|max:255',
             'correo_cliente' => 'nullable|email:rfc|max:191',
             'metodo_pago' => 'required|in:efectivo,qr,tarjeta',
+            'moneda' => 'nullable|in:BOB,USD',
             'inicio_tarjeta' => 'required_if:metodo_pago,tarjeta|nullable|digits:4',
             'fin_tarjeta' => 'required_if:metodo_pago,tarjeta|nullable|digits:4',
             'notas_adicionales' => 'nullable|string',
@@ -1040,7 +1092,13 @@ class VentaController extends Controller
             'servicio_tecnico.precio_venta' => 'nullable|numeric|min:0',
         ]);
 
-        return DB::transaction(function () use ($request, $venta) {
+        // El tipo de cambio es el del día de la venta: solo se vuelve a tomar si cambian la moneda (sin moneda = Bs)
+        $moneda = $request->input('moneda') ?: ($venta->moneda ?? 'BOB');
+        $cambioDeMoneda = $moneda !== ($venta->moneda ?? 'BOB')
+            ? ['moneda' => $moneda, 'tipo_cambio' => $this->tipoDeCambioPara($moneda)]
+            : [];
+
+        return DB::transaction(function () use ($request, $venta, $cambioDeMoneda) {
             \App\Support\Ventas\OrigenDeVenta::aplicar($request, $venta);
             $venta->save();
             $venta->load(['items', 'servicioTecnico']);
@@ -1077,7 +1135,7 @@ class VentaController extends Controller
                     'subtotal' => $subtotal,
                     'ganancia_neta' => $subtotal - $precioCosto,
                     'valor_permuta' => 0,
-                ]);
+                ] + $cambioDeMoneda);
 
                 $venta->refresh()->load(['items', 'servicioTecnico']);
                 $this->notifyAdminSaleEdited(
@@ -1175,6 +1233,13 @@ class VentaController extends Controller
                     $producto->save();
                 }
 
+                // El vendedor no ve el costo (SinCostos) y su formulario manda 0: el costo lo pone el servidor
+                if (auth()->user()->rol !== 'admin') {
+                    $precioInvertido = $sameProduct
+                        ? (float) $item->precio_invertido / max(1, (int) $item->cantidad) * $cantidad
+                        : (float) $producto->precio_costo * $cantidad;
+                }
+
                 $item->update(array_merge([
                     'tipo' => $requestedTipo,
                     'producto_id' => $requestedProductId,
@@ -1206,7 +1271,7 @@ class VentaController extends Controller
                 'precio_venta' => $subtotal,
                 'precio_invertido' => $capitalTotal,
                 'ganancia_neta' => $subtotal - $descuentoVenta - $valorPermuta - $capitalTotal,
-            ]);
+            ] + $cambioDeMoneda);
 
             if ($venta->telefono_cliente) {
                 // Se actualiza el nombre; el correo y el documento que ya tenía el cliente no se pisan
