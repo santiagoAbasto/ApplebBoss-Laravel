@@ -107,7 +107,7 @@ export default function MapaDelivery({ lat, lng, onChange, error }) {
                     : 'Toca el mapa donde entregamos. Puedes arrastrar el pin para ajustarlo.'}
             </p>
             {aviso && <p className="mt-1 text-xs font-semibold" style={{ color: '#b45309' }}>{aviso}</p>}
-            {error && <p className="mt-1 text-xs font-semibold" style={{ color: '#dc2626' }}>{error}</p>}
+            {error && <p data-error className="mt-1 text-xs font-semibold" style={{ color: '#dc2626' }}>{error}</p>}
         </div>
     );
 }

@@ -198,7 +198,7 @@ class InventarioCatalogo
     public static function titulo(string $tipo, mixed $m, ?ModeloReferencia $modelo = null): string
     {
         $partes = match ($tipo) {
-            'celular'          => [$m->modelo, $m->capacidad, $m->color],
+            'celular'          => [$m->modelo, self::almacenamiento($m->capacidad), $m->color],
             'computadora'      => [$m->nombre, $m->procesador, self::almacenamiento($m->almacenamiento), $m->color],
             'producto_apple'   => [$m->modelo, self::valor($m->capacidad), $modelo?->colorDelEquipo($m->color ?? null) ?? $m->color],
             'producto_general' => [$m->nombre],

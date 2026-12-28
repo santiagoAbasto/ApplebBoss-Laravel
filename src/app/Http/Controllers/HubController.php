@@ -73,14 +73,22 @@ class HubController extends Controller
         $all      = $this->publicaciones();
         $sem      = $all->whereIn('condition', \App\Models\CatalogoPublicacion::USADAS)->values();
         $celulares = OrdenModelo::aplicar($sem->where('category', 'celulares'))->take(8)->values();
-        $mac       = $sem->where('category', 'computadoras')->take(4)->values();
-        $otros     = $sem->whereNotIn('category', ['celulares', 'computadoras'])->take(4)->values();
+        // Una PC de otra marca también es «computadoras»: va en «Otros», no entre las Mac
+        [$mac, $otros] = $sem->where('category', '!=', 'celulares')
+            ->partition(fn ($p) => $p['category'] === 'computadoras' && CatalogoPublicacion::esMac($p['name']));
+        // Lo que va a encontrar en el catálogo al tocar «Ver todos», no lo que cabe en la vitrina
+        $enCatalogo = $sem->where('condition', 'Seminuevo')->where('available', true);
 
         return Inertia::render('Store/Hubs/Seminuevos', [
             'faqs'       => Faq::deLugar('seminuevos'),
             'celulares'  => $celulares,
-            'mac'        => $mac,
-            'otros'      => $otros,
+            'mac'        => $mac->take(4)->values(),
+            'otros'      => $otros->take(4)->values(),
+            'conteos'    => [
+                'celulares'    => $enCatalogo->where('category', 'celulares')->count(),
+                'computadoras' => $enCatalogo->where('category', 'computadoras')->count(),
+                'todos'        => $enCatalogo->count(),
+            ],
             'total'      => $sem->count(),
         ]);
     }
@@ -88,7 +96,7 @@ class HubController extends Controller
     public function mac(): Response
     {
         $all  = $this->publicaciones();
-        $macs = $all->where('category', 'computadoras')->values();
+        $macs = $all->where('category', 'computadoras')->filter(fn ($p) => CatalogoPublicacion::esMac($p['name']))->values();
 
         return Inertia::render('Store/Hubs/Mac', [
             'nuevas'  => $macs->where('condition', 'Nuevo')->take(8)->values(),
@@ -278,9 +286,9 @@ class HubController extends Controller
 
     private function buildSpecs(CatalogoPublicacion $pub): array
     {
-        $a = $pub->atributos ?? [];
+        $a = $pub->atributosDeTienda();
         $specs = [];
-        foreach (['capacidad', 'color', 'almacenamiento', 'chip', 'material', 'modelo_compatible'] as $k) {
+        foreach (['tamano_caja', 'capacidad', 'almacenamiento', 'color', 'ram', 'chip', 'material', 'modelo_compatible'] as $k) {
             if (! empty($a[$k])) $specs[] = $a[$k];
         }
         return array_slice($specs, 0, 3);

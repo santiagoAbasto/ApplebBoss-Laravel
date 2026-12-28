@@ -103,6 +103,8 @@ class FichasProductosAppleTest extends TestCase
             'IWATCH SERIE 10 DE 46MM'       => 'apple-watch-series-10-46-aluminio-gps',
             'IWATCH SERIE 10 DE 46MM + LTE' => 'apple-watch-series-10-46-aluminio-gps-cellular',
             'IWATCH SERIES 10 46MM CON LTE' => 'apple-watch-series-10-46-aluminio-gps-cellular',
+            'APPLE WATCH ULTRA'             => 'apple-watch-ultra',   // sin número: el primero, de 2022
+            'APPLE WATCH ULTRA 2'           => 'apple-watch-ultra-2',
             'AIRPODS PRO 3RA GEN'           => 'airpods-pro-3',
             'AIRPODS PRO 3 GEN'             => 'airpods-pro-3',
             'AIRPODS PRO 2DA GEN.'          => null,   // ¿estuche USB‑C o Lightning?
@@ -257,6 +259,11 @@ class FichasProductosAppleTest extends TestCase
         // La ficha del producto invita a comparar
         $this->get("/productos/{$pub->slug}")
             ->assertInertia(fn (Assert $page) => $page->where('product.comparar_modelo.url', route('store.compare.modelos', ['familia' => 'apple', 'modelos' => 'ipad-a16-wifi,ipad-mini-a17-pro-wifi,ipad-air-11-m4-wifi'])));
+
+        // Un reloj se compara con relojes, no con iPad
+        $reloj = InventarioCatalogo::crear('producto_apple', $this->producto('IWATCH SERIE 10 DE 46MM', ['capacidad' => '64 GB', 'color' => 'NEGRO', 'numero_serie' => 'SERIE-RELOJ']), null, true);
+        $this->get("/productos/{$reloj->slug}")->assertInertia(fn (Assert $page) => $page
+            ->where('product.comparar_modelo.url', fn ($url) => substr_count(urldecode($url), 'apple-watch') === 4 && ! str_contains($url, 'ipad')));
 
         // Nada interno en la comparativa
         $this->get('/comparar/apple')->assertDontSee('98765')->assertDontSee('Proveedor secreto');

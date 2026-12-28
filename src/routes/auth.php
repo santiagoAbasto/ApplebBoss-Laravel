@@ -32,7 +32,7 @@ Route::middleware(['auth', 'rol:admin'])
             ->name('register');
 
         Route::post('register', [RegisteredUserController::class, 'store'])
-            ->middleware('throttle:5,1');
+            ->middleware('throttle:5,1,registro');
     });
 
 // ── Rutas de invitados (no autenticados) ────────────────────────────────
@@ -45,7 +45,7 @@ Route::middleware('guest')->group(function () {
         Route::get("{$prefijo}/login", [AuthenticatedSessionController::class, 'create'])->name($nombre);
         Route::post("{$prefijo}/login", [AuthenticatedSessionController::class, 'store'])
             ->name("{$nombre}.enviar")
-            ->middleware('throttle:10,1');
+            ->middleware('throttle:10,1,equipo');
     }
 
     Route::get('forgot-password', [PasswordResetLinkController::class, 'create'])
@@ -53,14 +53,14 @@ Route::middleware('guest')->group(function () {
 
     Route::post('forgot-password', [PasswordResetLinkController::class, 'store'])
         ->name('password.email')
-        ->middleware('throttle:5,1');
+        ->middleware('throttle:5,1,clave-olvidada');
 
     Route::get('reset-password/{token}', [NewPasswordController::class, 'create'])
         ->name('password.reset');
 
     Route::post('reset-password', [NewPasswordController::class, 'store'])
         ->name('password.store')
-        ->middleware('throttle:5,1');
+        ->middleware('throttle:5,1,clave-nueva');
 });
 
 // ── Rutas para usuarios autenticados ────────────────────────────────────
@@ -70,18 +70,18 @@ Route::middleware('auth')->group(function () {
         ->name('verification.notice');
 
     Route::get('verify-email/{id}/{hash}', VerifyEmailController::class)
-        ->middleware(['signed', 'throttle:6,1'])
+        ->middleware(['signed', 'throttle:6,1,verificar-correo'])
         ->name('verification.verify');
 
     Route::post('email/verification-notification', [EmailVerificationNotificationController::class, 'store'])
-        ->middleware('throttle:6,1')
+        ->middleware('throttle:6,1,verificar-correo')
         ->name('verification.send');
 
     Route::get('confirm-password', [ConfirmablePasswordController::class, 'show'])
         ->name('password.confirm');
 
     Route::post('confirm-password', [ConfirmablePasswordController::class, 'store'])
-        ->middleware('throttle:5,1');
+        ->middleware('throttle:5,1,confirmar-clave');
 
     Route::put('password', [PasswordController::class, 'update'])
         ->name('password.update');

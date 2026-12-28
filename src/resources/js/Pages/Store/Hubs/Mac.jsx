@@ -26,7 +26,7 @@ function MacHubContent({ nuevas, usadas, total, fichas = [] }) {
                     <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-blue-300">{nombre}</p>
                     <h1 className="text-4xl font-black tracking-tight sm:text-5xl">Mac</h1>
                     <p className="mt-4 text-base text-blue-100 max-w-xl mx-auto">
-                        MacBook Air, MacBook Pro y Mac mini. Nuevas y seminuevos revisados.
+                        MacBook nuevas y seminuevas revisadas.
                     </p>
                     <div className="mt-6 flex flex-wrap justify-center gap-3">
                         <Link

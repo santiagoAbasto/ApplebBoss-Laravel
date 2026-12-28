@@ -11,7 +11,7 @@ const ROWS = [
     { label: 'Condición',   key: 'condition',  render: (v) => v ?? '—' },
     { label: 'Categoría',   key: 'category_label', render: (v) => v ?? '—' },
     { label: 'Garantía',    key: 'garantia',   render: (v) => v ?? '—' },
-    { label: 'Capacidad',   key: '_cap',       render: (v) => v ?? '—' },
+    { label: 'Caja',        key: '_caja',      render: (v) => v ?? '—' },
     { label: 'Color',       key: '_color',     render: (v) => v ?? '—' },
     { label: 'RAM',         key: '_ram',       render: (v) => v ?? '—' },
     { label: 'Almacenamiento', key: '_storage', render: (v) => v ?? '—' },
@@ -25,10 +25,10 @@ function extractVal(product, key) {
     if (!key.startsWith('_')) return product[key];
     const attr = product.atributos ?? {};
     const map = {
-        _cap:     attr.capacidad ?? attr.almacenamiento,
+        _caja:    attr.tamano_caja,
         _color:   attr.color,
         _ram:     attr.ram,
-        _storage: attr.almacenamiento,
+        _storage: attr.almacenamiento ?? attr.capacidad,
         _chip:    attr.chip,
         _screen:  attr.tamano_pantalla ?? attr.pantalla,
         _camera:  attr.camara_principal ?? attr.camara,
@@ -44,14 +44,14 @@ function isEmpty(val) {
 function Cell({ value, rendered, isHighlight }) {
     if (isEmpty(value)) {
         return (
-            <td className="px-4 py-4 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
+            <td className="px-1.5 py-4 text-center sm:px-4 text-sm" style={{ color: 'var(--text-muted)' }}>
                 <Minus className="mx-auto h-4 w-4 opacity-30" />
             </td>
         );
     }
     return (
         <td
-            className="px-4 py-4 text-center text-sm font-semibold"
+            className="px-1.5 py-4 text-center sm:px-4 text-sm font-semibold"
             style={{ color: isHighlight ? 'var(--ab-periwinkle)' : 'var(--text-primary)' }}
         >
             {rendered}
@@ -68,19 +68,20 @@ function CompareTable({ products }) {
 
     return (
         <div className="overflow-x-auto">
-            <table className="w-full border-collapse" style={{ minWidth: `${cols * 220 + 160}px` }}>
+            {/* En el celular entran dos equipos a la vez; con tres o más, la tabla se desliza */}
+            <table className="w-full min-w-[calc(var(--cols)*8rem+6rem)] border-collapse sm:min-w-[calc(var(--cols)*220px+160px)]" style={{ '--cols': cols }}>
                 {/* Product headers */}
                 <thead>
                     <tr>
-                        <th className="w-40 shrink-0 px-4 pb-6 pt-0 text-left text-xs font-bold uppercase tracking-widest" style={{ color: 'var(--text-muted)' }}>
+                        <th className="w-24 shrink-0 px-1.5 pb-6 sm:w-40 sm:px-4 pt-0 text-left text-xs font-bold uppercase tracking-widest" style={{ color: 'var(--text-muted)' }}>
                             &nbsp;
                         </th>
                         {products.map((p) => (
-                            <th key={p.slug} className="px-4 pb-6 pt-0 text-center align-top">
+                            <th key={p.slug} className="px-1.5 pb-6 sm:px-4 pt-0 text-center align-top">
                                 {/* Image */}
                                 <Link href={p.url} className="block">
                                     <div
-                                        className="mx-auto mb-4 h-40 w-40 overflow-hidden rounded-2xl"
+                                        className="mx-auto mb-4 h-28 w-28 sm:h-40 sm:w-40 overflow-hidden rounded-2xl"
                                         style={{ background: 'var(--surface-white)', border: '1px solid var(--border-light)' }}
                                     >
                                         {p.images?.[0] ? (
@@ -135,7 +136,7 @@ function CompareTable({ products }) {
                                 style={{ background: rowIdx % 2 === 0 ? 'transparent' : 'var(--surface-muted)' }}
                             >
                                 <td
-                                    className="px-4 py-4 text-left text-xs font-bold uppercase tracking-widest"
+                                    className="px-1.5 py-4 text-left text-[10px] font-bold uppercase sm:px-4 sm:text-xs sm:tracking-widest"
                                     style={{ color: 'var(--text-muted)' }}
                                 >
                                     {label}
@@ -161,7 +162,7 @@ function AddButton({ product }) {
         <button
             type="button"
             onClick={() => add(product)}
-            className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold transition-opacity hover:opacity-80"
+            className="inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 text-sm sm:px-5 font-bold transition-opacity hover:opacity-80"
             style={{ background: 'var(--ab-navy)', color: '#FFFFFF' }}
         >
             <ShoppingBag className="h-4 w-4" /> Agregar

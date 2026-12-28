@@ -74,7 +74,7 @@ function Campo({ label, error, children, requerido = false }) {
                 {label}{requerido && <span style={{ color: '#dc2626' }}> *</span>}
             </span>
             {children}
-            {error && <span className="mt-1 block text-xs font-semibold" style={{ color: '#dc2626' }}>{error}</span>}
+            {error && <span data-error className="mt-1 block text-xs font-semibold" style={{ color: '#dc2626' }}>{error}</span>}
         </label>
     );
 }
@@ -134,6 +134,11 @@ function CheckoutInterno({ entrega = [], destinos = [], metodos = [], cliente = 
     }, [metodosPosibles]);
 
     const paso = !data.nombre_cliente ? 0 : (aDomicilio && !data.envio_direccion) ? 1 : 2;
+
+    // «Confirmar pedido» queda lejos de los campos en el celular: con errores, sube al primero que falta
+    useEffect(() => {
+        document.querySelector('[data-error]')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }, [errors]);
 
     const enviar = (e) => {
         e.preventDefault();
@@ -347,7 +352,7 @@ function CheckoutInterno({ entrega = [], destinos = [], metodos = [], cliente = 
                                     ))}
                                 </div>
                             )}
-                            {errors.metodo_pago && <p className="mt-2 text-xs font-semibold" style={{ color: '#dc2626' }}>{errors.metodo_pago}</p>}
+                            {errors.metodo_pago && <p data-error className="mt-2 text-xs font-semibold" style={{ color: '#dc2626' }}>{errors.metodo_pago}</p>}
 
                             <div className="mt-4">
                                 <Campo label="Nota para nosotros (opcional)" error={errors.notas_cliente}>
@@ -403,7 +408,7 @@ function CheckoutInterno({ entrega = [], destinos = [], metodos = [], cliente = 
                                     )}
                                 </div>
 
-                                {errors.carrito && <p className="mt-3 text-xs font-semibold" style={{ color: '#dc2626' }}>{errors.carrito}</p>}
+                                {errors.carrito && <p data-error className="mt-3 text-xs font-semibold" style={{ color: '#dc2626' }}>{errors.carrito}</p>}
 
                                 <motion.button type="submit" disabled={processing || metodosPosibles.length === 0}
                                     whileTap={{ scale: 0.98 }}

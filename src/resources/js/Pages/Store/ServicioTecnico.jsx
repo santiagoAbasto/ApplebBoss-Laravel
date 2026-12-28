@@ -57,7 +57,7 @@ function Grupo({ titulo, error, opcional = false, children }) {
         {opcional && <span className="ml-2 text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>Opcional</span>}
       </p>
       {children}
-      {error && <p className="mt-1.5 text-xs font-semibold text-red-600">{error}</p>}
+      {error && <p data-error className="mt-1.5 text-xs font-semibold text-red-600">{error}</p>}
     </div>
   );
 }
@@ -113,6 +113,11 @@ function Formulario({ formulario }) {
   const esApple = formulario.apple.includes(data.tipo_equipo);
   const sugeridos = formulario.modelos[data.tipo_equipo] ?? [];
   const alternar = (clave) => setData((d) => ({ ...d, problemas: d.problemas.includes(clave) ? d.problemas.filter((p) => p !== clave) : [...d.problemas, clave] }));
+
+  // Con errores, sube al primero que falta (el botón está al final del formulario)
+  useEffect(() => {
+    document.querySelector('[data-error]')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, [errors]);
 
   const enviar = (e) => {
     e.preventDefault();

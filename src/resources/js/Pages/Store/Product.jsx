@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
     ArrowRight, BadgeCheck, Battery, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Cpu, DeliveryTruck, Factory,
     GitCompare, HardDrive, Layers, Link as Enlace, MapPin, Memory, MessageCircle, Package, Palette, ScreenSize, SecureBox, ShieldCheck,
-    ShoppingBag, Signal, SmartHome, Smartphone, Speaker, Store, StorePickup, Truck, UsbC, Voice, X, Zap, ZoomIn,
+    ShoppingBag, Signal, SmartHome, Smartphone, Speaker, Store, StorePickup, Truck, UsbC, Voice, WatchCase, X, Zap, ZoomIn,
 } from '@/Components/Store/Icons';
 import StoreLayout, { StoreContainer, useStoreCart, useWhatsApp, useUsdt } from '@/Layouts/StoreLayout';
 import ProductCard from '@/Components/Store/ProductCard';
@@ -387,6 +387,7 @@ function RelatedGrid({ related }) {
 // ─── Caja de compra ────────────────────────────────────────────────────────
 // Datos clave junto al botón de compra: los primeros que tenga la ficha del producto (celular, Mac o accesorio).
 const DESTACADOS = [
+    { key: 'tamano_caja', label: 'Caja', Icon: WatchCase },
     { key: 'capacidad', label: 'Capacidad', Icon: HardDrive },
     { key: 'almacenamiento', label: 'Almacenamiento', Icon: HardDrive },
     { key: 'ram', label: 'Memoria', Icon: Memory },

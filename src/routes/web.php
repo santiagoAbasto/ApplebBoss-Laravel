@@ -61,7 +61,7 @@ Route::get('/security.txt', fn () => redirect('/.well-known/security.txt', 301))
 Route::get('/indexnow.txt', fn () => response(\App\Support\Seo\IndexNow::clave(), 200, ['Content-Type' => 'text/plain; charset=UTF-8']))->name('indexnow');
 Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('sitemap');
 // Catálogo para Meta, armado en el momento desde el inventario (Meta lo lee cada hora)
-Route::get('/feeds/meta.csv', \App\Http\Controllers\FeedMetaController::class)->name('feeds.meta')->middleware('throttle:30,1');
+Route::get('/feeds/meta.csv', \App\Http\Controllers\FeedMetaController::class)->name('feeds.meta')->middleware('throttle:30,1,feed');
 
 // 💱 La tasa del paralelo, para que la tienda actualice los precios en USDT sin recargar (StoreLayout la pide cada 30 s)
 Route::get('/tipo-cambio', fn () => response()->json(['data' => \App\Support\Pagos\TipoDeCambio::paraLaVista()])
@@ -84,25 +84,25 @@ Route::get('/novedades/{slug}', [NovedadPublicController::class, 'show'])->name(
 
 // 🔄 Trade-In
 Route::get('/trade-in', [TradeInController::class, 'index'])->name('trade-in.index');
-Route::post('/trade-in', [TradeInController::class, 'store'])->name('trade-in.store')->middleware('throttle:10,1');
+Route::post('/trade-in', [TradeInController::class, 'store'])->name('trade-in.store')->middleware('throttle:10,1,trade-in');
 Route::get('/trade-in/confirmacion/{codigo}', [TradeInController::class, 'confirmacion'])->name('trade-in.confirmacion');
 // 🔧 Servicio técnico: la página pública y el pedido de revisión
 Route::get('/servicio-tecnico', [\App\Http\Controllers\ServicioTecnicoPublicoController::class, 'index'])->name('servicio-tecnico.index');
-Route::post('/servicio-tecnico', [\App\Http\Controllers\ServicioTecnicoPublicoController::class, 'store'])->name('servicio-tecnico.store')->middleware('throttle:10,1');
-Route::post('/newsletter', [\App\Http\Controllers\NewsletterController::class, 'store'])->name('newsletter.store')->middleware('throttle:5,1');
+Route::post('/servicio-tecnico', [\App\Http\Controllers\ServicioTecnicoPublicoController::class, 'store'])->name('servicio-tecnico.store')->middleware('throttle:10,1,servicio-tecnico');
+Route::post('/newsletter', [\App\Http\Controllers\NewsletterController::class, 'store'])->name('newsletter.store')->middleware('throttle:5,1,boletin');
 // Baja del newsletter: GET muestra confirmación (evita bajas por escáneres de links), POST confirma (también "un clic" de Gmail/Outlook)
-Route::get('/newsletter/baja/{token}', [\App\Http\Controllers\NewsletterController::class, 'unsubscribeShow'])->name('newsletter.baja')->middleware('throttle:30,1');
-Route::post('/newsletter/baja/{token}', [\App\Http\Controllers\NewsletterController::class, 'unsubscribe'])->name('newsletter.baja.confirmar')->middleware('throttle:20,1');
+Route::get('/newsletter/baja/{token}', [\App\Http\Controllers\NewsletterController::class, 'unsubscribeShow'])->name('newsletter.baja')->middleware('throttle:30,1,boletin-baja');
+Route::post('/newsletter/baja/{token}', [\App\Http\Controllers\NewsletterController::class, 'unsubscribe'])->name('newsletter.baja.confirmar')->middleware('throttle:20,1,boletin-baja');
 
 // Documentos del cliente (nota de venta, de servicio, de reserva, informe técnico y cotización): el enlace del correo y
 // del WhatsApp es una clave aleatoria que vence (Documento::enlace). Sin sesión, como el seguimiento: el enlace es el control.
-Route::middleware('throttle:30,1')->where(['token' => '[A-Za-z0-9]{20,64}'])->group(function () {
+Route::middleware('throttle:30,1,documentos')->where(['token' => '[A-Za-z0-9]{20,64}'])->group(function () {
     Route::get('/d/{token}', [\App\Http\Controllers\DocumentoController::class, 'publico'])->name('documentos.publico');
     Route::get('/d/{token}/pdf', [\App\Http\Controllers\DocumentoController::class, 'pdf'])->name('documentos.pdf');
 });
 // Presupuesto del servicio técnico: el cliente aprueba o rechaza desde el correo, sin sesión (la clave es el control).
 // GET muestra el monto (evita que un escáner de links decida solo); POST confirma la decisión.
-Route::middleware('throttle:30,1')->where(['token' => '[A-Za-z0-9]{20,64}'])->group(function () {
+Route::middleware('throttle:30,1,presupuesto')->where(['token' => '[A-Za-z0-9]{20,64}'])->group(function () {
     Route::get('/s/{token}/presupuesto', [ServicioTecnicoController::class, 'presupuestoPublico'])->name('servicios.presupuesto.publico');
     Route::post('/s/{token}/presupuesto/aprobar', [ServicioTecnicoController::class, 'aprobarPresupuesto'])->name('servicios.presupuesto.aprobar');
     Route::post('/s/{token}/presupuesto/rechazar', [ServicioTecnicoController::class, 'rechazarPresupuesto'])->name('servicios.presupuesto.rechazar');
@@ -110,7 +110,7 @@ Route::middleware('throttle:30,1')->where(['token' => '[A-Za-z0-9]{20,64}'])->gr
 // Enlaces del primer día (firmados, con el número del documento): redirigen al enlace nuevo
 Route::get('/documentos/{tipo}/{id}', [\App\Http\Controllers\DocumentoController::class, 'ver'])
     ->name('documentos.ver')
-    ->middleware(['signed', 'throttle:30,1'])
+    ->middleware(['signed', 'throttle:30,1,documentos'])
     ->where(['tipo' => 'venta|servicio|reserva|diagnostico|cotizacion', 'id' => '[0-9]+']);
 
 // 🏠 Rutas públicas del catálogo
@@ -166,7 +166,7 @@ Route::controller(\App\Http\Controllers\CheckoutController::class)->group(functi
     Route::get('/checkout', 'mostrar')->name('checkout')->middleware([\App\Http\Middleware\CuentaParaComprar::class, 'throttle:60,1'])->block();
     Route::post('/checkout', 'guardar')->name('checkout.guardar')->middleware([\App\Http\Middleware\CuentaParaComprar::class, 'throttle:10,1,comprar']);
     Route::get('/pedido/{codigo}/pago', 'pago')->name('checkout.pago')->middleware('throttle:60,1');
-    Route::post('/pedido/{codigo}/pago/reportar', 'reportarPago')->name('checkout.reportar')->middleware('throttle:10,1');
+    Route::post('/pedido/{codigo}/pago/reportar', 'reportarPago')->name('checkout.reportar')->middleware('throttle:10,1,comprobante');
     Route::get('/pedido/{codigo}/estado', 'estado')->name('checkout.estado')->middleware('throttle:120,1');
     // Aviso de Libélula. No confirma por sí solo: dispara la consulta contra la pasarela.
     Route::get('/pedido/{codigo}/libelula/aviso', 'avisoLibelula')->name('pago.libelula.aviso')->middleware('throttle:60,1');
@@ -176,8 +176,8 @@ Route::controller(\App\Http\Controllers\CheckoutController::class)->group(functi
 
 // Carritos abandonados: el enlace del correo rearma el carrito. Sin sesión, como el seguimiento: el token es el control.
 Route::controller(\App\Http\Controllers\CarritoController::class)->group(function () {
-    Route::get('/carrito/recuperar/{token}', 'recuperar')->name('carrito.recuperar')->middleware('throttle:30,1');
-    Route::get('/carrito/sin-recordatorios/{token}', 'sinRecordatorios')->name('carrito.sin-recordatorios')->middleware('throttle:10,1');
+    Route::get('/carrito/recuperar/{token}', 'recuperar')->name('carrito.recuperar')->middleware('throttle:30,1,carrito-correo');
+    Route::get('/carrito/sin-recordatorios/{token}', 'sinRecordatorios')->name('carrito.sin-recordatorios')->middleware('throttle:10,1,carrito-correo');
 });
 
 /*
@@ -189,7 +189,7 @@ Route::controller(\App\Http\Controllers\CarritoController::class)->group(functio
 Route::controller(\App\Http\Controllers\Tienda\CuentaController::class)->group(function () {
     Route::middleware('guest')->group(function () {
         Route::get('/crear-cuenta', 'crear')->name('cuenta.crear');
-        // Con contador propio (tercer dato): sin él, Laravel suma aquí el carrito y las páginas vistas, y daba 429 al primer intento
+        // Contador propio (tercer dato) en todo límite bajo: sin él, Laravel suma aquí el carrito y las páginas vistas, y daba 429 al primer intento
         Route::post('/crear-cuenta', 'registrar')->name('cuenta.registrar')->middleware('throttle:5,1,crear-cuenta');
     });
 
@@ -207,7 +207,7 @@ Route::middleware('guest')->group(function () {
 
 // Entrar con Google. Solo clientes: el staff usa contraseña, que es donde se revisa el horario.
 Route::controller(\App\Http\Controllers\Tienda\GoogleLoginController::class)
-    ->middleware(['guest', 'throttle:20,1'])
+    ->middleware(['guest', 'throttle:20,1,google'])
     ->group(function () {
         Route::get('/auth/google', 'redirigir')->name('google.entrar');
         Route::get('/auth/google/callback', 'volver')->name('google.volver');
@@ -215,9 +215,9 @@ Route::controller(\App\Http\Controllers\Tienda\GoogleLoginController::class)
 
 Route::controller(\App\Http\Controllers\SeguimientoController::class)->group(function () {
     Route::get('/seguimiento', 'buscar')->name('seguimiento')->middleware('throttle:60,1');
-    Route::post('/seguimiento', 'resolver')->name('seguimiento.resolver')->middleware('throttle:15,1');
+    Route::post('/seguimiento', 'resolver')->name('seguimiento.resolver')->middleware('throttle:15,1,seguimiento');
     Route::get('/seguimiento/{codigo}', 'ver')->name('seguimiento.ver')->middleware('throttle:60,1');
-    Route::post('/seguimiento/{codigo}/opinion', 'opinar')->name('seguimiento.opinion')->middleware('throttle:10,1');
+    Route::post('/seguimiento/{codigo}/opinion', 'opinar')->name('seguimiento.opinion')->middleware('throttle:10,1,opinion');
 });
 
 // 🚀 Redirección al dashboard según el rol autenticado

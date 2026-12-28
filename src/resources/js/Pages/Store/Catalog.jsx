@@ -272,7 +272,7 @@ function CatalogInner({ products, categories, categoria, filters, pagination }) 
                     <div className="min-w-0 flex-1">
                         {/* Toolbar */}
                         <div
-                            className="mb-6 flex items-center gap-3 border-b pb-5"
+                            className="mb-6 flex flex-wrap items-center gap-3 border-b pb-5"
                             style={{ borderColor: 'var(--border-light)' }}
                         >
                             {/* Mobile filter trigger */}

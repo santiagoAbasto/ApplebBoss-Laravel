@@ -288,6 +288,38 @@ class CatalogoPublicacion extends Model
             ->all();
     }
 
+    /**
+     * Los atributos como los muestra la tienda. Lo que llega del proveedor trae la caja del reloj como «capacidad» y, en
+     * las Mac, el disco repetido y la memoria solo en el título. Las API siguen leyendo atributosPublicos().
+     */
+    public function atributosDeTienda(): array
+    {
+        $a = $this->atributosPublicos();
+        $capacidad = trim((string) ($a['capacidad'] ?? ''));
+
+        if (preg_match('/^\d+\s*mm$/i', $capacidad)) {
+            $a['tamano_caja'] = $capacidad;
+            unset($a['capacidad']);
+        } elseif (ctype_digit($capacidad)) {
+            $a['capacidad'] = "{$capacidad} GB";
+        }
+
+        if ($capacidad !== '' && ($a['almacenamiento'] ?? null) === $capacidad) {
+            unset($a['capacidad']);
+            if (empty($a['ram']) && preg_match('/\b(\d+ GB) \d+ (?:GB|TB)\b/', (string) $this->titulo, $m)) {
+                $a['ram'] = "{$m[1]} de memoria unificada";
+            }
+        }
+
+        return $a;
+    }
+
+    /** ¿Es una Mac? En «Computadoras» también entran PC de otras marcas (la Lenovo Ideapad), que no van en sus vitrinas. */
+    public static function esMac(string $titulo): bool
+    {
+        return stripos($titulo, 'mac') !== false;
+    }
+
     public function estadoPublicacion(): string
     {
         $faltantes = $this->camposFaltantes();

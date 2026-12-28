@@ -180,7 +180,7 @@ try {
 
     let pago;
     await paso('Confirmar pedido y ver la pantalla de pago', async () => {
-        await page.getByRole('button', { name: /Transferencia o QR bancario/ }).first().click().catch(() => {});
+        await page.getByRole('button', { name: /Transferencia bancaria/ }).first().click().catch(() => {});
         await page.getByRole('button', { name: /Confirmar pedido/ }).click();
         await page.waitForURL(/\/pedido\/[^/]+\/pago\?t=/);
         pago = page.url();

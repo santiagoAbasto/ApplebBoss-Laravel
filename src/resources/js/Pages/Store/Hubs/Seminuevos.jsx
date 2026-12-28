@@ -4,13 +4,13 @@ import ProductCard from '@/Components/Store/ProductCard';
 import { ChevronDown } from '@/Components/Store/Icons';
 import { useNombreTienda } from '@/Components/Store/tienda';
 
-function SectionHeader({ title, href, count }) {
+function SectionHeader({ title, href, count, label = 'Ver todos' }) {
     return (
         <div className="flex items-end justify-between mb-4">
             <h2 className="text-xl font-bold text-gray-900">{title}</h2>
             {count > 0 && (
                 <Link href={href} className="text-sm font-medium text-gray-500 hover:text-gray-900">
-                    Ver todos ({count}) →
+                    {label} ({count}) →
                 </Link>
             )}
         </div>
@@ -26,7 +26,7 @@ export default function SeminuevosHub(props) {
     );
 }
 
-function SeminuevosHubContent({ celulares, mac, otros, total, faqs = [] }) {
+function SeminuevosHubContent({ celulares, mac, otros, total, conteos, faqs = [] }) {
     const { add } = useStoreCart();
     const nombre = useNombreTienda();
 
@@ -73,7 +73,7 @@ function SeminuevosHubContent({ celulares, mac, otros, total, faqs = [] }) {
                         <SectionHeader
                             title="iPhone Seminuevo"
                             href="/catalogo?categoria=celulares&condicion=Seminuevo"
-                            count={celulares.length}
+                            count={conteos.celulares}
                         />
                         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                             {celulares.map((p) => (
@@ -89,7 +89,7 @@ function SeminuevosHubContent({ celulares, mac, otros, total, faqs = [] }) {
                         <SectionHeader
                             title="Mac Seminuevo"
                             href="/catalogo?categoria=computadoras&condicion=Seminuevo"
-                            count={mac.length}
+                            count={conteos.computadoras}
                         />
                         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                             {mac.map((p) => (
@@ -105,7 +105,8 @@ function SeminuevosHubContent({ celulares, mac, otros, total, faqs = [] }) {
                         <SectionHeader
                             title="Otros seminuevos"
                             href="/catalogo?condicion=Seminuevo"
-                            count={otros.length}
+                            label="Ver todos los seminuevos"
+                            count={conteos.todos}
                         />
                         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                             {otros.map((p) => (

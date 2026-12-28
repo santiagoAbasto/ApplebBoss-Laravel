@@ -49,7 +49,7 @@ class MetodosDePago
         if (config('pagos.transferencia.habilitado') && filled(config('pagos.transferencia.cuenta'))) {
             $metodos[] = [
                 'valor'    => self::TRANSFERENCIA,
-                'etiqueta' => 'Transferencia o QR bancario',
+                'etiqueta' => 'Transferencia bancaria',
                 'detalle'  => 'Te mostramos la cuenta, transfieres y subes tu comprobante.',
                 'automatico' => false,
             ];

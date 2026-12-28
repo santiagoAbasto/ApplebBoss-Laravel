@@ -281,7 +281,6 @@ class PublicCatalogController extends Controller
                 $price     = $pub->precioVigente();
                 $available = $pub->productoDisponible();
                 $item      = $this->serialize($pub, $price, $available);
-                $item['atributos'] = $pub->atributosPublicos();
                 $products->push($item);
             }
         }
@@ -486,7 +485,7 @@ class PublicCatalogController extends Controller
             'available'      => $available,
             'images'         => $this->serializeImagenes($pub),
             'modelo_slug'    => $pub->modeloReferencia?->slug,   // filtro del catálogo por modelo
-            'atributos'      => $pub->atributosPublicos(),
+            'atributos'      => $pub->atributosDeTienda(),
             // Accesorio sin foto: la ilustración de su tipo (cargador, vidrio, funda…)
             'visual'         => in_array($pub->producto_tipo, ['producto_general', 'producto_apple'], true) ? $pub->modeloReferencia?->visual() : null,
             // Tipo de accesorio (Categorías → Accesorios): la familia de su ficha; sin ficha, «otros accesorios»
@@ -532,7 +531,11 @@ class PublicCatalogController extends Controller
         }
 
         $config = ComparadorModelosController::FAMILIAS[$familia];
-        $modelos = collect([$modelo->slug, ...($config['inicio'] ?? [])])->unique()->take(ComparadorModelosController::MAXIMO);
+        // Un reloj se compara con relojes y unos AirPods con AirPods: «inicio» de productos Apple son solo iPad
+        $otros   = $familia === 'apple' && $modelo->familia !== 'ipad'
+            ? ComparadorModelosController::modelosDe('apple')->where('familia', $modelo->familia)->pluck('slug')->all()
+            : ($config['inicio'] ?? []);
+        $modelos = collect([$modelo->slug, ...$otros])->unique()->take(ComparadorModelosController::MAXIMO);
 
         return [
             'nombre' => $modelo->nombre,
@@ -559,12 +562,16 @@ class PublicCatalogController extends Controller
         ])->toArray();
     }
 
-    /** La marca que muestra la tarjeta: en celulares, su marca real (un Pixel es «Google»); en Apple de otra marca, su fabricante. */
+    /** La marca que muestra la tarjeta: en celulares, su marca real (un Pixel es «Google»); en una PC, la primera palabra de su título («Lenovo»); en Apple de otra marca, su fabricante. */
     private function marcaProducto(CatalogoPublicacion $pub): ?string
     {
         if ($pub->producto_tipo === 'celular') {
             $celular = $pub->inventario();
             return $celular ? Marcas::etiqueta($celular->marca) : null;
+        }
+
+        if ($pub->producto_tipo === 'computadora' && ! CatalogoPublicacion::esMac($pub->titulo)) {
+            return Str::before($pub->titulo, ' ');
         }
 
         if ($pub->producto_tipo === 'producto_apple' && $pub->modeloReferencia?->familia === 'otra_marca') {
@@ -588,9 +595,9 @@ class PublicCatalogController extends Controller
 
     private function buildSpecs(CatalogoPublicacion $pub): array
     {
-        $atributos = $pub->atributos ?? [];
+        $atributos = $pub->atributosDeTienda();
         $specs = [];
-        foreach (['capacidad', 'sim', 'color', 'ram', 'almacenamiento', 'chip', 'material', 'modelo_compatible'] as $campo) {
+        foreach (['tamano_caja', 'capacidad', 'almacenamiento', 'sim', 'color', 'ram', 'chip', 'material', 'modelo_compatible'] as $campo) {
             if (! empty($atributos[$campo])) $specs[] = $atributos[$campo];
         }
         return array_slice($specs, 0, 4);

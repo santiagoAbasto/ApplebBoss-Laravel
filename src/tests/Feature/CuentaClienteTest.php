@@ -119,6 +119,18 @@ class CuentaClienteTest extends TestCase
             ->assertStatus(409)->assertHeader('X-Inertia-Location', route('checkout'));
     }
 
+    public function test_ningun_limite_bajo_de_la_tienda_comparte_contador(): void
+    {
+        // Sin nombre, el límite suma el carrito y las páginas vistas desde esa conexión y bloquea a quien no insistió
+        $sinNombre = collect(app('router')->getRoutes()->getRoutes())
+            ->reject(fn ($ruta) => in_array('rol:admin', $ruta->gatherMiddleware(), true) || \Illuminate\Support\Str::startsWith($ruta->uri(), ['admin/', 'api/']))
+            ->filter(fn ($ruta) => collect($ruta->gatherMiddleware())
+                ->contains(fn ($m) => is_string($m) && preg_match('/^throttle:(\d+),1$/', $m, $n) && $n[1] < 60))
+            ->map(fn ($ruta) => implode('|', $ruta->methods()) . ' ' . $ruta->uri())->values()->all();
+
+        $this->assertSame([], $sinNombre);
+    }
+
     public function test_crear_cuenta_sigue_teniendo_su_limite(): void
     {
         foreach (range(1, 5) as $_) {

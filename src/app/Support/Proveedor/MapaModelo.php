@@ -97,6 +97,7 @@ final class MapaModelo
         $modelo = match (true) {
             (bool) preg_match('/ultra\s*4\b/u', $t)               => 'Apple Watch Ultra 4',
             (bool) preg_match('/ultra\s*3\b/u', $t)               => 'Apple Watch Ultra 3',
+            (bool) preg_match('/ultra\s*2\b/u', $t)               => 'Apple Watch Ultra 2',
             (bool) preg_match('/\bultra\b/u', $t)                 => 'Apple Watch Ultra',
             (bool) preg_match('/\bse\b/u', $t)                    => 'Apple Watch SE (3.ª generación)',
             (bool) preg_match('/(serie|series)?\s*12/u', $t)      => 'Apple Watch Series 12',

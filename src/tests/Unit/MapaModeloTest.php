@@ -20,4 +20,10 @@ class MapaModeloTest extends TestCase
     {
         $this->assertSame(['tipo' => 'producto_apple', 'modelo' => 'iPad (A16)', 'capacidad' => '128 GB', 'sim' => null], MapaModelo::de('IPAD 11VA DE 128GB'));
     }
+
+    public function test_el_ultra_sin_numero_no_es_el_ultra_2(): void
+    {
+        $this->assertSame('Apple Watch Ultra', MapaModelo::de('watch ultra 49mm cpo')['modelo']);
+        $this->assertSame('Apple Watch Ultra 2', MapaModelo::de('watch ultra 2 49mm')['modelo']);
+    }
 }

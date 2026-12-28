@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Fichas de Apple Watch que faltaban para los productos de proveedor (Series 11, Series 12, Ultra, Ultra 3, Ultra 4,
+ * Fichas de Apple Watch que faltaban para los productos de proveedor (Series 11, Series 12, Ultra, Ultra 2 a 4,
  * SE 3.ª gen). Una ficha por MODELO (la detección es por `modelo`, que no trae la talla; los productos de 42/46 o
  * 40/44/49 mm enlazan a la ficha de su modelo). Mismo esquema que Apple Watch Series 10 en productos_apple.php.
  *
@@ -9,7 +9,8 @@
  *  - Series 11, Ultra 3 y SE 3 se lanzaron en sep-2025; Series 12 y Ultra 4, en sep-2026.
  *  - El chip S11 es el mismo en Series 11, Series 12, Ultra 3 y Ultra 4 (Apple lo reusó en 2026).
  *  - El SE 3 usa el chip S10 (no S11) y ESTRENÓ pantalla siempre activa.
- *  - El Ultra (genérico, sin número) es el Ultra 2 (chip S9, 2023).
+ *  - El Ultra sin número es el de primera generación (chip S8, 2022; https://support.apple.com/en-us/111852): lo confirmó el
+ *    dueño el 27-12-2026. No recibe watchOS 27.
  */
 
 return [
@@ -272,17 +273,17 @@ return [
     [
         'tipo'       => 'producto_apple',
         'familia'    => 'watch',
-        'nombre'     => 'Apple Watch Ultra (titanio, 49 mm)',
-        'slug'       => 'apple-watch-ultra',
-        'alias'      => ['IWATCH ULTRA', 'APPLE WATCH ULTRA', 'WATCH ULTRA 49MM'],
+        'nombre'     => 'Apple Watch Ultra 2 (titanio, 49 mm)',
+        'slug'       => 'apple-watch-ultra-2',
+        'alias'      => ['IWATCH ULTRA 2', 'APPLE WATCH ULTRA 2'],
         'pendientes' => [],
         'datos'      => [
             'sistema'   => [
                 'anio'      => 2023,
                 'categoria' => 'Apple Watch',
                 'forma'     => 'reloj',
-                'detectar'  => ['^(?=.*\\b(i?watch)\\b)(?=.*\\bultra\\b)'],
-                'excluir'   => ['\\bultra ?[0-9]\\b'],
+                'detectar'  => ['^(?=.*\\b(i?watch)\\b)(?=.*\\bultra ?2\\b)'],
+                'excluir'   => false,
                 'celular'   => null,
                 'video_h'   => false,
                 'colores'   => ['Titanio natural', 'Titanio negro'],
@@ -322,9 +323,71 @@ return [
                 'generacion'         => '2023',
             ],
             'contenido' => [
-                'resumen'  => 'Apple Watch Ultra de 49 mm en titanio: pantalla de 3.000 nits, chip S9, hasta 36 h de batería y resistencia extrema para aventura.',
-                'parrafos' => ['El Apple Watch Ultra tiene caja de titanio de 49 mm, cristal de zafiro plano y la pantalla más brillante hasta 3.000 nits, con Botón de Acción personalizable.', 'Hasta 36 h de batería (72 h en bajo consumo), resistente al agua hasta 100 m para buceo recreativo y norma militar MIL‑STD 810H. GPS de doble frecuencia para rutas precisas.', 'Algunas funciones de salud pueden no estar disponibles en Bolivia.'],
+                'resumen'  => 'Apple Watch Ultra 2 de 49 mm en titanio: pantalla de 3.000 nits, chip S9, hasta 36 h de batería y resistencia extrema para aventura.',
+                'parrafos' => ['El Apple Watch Ultra 2 tiene caja de titanio de 49 mm, cristal de zafiro plano y la pantalla más brillante hasta 3.000 nits, con Botón de Acción personalizable.', 'Hasta 36 h de batería (72 h en bajo consumo), resistente al agua hasta 100 m para buceo recreativo y norma militar MIL‑STD 810H. GPS de doble frecuencia para rutas precisas.', 'Algunas funciones de salud pueden no estar disponibles en Bolivia.'],
                 'puntos'   => ['Titanio grado 5 y zafiro', 'Pantalla de 3.000 nits', 'Hasta 36 h de batería', 'Botón de Acción', 'Agua hasta 100 m (buceo) y MIL‑STD 810H', 'GPS de doble frecuencia'],
+                'incluye'  => ['Apple Watch Ultra 2', 'Correa', 'Cable de carga rápida USB‑C para el Apple Watch (1 m)'],
+            ],
+            'visual'    => [
+                'alto_mm'  => 49.0,
+                'ancho_mm' => 44.0,
+            ],
+        ],
+    ],
+    [
+        'tipo'       => 'producto_apple',
+        'familia'    => 'watch',
+        'nombre'     => 'Apple Watch Ultra (titanio, 49 mm)',
+        'slug'       => 'apple-watch-ultra',
+        'alias'      => ['IWATCH ULTRA', 'APPLE WATCH ULTRA', 'WATCH ULTRA 49MM'],
+        'pendientes' => [],
+        'datos'      => [
+            'sistema'   => [
+                'anio'      => 2022,
+                'categoria' => 'Apple Watch',
+                'forma'     => 'reloj',
+                'detectar'  => ['^(?=.*\\b(i?watch)\\b)(?=.*\\bultra\\b)'],
+                'excluir'   => ['\\bultra ?[0-9]\\b'],
+                'celular'   => null,
+                'video_h'   => false,
+                'colores'   => ['Titanio natural'],
+            ],
+            'ficha'     => [
+                'tamano_caja'        => '49 mm',
+                'pantalla'           => 'Retina OLED LTPO2 siempre activa, plana y de zafiro',
+                'resolucion'         => '410 × 502 px a 338 ppi',
+                'brillo'             => 'Hasta 2.000 nits',
+                'funciones_pantalla' => 'Siempre activa · Ultrabrillante para exteriores · Modo Nocturno',
+                'chip'               => 'S8 SiP con procesador de doble núcleo de 64 bits',
+                'capacidad'          => '32 GB',
+                'apple_intelligence' => 'No disponible',
+                'audio'              => 'Tres micrófonos y dos parlantes de alto rango',
+                'microfonos'         => 'Arreglo de 3 micrófonos con reducción de viento',
+                'sensores'           => 'Sensor eléctrico y óptico de frecuencia cardiaca · Oxígeno en sangre · Temperatura · Brújula · Altímetro siempre activo · Profundímetro hasta 40 m · Sensor de temperatura del agua · Giroscopio · Acelerómetro de alta fuerza g',
+                'controles'          => 'Digital Crown · Botón lateral · Botón de Acción',
+                'salud'              => 'App Frecuencia Cardiaca · App Oxígeno en Sangre · App Sueño con fases · sensor de temperatura · App Profundidad · App Control del Ciclo · App Medicamentos; La App ECG y algunos avisos pueden no estar disponibles en Bolivia',
+                'seguridad'          => 'Emergencia SOS · Sirena de 86 dB · Detección de Choques y de Caídas',
+                'resistencia'        => 'Resistente al agua hasta 100 m (apta para buceo recreativo WR100 / EN13319) · Certificación MIL‑STD 810H · IP6X',
+                'autonomia'          => 'Hasta 36 h de uso normal (hasta 60 h con Ahorrar Batería)',
+                'carga'              => 'Carga rápida con su cable magnético USB‑C',
+                'red'                => 'LTE y UMTS; Necesita un plan de un operador compatible con el Apple Watch',
+                'wifi'               => 'Wi‑Fi 4 (802.11n)',
+                'bluetooth'          => '5.3',
+                'gps'                => 'GPS doble frecuencia (L1 y L5), GLONASS, Galileo, QZSS y BeiDou',
+                'banda_ultraancha'   => 'Chip U1',
+                'compatibilidad'     => 'iPhone 11 o posterior, o iPhone SE (2.ª generación) o posterior, con iOS 26 o posterior (para usar watchOS 26)',
+                'material'           => 'Caja de titanio grado 5 · Cristal de zafiro plano',
+                'dimensiones'        => '49 × 44 × 14,4 mm',
+                'peso'               => '61,3 g (titanio)',
+                'lanzamiento_so'     => 'watchOS 9',
+                'ultimo_so'          => 'watchOS 26',
+                'modelo'             => 'Apple Watch Ultra (1.ª generación)',
+                'generacion'         => '2022',
+            ],
+            'contenido' => [
+                'resumen'  => 'Apple Watch Ultra de primera generación, de 49 mm en titanio: pantalla de 2.000 nits, chip S8, hasta 36 h de batería y resistencia extrema para aventura.',
+                'parrafos' => ['El Apple Watch Ultra de primera generación (2022) tiene caja de titanio de 49 mm, cristal de zafiro plano y pantalla de hasta 2.000 nits, con Botón de Acción personalizable.', 'Hasta 36 h de batería (60 h en bajo consumo), resistente al agua hasta 100 m para buceo recreativo y norma militar MIL‑STD 810H. GPS de doble frecuencia para rutas precisas.', 'Algunas funciones de salud pueden no estar disponibles en Bolivia.'],
+                'puntos'   => ['Titanio grado 5 y zafiro', 'Pantalla de 2.000 nits', 'Hasta 36 h de batería', 'Botón de Acción', 'Agua hasta 100 m (buceo) y MIL‑STD 810H', 'GPS de doble frecuencia'],
                 'incluye'  => ['Apple Watch Ultra', 'Correa', 'Cable de carga rápida USB‑C para el Apple Watch (1 m)'],
             ],
             'visual'    => [

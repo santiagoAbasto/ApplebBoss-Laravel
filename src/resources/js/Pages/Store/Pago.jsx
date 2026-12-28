@@ -64,7 +64,7 @@ function Copiar({ texto }) {
     );
 }
 
-const usdt = (n) => Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const usdt = (n) => Number(n).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 function PagoInterno({ pedido, token, qr, transferencia, binance, metodo }) {
     const { clear } = useStoreCart();
@@ -141,7 +141,7 @@ function PagoInterno({ pedido, token, qr, transferencia, binance, metodo }) {
                             <motion.div key="pendiente" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
                                 <div className="mb-6 text-center">
                                     <p className="text-xs font-bold uppercase tracking-widest" style={{ color: 'var(--text-muted)' }}>Pedido {pedido.codigo}</p>
-                                    <h1 className="mt-1 text-2xl font-black md:text-3xl" style={{ color: 'var(--text-primary)' }}>Completa tu pago</h1>
+                                    <h1 className="mt-1 text-2xl font-black md:text-3xl" style={{ color: 'var(--text-primary)' }}>{metodo === 'efectivo_tienda' ? 'Tu pedido está reservado' : 'Completa tu pago'}</h1>
                                     <p className="mt-2 text-sm" style={{ color: 'var(--text-secondary)' }}>
                                         Te guardamos el equipo{estado === 'pendiente_pago' && metodo !== 'efectivo_tienda' && pedido.expira_en
                                             ? ` hasta las ${new Date(pedido.expira_en).toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })}; después vuelve a la tienda`
@@ -180,7 +180,7 @@ function PagoInterno({ pedido, token, qr, transferencia, binance, metodo }) {
                                     </div>
                                 )}
 
-                                {/* Transferencia / QR bancario manual */}
+                                {/* Transferencia bancaria */}
                                 {metodo === 'transferencia' && transferencia && (
                                     <div className="rounded-2xl border p-6" style={{ borderColor: 'var(--border-light)', background: 'var(--surface-white)' }}>
                                         <h2 className="mb-3 text-sm font-black uppercase tracking-wide" style={{ color: 'var(--text-primary)' }}>Transfiere a esta cuenta</h2>

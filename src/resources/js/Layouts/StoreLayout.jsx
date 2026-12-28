@@ -1,7 +1,7 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import { BanderinesDeAniversario, CintaDeAniversario, FiestaDelPie, FranjaDeAniversario, GlobosDeMargen, GorroDeAniversario } from '@/Components/Aniversario';
 import { ControlDeMusica, CabeceraDelCarrito, CieloDelCarrito, IconoDeCarrito, AdornosDeMargen, PaisajeDelPie, AvisoDeVistaPrevia, ControlDeEfectos, EnNavidad, FranjaDeCampana, GorroDeMarca, Ilustracion, LucesDeEncabezado, Nieve, Rama, TiraDeTemporada, useTemporada } from '@/Components/Temporada';
-import { Check, ChevronDown, ChevronRight, Exchange, GitCompare, Mail, Menu, Search, ShieldCheck, ShoppingBag, Trash2, Wrench, X } from '@/Components/Store/Icons';
+import { Check, ChevronDown, ChevronRight, Exchange, GitCompare, Mail, Menu, Package, Search, ShieldCheck, ShoppingBag, Trash2, Wrench, X } from '@/Components/Store/Icons';
 import { Fragment, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import ProductVisual from '@/Components/Store/ProductVisual';
 import SearchOverlay from '@/Components/Store/SearchOverlay';
@@ -43,7 +43,7 @@ export function useUsdt() {
     return (bolivianos) => {
         if (!tasa || !Number(bolivianos)) return null;
 
-        return `${(Number(bolivianos) / tasa).toLocaleString('en-US', { maximumFractionDigits: 2 })} USDT`;
+        return `${(Number(bolivianos) / tasa).toLocaleString('es-BO', { maximumFractionDigits: 2 })} USDT`;
     };
 }
 
@@ -118,6 +118,7 @@ function EnlaceMenu({ href, nuevaPestana = false, children, ...props }) {
 }
 
 // ─── Mega menu config (fallback estático cuando no hay DB items) ──────────────
+const MAS_APPLE_HREF = '/catalogo?categoria=productos-apple';
 const MEGA_MENU_STATIC = [
     {
         label: 'iPhone',
@@ -141,7 +142,7 @@ const MEGA_MENU_STATIC = [
     },
     {
         label: 'Más Apple',
-        href: '/catalogo?categoria=productos-apple',
+        href: MAS_APPLE_HREF,
         items: [
             { label: 'Todos los productos', href: '/catalogo?categoria=productos-apple' },
             { label: 'iPad', href: '/ipad' },
@@ -259,6 +260,7 @@ const ACCESOS_RAPIDOS = [
     { href: COMPARAR_VIDRIOS_HREF, label: 'Comparar vidrios', Icon: GitCompare },
     { href: '/trade-in', label: 'Trade-In', Icon: Exchange },
     { href: '/servicio-tecnico', label: 'Servicio técnico', Icon: Wrench },
+    { href: '/seguimiento', label: 'Seguir mi pedido', Icon: Package },
 ];
 // En la barra de escritorio las comparativas van juntas en «Comparar», para que la barra entre en una sola línea
 const ACCESOS_BARRA = [
@@ -477,6 +479,18 @@ function StoreHeader({ cart, cartOpen, setCartOpen, menuOpen, setMenuOpen, abrir
                                         {item.label}
                                         <ChevronRight className="h-4 w-4" style={{ color: 'var(--text-muted)' }} />
                                     </EnlaceMenu>
+                                    {/* «Más Apple» junta tres páginas propias: sin esto, en el celular no se llega a iPad, Apple Watch ni AirPods */}
+                                    {item.href === MAS_APPLE_HREF && (
+                                        <div className="flex flex-wrap gap-2 pb-3.5">
+                                            {[['iPad', '/ipad'], ['Apple Watch', '/apple-watch'], ['AirPods', '/airpods']].map(([label, href]) => (
+                                                <Link key={href} href={href} onClick={() => setMenuOpen(false)}
+                                                    className="rounded-full px-4 py-2.5 text-sm font-semibold"
+                                                    style={{ background: 'var(--surface-muted)', color: 'var(--ab-navy)' }}>
+                                                    {label}
+                                                </Link>
+                                            ))}
+                                        </div>
+                                    )}
                                 </li>
                             ))}
                         </ul>
@@ -794,10 +808,10 @@ function StoreFooter({ abrirAcceso }) {
         return Array.from(map.entries()).map(([group, links]) => ({ group, links }));
     }, [navMenu?.footer]);
 
-    // Páginas informativas (Nosotros, Garantía…): aparecen solas, salvo las que ya estén en el menú del pie
+    // El seguimiento del pedido y las páginas informativas (Nosotros, Garantía…): aparecen solos, salvo lo que ya esté en el menú del pie
     const infoLinks = useMemo(() => {
         const enMenu = new Set((navMenu?.footer ?? []).map(i => i.href));
-        return (paginas ?? []).filter(p => !enMenu.has(p.href));
+        return [{ title: 'Seguir mi pedido', href: '/seguimiento' }, ...(paginas ?? [])].filter(p => !enMenu.has(p.href));
     }, [paginas, navMenu?.footer]);
     const columnas = (footerGroups ? footerGroups.length : 3) + (infoLinks.length ? 1 : 0);
     const gridCols = {
