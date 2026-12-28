@@ -13,8 +13,17 @@ export const idMeta = (clave) => String(clave ?? '').replace(':', '-');
 // anuncio) corre antes que el del aviso. Solo se guarda si ya aceptó publicidad; si no, no existe.
 const pendientes = [];
 
+// Direcciones con un código privado (pedido, clave, baja): si Google, Microsoft o Meta corrieran ahí, recibirían ese enlace.
+// Tampoco en la página a la que se llega desde una de ellas: el navegador les diría de dónde viene.
+const PRIVADAS = /^\/(pedido|seguimiento|reset-password|verify-email|newsletter\/baja)\//;
+
+export function enlacePrivado() {
+  if (typeof window === 'undefined') return false;
+  return PRIVADAS.test(window.location.pathname) || PRIVADAS.test(document.referrer.replace(window.location.origin, ''));
+}
+
 export function eventoMeta(nombre, datos) {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined' || enlacePrivado()) return;
   const llamada = ['track', nombre, datos ?? {}, { eventID: `${nombre.toLowerCase()}-${nuevoId()}` }];
   try {
     if (typeof window.fbq === 'function') window.fbq(...llamada);

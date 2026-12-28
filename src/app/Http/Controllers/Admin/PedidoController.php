@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Pedido;
 use App\Support\Checkout\ConfirmadorDePago;
+use App\Support\Pagos\CobroDetectado;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -16,8 +17,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 /**
  * Pedidos de la tienda en línea.
  *
- * Mientras el QR automático del banco no esté habilitado, el cobro es manual: el cliente
- * transfiere, sube su comprobante y el pedido queda en «pago en revisión». Desde acá se
+ * El QR del banco se confirma solo (y Binance, si está cargada su llave de lectura). Con las otras formas el cobro es manual: el cliente
+ * paga, sube su comprobante y el pedido queda en «pago en revisión». Desde acá se
  * revisa ese comprobante y se confirma. Confirmar el pago es lo que marca la unidad como
  * vendida, la despublica de la tienda y le revela al comprador el IMEI y la serie.
  *
@@ -58,6 +59,7 @@ class PedidoController extends Controller
                 'articulos' => $p->items->sum('cantidad'),
                 'creado_en' => $p->created_at?->toIso8601String(),
                 'comprobante' => filled($p->pago_comprobante),
+                'pago_por_revisar' => $p->cobro_estado === CobroDetectado::REVISAR,
             ]);
 
         return Inertia::render('Admin/Pedidos/Index', [

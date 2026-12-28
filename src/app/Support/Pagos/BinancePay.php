@@ -29,6 +29,9 @@ class BinancePay
     /** Marca que Binance rechazó al servidor por su ubicación (HTTP 451). */
     private const BLOQUEADO = 'binance.api_bloqueada';
 
+    /** Marca que no se pudieron leer los pagos recibidos: mientras dure, no se le promete al cliente que se confirma solo. */
+    private const SIN_LECTURA = 'binance.sin_lectura';
+
     /**
      * Se ofrece si hay tipo de cambio y alguna forma de cobrar: la API (automático) o el
      * Pay ID de la tienda (manual). Con el Pay ID nunca queda un cliente sin cómo pagar.
@@ -45,7 +48,71 @@ class BinancePay
     {
         return filled(config('pagos.binance.api_key'))
             && filled(config('pagos.binance.api_secret'))
-            && ! Cache::has(self::BLOQUEADO);
+            && ! Cache::has(self::marcaDeBloqueo());
+    }
+
+    /** Una marca por salida: al configurar otro proxy se vuelve a intentar. */
+    private static function marcaDeBloqueo(): string
+    {
+        return self::BLOQUEADO . '.' . md5((string) config('pagos.binance.proxy'));
+    }
+
+    /** ¿Está cargada la llave de solo lectura con la que se miran los pagos recibidos? */
+    public static function puedeLeer(): bool
+    {
+        return filled(config('pagos.binance.lectura_key')) && filled(config('pagos.binance.lectura_secret'));
+    }
+
+    /** ¿Se le puede decir al cliente que su pago se confirma solo? */
+    public static function detecta(): bool
+    {
+        return self::puedeLeer() && ! Cache::has(self::SIN_LECTURA);
+    }
+
+    /**
+     * Los pagos en USDT que llegaron a la cuenta desde esa fecha (GET /sapi/v1/pay/transactions, solo lectura).
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public static function recibidos(\Carbon\CarbonInterface $desde, ?\Carbon\CarbonInterface $hasta = null): array
+    {
+        $hasta ??= now();
+        $consulta = http_build_query([
+            'startTime' => $desde->getTimestampMs(), 'endTime' => $hasta->getTimestampMs(), 'limit' => 100, 'recvWindow' => 20000, 'timestamp' => now()->getTimestampMs(),
+        ]);
+        $firma = hash_hmac('sha256', $consulta, (string) config('pagos.binance.lectura_secret'));
+
+        try {
+            $r = self::http()->withHeaders(['X-MBX-APIKEY' => (string) config('pagos.binance.lectura_key')])
+                ->get("https://api.binance.com/sapi/v1/pay/transactions?{$consulta}&signature={$firma}");
+
+            if ($r->json('code') !== '000000') {
+                throw new \RuntimeException("Binance no dio los pagos recibidos: HTTP {$r->status()} " . Str::limit((string) ($r->json('msg') ?? $r->json('message')), 160));
+            }
+        } catch (\Throwable $e) {
+            Cache::put(self::SIN_LECTURA, true, now()->addMinutes(10));
+            throw new \RuntimeException(preg_replace('/\?\S+/', '', $e->getMessage())); // sin la dirección firmada: esto va al registro
+        }
+        Cache::forget(self::SIN_LECTURA);
+
+        // Binance da hasta 100 movimientos por consulta: si vino llena puede faltar alguno, y se pide por mitades
+        $mitad = intdiv($hasta->getTimestampMs() - $desde->getTimestampMs(), 2);
+        if (count((array) $r->json('data')) >= 100 && $mitad > 0) {
+            $medio = $desde->copy()->addMilliseconds($mitad);
+
+            return [...self::recibidos($desde, $medio), ...self::recibidos($medio->copy()->addMillisecond(), $hasta)];
+        }
+
+        // Positivo = entró. Se excluyen devoluciones y sobres: solo lo que alguien nos pagó o nos envió
+        return array_values(array_filter((array) $r->json('data'), fn ($t) => (float) ($t['amount'] ?? 0) > 0
+            && ($t['currency'] ?? '') === config('pagos.binance.moneda', 'USDT')
+            && in_array($t['orderType'] ?? '', ['PAY', 'C2C', 'SEND_MULTIPLE_V2'], true)
+            && filled($t['transactionId'] ?? null)));
+    }
+
+    private static function http(): \Illuminate\Http\Client\PendingRequest
+    {
+        return Http::timeout(25)->withOptions(array_filter(['proxy' => config('pagos.binance.proxy')]));
     }
 
     /**
@@ -60,17 +127,36 @@ class BinancePay
             return (float) $pedido->pago_monto_usdt;
         }
 
-        $monto = self::enCripto((float) $pedido->total);
+        // De a uno en toda la tienda: dos páginas abiertas a la vez podrían sacar el mismo monto
+        return Cache::lock('binance.cotizar', 15)->block(10, function () use ($pedido) {
+            $pedido->refresh();
+            if ((float) $pedido->pago_monto_usdt > 0) {
+                return (float) $pedido->pago_monto_usdt;
+            }
 
-        if ($monto > 0) {
-            $pedido->forceFill(['pago_monto_usdt' => $monto])->save();
+            // Vencido, cancelado o ya vendido: no se le da un monto que después podría cobrarse con el envío de otra persona
+            $monto = $pedido->esperaPago() ? self::enCripto((float) $pedido->total) : 0.0;
+            if ($monto <= 0) {
+                return 0.0;
+            }
+
+            // Con detección, el monto dice de quién es cada pago: lleva centavos al azar, no queda redondo ni se repite
+            if (self::puedeLeer()) {
+                $monto = round($monto + random_int(1, 50) / 100, 2);
+                while (fmod($monto, 1) === 0.0
+                    || Pedido::where('pago_monto_usdt', $monto)->where('cotizado_en', '>', now()->subDays(CobroBinance::DIAS))->exists()) {
+                    $monto = round($monto + 0.01, 2);
+                }
+            }
+
+            $pedido->forceFill(['pago_monto_usdt' => $monto, 'cotizado_en' => now()])->save();
             $pedido->registrarEvento(
                 'Monto en USDT fijado',
                 number_format($monto, 2, ',', '.') . ' USDT, a Bs ' . number_format(self::tasa(), 2, ',', '.') . ' por USDT.',
             );
-        }
 
-        return $monto;
+            return $monto;
+        });
     }
 
     /** Lo que el cliente necesita para pagar desde su app, cuando no hay orden automática. */
@@ -79,7 +165,7 @@ class BinancePay
         $payId = config('pagos.binance.pay_id');
         $monto = self::cotizar($pedido);
 
-        if (blank($payId) || $monto <= 0) {
+        if (blank($payId) || $monto <= 0 || ! $pedido->equiposSinVender()) {
             return null;
         }
 
@@ -131,7 +217,7 @@ class BinancePay
         $cuerpo = json_encode($datos, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
         try {
-            $r = Http::timeout(25)
+            $r = self::http()
                 ->withHeaders(self::cabeceras($cuerpo))
                 ->withBody($cuerpo, 'application/json')
                 ->post(rtrim((string) config('pagos.binance.base_url'), '/') . $ruta);
@@ -142,10 +228,10 @@ class BinancePay
         }
 
         // 451: Binance no atiende a servidores en países donde no opera (EE. UU.). Se deja de
-        // intentar y el cobro pasa a manual con el Binance ID.
-        // ponytail: una semana fija; si el servidor se muda, limpiar la caché para volver a automático.
+        // intentar y el cobro pasa a manual con el Binance ID, sin prometer que se confirma solo.
+        // shortcut: la marca no vence; si el servidor se muda de país, limpiar la caché.
         if ($r->status() === 451) {
-            Cache::put(self::BLOQUEADO, true, now()->addDays(7));
+            Cache::forever(self::marcaDeBloqueo(), true);
             Log::warning('Binance Pay rechazó al servidor por su ubicación (451). El cobro sigue en modo manual.');
 
             return null;
@@ -226,7 +312,7 @@ class BinancePay
         $pagado   = (float) ($datos['orderAmount'] ?? 0);
         $esperado = self::cotizar($pedido);
 
-        if ($pagado + 0.01 < $esperado) {
+        if ($esperado <= 0 || $pagado + 0.01 < $esperado) {
             Log::warning("Binance reporta {$pagado} USDT para {$pedido->codigo}, se esperaban {$esperado}");
 
             return false;

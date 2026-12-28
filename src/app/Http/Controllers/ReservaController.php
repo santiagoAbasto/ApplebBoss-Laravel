@@ -10,6 +10,7 @@ use App\Models\ProductoGeneral;
 use App\Models\Reserva;
 use App\Support\Documentos\Documento;
 use App\Support\Documentos\Envio;
+use App\Support\Checkout\StockDePedidos;
 use App\Models\ReservaItem;
 use App\Services\GeneradorCodigos;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -74,6 +75,7 @@ class ReservaController extends Controller
                 "items.$index.producto_id" => 'El producto seleccionado no existe o ya está vendido/reservado.',
             ]);
         }
+        StockDePedidos::exigirLibre($tipo, $productoId, "items.$index.producto_id");
 
         if ((float) ($producto->precio_venta ?? 0) <= 0) {
             throw ValidationException::withMessages([
@@ -266,7 +268,20 @@ class ReservaController extends Controller
             return back()->withErrors(['estado' => 'Una reserva vendida no puede cambiarse manualmente.']);
         }
 
-        $reserva->update(['estado' => $request->estado]);
+        DB::transaction(function () use ($reserva, $request) {
+            // Volver a activarla aparta los equipos de nuevo: mientras estuvo caída pudieron venderse o estar pagándose en la web
+            if ($request->estado === 'activa' && $reserva->estado !== 'activa') {
+                foreach ($reserva->items as $i => $item) {
+                    try {
+                        $this->availableProductForReservation($item->tipo, (int) $item->producto_id, $i);
+                    } catch (ValidationException $e) {
+                        throw ValidationException::withMessages(['estado' => $e->validator->errors()->first()]);
+                    }
+                }
+            }
+
+            $reserva->update(['estado' => $request->estado]);
+        });
 
         // Vencida o cancelada: el cliente se entera por correo si dejó uno (volver a «activa» no avisa nada)
         $correoEnviado = in_array($request->estado, ['vencida', 'cancelada'], true) && Envio::avisar($reserva, 'reserva');

@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use App\Support\Checkout\Entrega;
+use App\Support\Pagos\CobroDetectado;
 use Illuminate\Support\Str;
 
 /**
@@ -55,6 +56,8 @@ class Pedido extends Model
         'expira_en'          => 'datetime',
         'enviado_en'         => 'datetime',
         'entregado_en'       => 'datetime',
+        'cobro_datos'        => 'array',
+        'cotizado_en'        => 'datetime',
     ];
 
     /** La cuenta que hizo el pedido. Null en los pedidos viejos, de cuando no hacía falta cuenta. */
@@ -110,6 +113,21 @@ class Pedido extends Model
     public static function nuevoToken(): string
     {
         return Str::random(48);
+    }
+
+    /** Nadie compró ni reservó sus equipos en la tienda. Un equipo es único; un accesorio se repone con otro igual. */
+    public function equiposSinVender(): bool
+    {
+        return $this->items->every(fn ($i) => $i->tipo === 'producto_general'
+            || ($i->inventario()?->estado === 'disponible'
+                && ! ReservaItem::where('tipo', $i->tipo)->where('producto_id', $i->producto_id)
+                    ->whereHas('reserva', fn ($q) => $q->where('estado', 'activa'))->exists()));
+    }
+
+    /** ¿Todavía se le puede pedir que pague? */
+    public function esperaPago(): bool
+    {
+        return $this->estado === self::PENDIENTE_PAGO && $this->expira_en?->isFuture() && $this->equiposSinVender();
     }
 
     public function esEnvio(): bool
@@ -176,6 +194,8 @@ class Pedido extends Model
             'pago' => [
                 'metodo'         => $this->metodo_pago,
                 'referencia'     => $this->pago_referencia,
+                'pagador'        => $this->cobro_datos['senderName'] ?? $this->cobro_datos['payerInfo']['name'] ?? null,
+                'por_revisar'    => $this->cobro_estado === CobroDetectado::REVISAR,
                 'monto_usdt'     => $this->pago_monto_usdt !== null ? (float) $this->pago_monto_usdt : null,
                 'tiene_comprobante' => filled($this->pago_comprobante),
                 'confirmado_en'  => $this->pago_confirmado_en?->toIso8601String(),
@@ -238,6 +258,7 @@ class Pedido extends Model
             'estado'        => $this->estado,
             'etiqueta'      => $this->etiqueta(),
             'pago_confirmado' => $confirmado,
+            'expira_en'     => $this->expira_en?->toIso8601String(),
             'creado_en'     => $this->created_at?->toIso8601String(),
             'tipo_entrega'  => $this->tipo_entrega,
             'plazo'         => Entrega::plazo((string) $this->tipo_entrega, $this->envio_departamento),

@@ -1,7 +1,7 @@
 import { usePage } from '@inertiajs/react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useState } from 'react';
-import { vaciarPendientesMeta } from './meta';
+import { enlacePrivado, vaciarPendientesMeta } from './meta';
 
 /*
  * Aviso de cookies y carga de Google Analytics, Microsoft Clarity y el píxel de Meta (Tienda online → Tráfico).
@@ -74,13 +74,16 @@ export default function AvisoCookies() {
     const e = leer();
     setEleccion(e);
     setListo(true);
+    if (enlacePrivado()) {
+      // Llegó navegando dentro de la tienda, con las herramientas ya cargadas: se abre de nuevo sin ellas
+      if (window.gtag || window.clarity || window.fbq) window.location.reload();
+      return;
+    }
     if (aceptaAnalitica(e) && hayTerceros) cargarMedicion(medicion, e === 'acepto-meta');
   }, [hayTerceros, medicion.ga4, medicion.clarity, medicion.meta]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // El enlace de baja del newsletter lleva un código personal: ahí no se pregunta ni se carga nada
-  const enBaja = typeof window !== 'undefined' && window.location.pathname.startsWith('/newsletter/baja');
   // Aceptó solo analítica y ahora hay píxel de Meta: se le vuelve a preguntar (publicidad es otra cosa)
-  const visible = listo && hayTerceros && (!eleccion || (Boolean(medicion.meta) && eleccion === 'acepto')) && !enBaja;
+  const visible = listo && hayTerceros && (!eleccion || (Boolean(medicion.meta) && eleccion === 'acepto')) && !enlacePrivado();
 
   // Mientras el aviso está a la vista, el WhatsApp flotante se aparta (en el celular lo taparía)
   useEffect(() => {

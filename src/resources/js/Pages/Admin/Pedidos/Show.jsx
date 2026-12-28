@@ -19,7 +19,7 @@ const ETIQUETA_AVANCE = {
 const ENTREGA = { retiro: 'Retiro en tienda', envio: 'Envío al interior', delivery: 'Delivery en Cochabamba' };
 const METODO = {
     binance_pay: 'Binance Pay (USDT)', transferencia: 'Transferencia', efectivo_tienda: 'Pago al retirar',
-    qr_bnb: 'QR del BNB', libelula: 'Libélula',
+    qr_baneco: 'QR del Banco Económico', libelula: 'Libélula',
 };
 
 function Dato({ label, children }) {
@@ -64,11 +64,17 @@ export default function Show({ pedido, avances = [] }) {
                 <div className="flex flex-col gap-5">
                     {/* ── Pago ─────────────────────────────────────────────── */}
                     <Card title="Pago" subtitle={pedido.pago_confirmado ? 'Confirmado' : 'Todavía sin confirmar'}>
+                        {pedido.pago?.por_revisar && (
+                            <p role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800">
+                                Entró un pago que no se pudo aplicar solo. El motivo está abajo, en la línea de tiempo.
+                            </p>
+                        )}
                         <dl className="grid gap-4 sm:grid-cols-2">
                             <Dato label="Método">{METODO[pedido.pago?.metodo] ?? pedido.pago?.metodo}</Dato>
                             {/* Lo que se le cotizó al cliente: es lo que tiene que figurar en la captura de Binance */}
                             <Dato label="Monto en USDT">{pedido.pago?.monto_usdt ? `${Number(pedido.pago.monto_usdt).toFixed(2)} USDT` : null}</Dato>
                             <Dato label="Referencia">{pedido.pago?.referencia ?? '—'}</Dato>
+                            <Dato label="Pagó">{pedido.pago?.pagador}</Dato>
                             <Dato label="Confirmado">{pedido.pago?.confirmado_en ? fmtDate(pedido.pago.confirmado_en) : '—'}</Dato>
                             <Dato label="Confirmado por">{pedido.pago?.confirmado_por ?? '—'}</Dato>
                         </dl>

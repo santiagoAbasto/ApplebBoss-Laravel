@@ -5,7 +5,7 @@ namespace App\Support\Pagos;
 /** Formas de pago que la tienda puede ofrecer, según lo que esté configurado. */
 class MetodosDePago
 {
-    public const QR_BNB           = 'qr_bnb';
+    public const QR_BANECO        = 'qr_baneco';
     public const LIBELULA         = 'libelula';
     public const BINANCE_PAY      = 'binance_pay';
     public const TRANSFERENCIA    = 'transferencia';
@@ -16,11 +16,11 @@ class MetodosDePago
     {
         $metodos = [];
 
-        if (PasarelaBnb::disponible()) {
+        if (BancoEconomico::disponible()) {
             $metodos[] = [
-                'valor'    => self::QR_BNB,
-                'etiqueta' => 'QR del Banco Nacional de Bolivia',
-                'detalle'  => 'Escaneas el QR con tu app del banco y la confirmación es automática.',
+                'valor'    => self::QR_BANECO,
+                'etiqueta' => 'Pago con QR',
+                'detalle'  => 'Pagas el QR desde la app de tu banco y la confirmación es automática.',
                 'automatico' => true,
             ];
         }
@@ -39,10 +39,10 @@ class MetodosDePago
             $metodos[] = [
                 'valor'    => self::BINANCE_PAY,
                 'etiqueta' => 'Binance Pay (USDT)',
-                'detalle'  => $automatico
+                'detalle'  => $automatico || BinancePay::detecta()
                     ? 'Pagas con USDT desde tu app de Binance. La confirmación es automática.'
                     : 'Envías USDT a nuestro Binance ID desde tu app y subes la captura. Te avisamos por correo cuando lo confirmemos.',
-                'automatico' => $automatico,
+                'automatico' => $automatico || BinancePay::detecta(),
             ];
         }
 

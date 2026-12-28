@@ -53,7 +53,8 @@ function MiCuenta({ pedidos, perfil }) {
                             const tono = TONO[p.estado] ?? TONO.entregado;
                             return (
                                 <li key={p.codigo}>
-                                    <Link
+                                    {/* Enlace común: la página del pedido se abre de cero, sin las herramientas de medición */}
+                                    <a
                                         href={route('seguimiento.ver', { codigo: p.codigo, t: p.token }) + (p.por_calificar ? '#opinar' : '')}
                                         className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-5 transition-shadow hover:shadow-md"
                                         style={{ borderColor: 'var(--border-light)' }}
@@ -85,7 +86,7 @@ function MiCuenta({ pedidos, perfil }) {
                                                 </span>
                                             )}
                                         </div>
-                                    </Link>
+                                    </a>
                                 </li>
                             );
                         })}

@@ -35,6 +35,38 @@ Artisan::command('tipo-cambio:actualizar', function () {
 
 \Illuminate\Support\Facades\Schedule::command('tipo-cambio:actualizar')->everyThirtySeconds()->withoutOverlapping(1);
 
+// Pagos con QR: el cliente puede haber cerrado la página, así que el servidor le pregunta al banco por su cuenta
+Artisan::command('pagos:revisar-qr', function () {
+    $this->info(\App\Support\Pagos\CobroQr::revisarPendientes() . ' QR cerrados.');
+})->purpose('Pregunta al banco por los QR sin pagar: confirma los pagados y anula los de pedidos vencidos o cancelados');
+
+\Illuminate\Support\Facades\Schedule::command('pagos:revisar-qr')->everyMinute()->withoutOverlapping(5);
+
+// Lo mismo con los USDT que llegan al Binance ID de la tienda (necesita la llave de solo lectura; sin ella no hace nada)
+Artisan::command('pagos:revisar-binance', function () {
+    $this->info(\App\Support\Pagos\CobroBinance::revisarPendientes() . ' pagos aplicados.');
+})->purpose('Busca en Binance los pagos de los pedidos en USDT y los confirma');
+
+\Illuminate\Support\Facades\Schedule::command('pagos:revisar-binance')->everyMinute()->withoutOverlapping(5);
+
+// Pruebas de los cobros con las claves reales, sin tocar ningún pedido. Las usan los guiones de scripts-servidor.
+Artisan::command('pagos:probar-qr {accion : generar (Bs 1), estado o anular} {qr?}', function () {
+    $this->line(match ($this->argument('accion')) {
+        'generar' => implode("\n", \App\Support\Pagos\BancoEconomico::generar('AB' . \Illuminate\Support\Str::upper((string) \Illuminate\Support\Str::ulid()), 1, 'Prueba Apple Boss', now()->addDay()->toDateString())),
+        'estado'  => (string) \App\Support\Pagos\BancoEconomico::estado((string) $this->argument('qr'))['estado'],
+        'anular'  => \App\Support\Pagos\BancoEconomico::anular((string) $this->argument('qr')) ?? 'anulado',
+    });
+})->purpose('Genera, consulta o anula un QR de prueba de Bs 1');
+
+Artisan::command('pagos:probar-binance', function () {
+    $pagos = \App\Support\Pagos\BinancePay::recibidos(now()->subDays(85));
+    $this->info(count($pagos) . ' pagos en USDT recibidos en 85 días.');
+    foreach (\App\Models\Pedido::where('metodo_pago', 'binance_pay')->where('estado', 'cancelado')->where('pago_monto_usdt', '>', 0)->where('created_at', '>', now()->subDays(85))->get() as $p) {
+        $llego = collect($pagos)->contains(fn ($t) => abs((float) $t['amount'] - (float) $p->pago_monto_usdt) < 0.005 && $t['transactionTime'] >= $p->created_at->getTimestampMs());
+        $this->line("{$p->codigo} (cancelado, {$p->pago_monto_usdt} USDT): " . ($llego ? 'ENTRÓ un pago por ese monto, revísalo' : 'no entró ese monto'));
+    }
+})->purpose('Lee los pagos recibidos en Binance y dice si alguno corresponde a un pedido cancelado');
+
 // Pedidos sin pago: al vencer el plazo se cancelan y el equipo vuelve a la tienda. También acota cuánto vale un monto en USDT ya cotizado.
 Artisan::command('pedidos:liberar-vencidos', function () {
     $this->info(\App\Support\Checkout\StockDePedidos::liberarVencidos() . ' pedidos vencidos liberados.');

@@ -47,7 +47,7 @@ SEO_OG_IMAGE=/images/logo.png
 # Checkout (opcional: si están vacías, se cobra por transferencia y pago en tienda)
 PAGO_TITULAR=
 PAGO_CUENTA=
-BNB_QR_HABILITADO=false
+BANECO_QR_HABILITADO=false
 ```
 
 ---
@@ -191,7 +191,7 @@ después de guardar un respaldo del estado actual. El comando para un `.dump` es
 
 ## Cobro manual mientras el banco no dé las credenciales
 
-El QR automático del BNB necesita credenciales que entrega el banco. Mientras tanto el cobro es
+El QR automático del Banco Económico necesita credenciales que entrega el banco. Mientras tanto el cobro es
 manual y **está completo**:
 
 1. El cliente elige transferencia, ve los datos de la cuenta y **sube su comprobante**.
@@ -211,5 +211,5 @@ al seguimiento del cliente, y el comprobante vive en disco privado: solo se abre
 - **SSR** — **ya no es urgente**: Search Console confirma que Google renderiza e indexa la home. Queda como mejora (velocidad de indexación y vista previa al compartir en redes).
 - ~~GA4~~: GA4 y Microsoft Clarity cargados desde Tienda online → Tráfico el 11-10-2026. Search Console conectado; Bing Webmaster Tools, IndexNow y Bing Places hechos.
 - ~~NAP~~: dirección oficial y WhatsApp cargados en Tienda online → Ubicaciones, iguales en la web, Google y Bing (12-10-2026). Solo falta un teléfono fijo, si se quiere publicar uno.
-- **Credenciales del BNB** para el QR automático.
+- **Credenciales del Banco Económico** para el QR automático (variables `BANECO_*`) y **llave de solo lectura de Binance** con su salida fuera de EE. UU. (`BINANCE_LECTURA_*`, `BINANCE_PROXY`).
 - **`apple-boss.com.bo`**: queda para otro proyecto. Asegúrate de que **no** apunte a este sitio, para no crear contenido duplicado.

@@ -4,6 +4,8 @@ namespace App\Support\Checkout;
 
 use App\Models\CatalogoPublicacion;
 use App\Models\Pedido;
+use App\Support\InventarioCatalogo;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -23,12 +25,21 @@ class CreadorDePedido
      */
     public static function crear(array $claves, array $datos): Pedido
     {
-        return DB::transaction(function () use ($claves, $datos) {
+        $claves = array_values(array_unique(array_filter($claves, 'is_string')));
+
+        // De a uno en toda la tienda: el código es correlativo, y dos compras del mismo equipo se resuelven por orden de llegada
+        return Cache::lock('pedido.crear', 20)->block(10, fn () => DB::transaction(function () use ($claves, $datos) {
+            self::bloquearEquipos($claves);
             $lineas = self::resolverLineas($claves);
+
+            // Se lo ganó otra persona entre que abrió el checkout y confirmó: se le dice, no se le cobra un pedido incompleto
+            if (($faltan = array_diff($claves, array_column($lineas, 'clave'))) !== []) {
+                throw ValidationException::withMessages(['carrito' => self::avisoDeNoDisponibles($faltan)]);
+            }
 
             if ($lineas === []) {
                 throw ValidationException::withMessages([
-                    'carrito' => 'Tu carrito está vacío o los productos ya no están disponibles.',
+                    'carrito' => 'Tu carrito está vacío.',
                 ]);
             }
 
@@ -106,7 +117,32 @@ class CreadorDePedido
             );
 
             return $pedido->load('items', 'eventos');
-        });
+        }));
+    }
+
+    /** Bloquea las filas de los equipos hasta crear el pedido: la tienda hace lo mismo al vender o reservar, y gana el primero. */
+    private static function bloquearEquipos(array $claves): void
+    {
+        sort($claves); // siempre en el mismo orden, para que dos compras no se esperen entre sí
+
+        foreach ($claves as $clave) {
+            [$tipo, $id] = array_pad(explode(':', $clave, 2), 2, null);
+            if ($clase = InventarioCatalogo::claseInventario($tipo)) {
+                $clase::whereKey((int) $id)->lockForUpdate()->first();
+            }
+        }
+    }
+
+    private static function avisoDeNoDisponibles(array $claves): string
+    {
+        $nombres = array_filter(array_map(function ($clave) {
+            [$tipo, $id] = array_pad(explode(':', (string) $clave, 2), 2, null);
+
+            return CatalogoPublicacion::where('producto_tipo', $tipo)->where('producto_id', (int) $id)->value('titulo');
+        }, $claves));
+
+        return ($nombres ? '«' . implode('», «', $nombres) . '» ya no está disponible' : 'Un equipo de tu carrito ya no está disponible')
+            . ': puede que otro cliente lo haya comprado o lo esté pagando ahora mismo. Quítalo del carrito para seguir. Si nos queda otro igual, está en el catálogo.';
     }
 
     /**

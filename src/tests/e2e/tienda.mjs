@@ -32,7 +32,7 @@ const entorno = (puerto, extra = {}) => ({
     DB_CONNECTION: 'sqlite', DB_DATABASE: join(DIR, 'e2e.sqlite'), DB_URL: '',
     QUEUE_CONNECTION: 'sync', CACHE_STORE: 'array', CACHE_DRIVER: 'array', // sin caché entre corridas (ni límites de intentos)
     SESSION_DRIVER: 'file', MAIL_MAILER: 'log',
-    PAGO_CUENTA: '0000000000', PAGO_TITULAR: 'Titular ficticio', BNB_QR_HABILITADO: 'false', LIBELULA_HABILITADO: 'false',
+    PAGO_CUENTA: '0000000000', PAGO_TITULAR: 'Titular ficticio', BANECO_QR_HABILITADO: 'false', LIBELULA_HABILITADO: 'false',
     META_PIXEL_ID: PIXEL, META_CAPI_TOKEN: '', E2E_SALIDA: join(DIR, 'datos.json'),
     ...extra,
 });

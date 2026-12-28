@@ -21,17 +21,21 @@ class ConfirmadorDePago
 {
     public static function confirmar(Pedido $pedido, ?string $referencia = null, ?int $userId = null, ?string $metodo = null): Pedido
     {
-        if ($pedido->pagoConfirmado()) {
-            return $pedido; // ya estaba confirmado: no se hace nada dos veces
-        }
-
-        if ($pedido->estado === Pedido::CANCELADO) {
-            throw ValidationException::withMessages([
-                'estado' => 'Este pedido está cancelado: no se puede confirmar el pago.',
-            ]);
-        }
-
         return DB::transaction(function () use ($pedido, $referencia, $userId, $metodo) {
+            // Con turno: la página de pago, el aviso del banco y la revisión de cada minuto pueden llegar a la vez
+            Pedido::whereKey($pedido->id)->lockForUpdate()->first();
+            $pedido->refresh();
+
+            if ($pedido->pagoConfirmado()) {
+                return $pedido; // ya estaba confirmado: no se hace nada dos veces
+            }
+
+            if ($pedido->estado === Pedido::CANCELADO) {
+                throw ValidationException::withMessages([
+                    'estado' => 'Este pedido está cancelado: no se puede confirmar el pago.',
+                ]);
+            }
+
             $pedido->forceFill([
                 'estado'             => Pedido::PAGADO,
                 'metodo_pago'        => $metodo ?: $pedido->metodo_pago,
@@ -82,35 +86,52 @@ class ConfirmadorDePago
     /** El cliente avisa que ya pagó y sube su comprobante: queda en revisión, no confirmado. */
     public static function marcarEnRevision(Pedido $pedido, ?string $comprobante = null, ?string $referencia = null): Pedido
     {
-        if ($pedido->pagoConfirmado() || $pedido->estado === Pedido::CANCELADO) {
+        return DB::transaction(function () use ($pedido, $comprobante, $referencia) {
+            // Con turno: si el pago se confirma mientras sube la captura, no vuelve a «en revisión»
+            Pedido::whereKey($pedido->id)->lockForUpdate()->first();
+            $pedido->refresh();
+
+            if ($pedido->pagoConfirmado() || $pedido->estado === Pedido::CANCELADO) {
+                return $pedido;
+            }
+
+            $pedido->forceFill([
+                'estado'           => Pedido::PAGO_EN_REVISION,
+                'pago_comprobante' => $comprobante ?: $pedido->pago_comprobante,
+                'pago_referencia'  => $referencia ?: $pedido->pago_referencia,
+            ])->save();
+
+            $pedido->registrarEvento(
+                'Pago reportado',
+                'Recibimos tu comprobante. Lo estamos verificando y te confirmamos en breve.',
+            );
+
             return $pedido;
-        }
-
-        $pedido->forceFill([
-            'estado'           => Pedido::PAGO_EN_REVISION,
-            'pago_comprobante' => $comprobante ?: $pedido->pago_comprobante,
-            'pago_referencia'  => $referencia ?: $pedido->pago_referencia,
-        ])->save();
-
-        $pedido->registrarEvento(
-            'Pago reportado',
-            'Recibimos tu comprobante. Lo estamos verificando y te confirmamos en breve.',
-        );
-
-        return $pedido;
+        });
     }
 
     /** Cancela un pedido y devuelve el equipo a la tienda (si todavía no se vendió). */
     public static function cancelar(Pedido $pedido, string $motivo, ?int $userId = null): Pedido
     {
-        if ($pedido->estado === Pedido::CANCELADO) {
+        $yaPagado = $pedido->pagoConfirmado();
+
+        return DB::transaction(function () use ($pedido, $motivo, $userId, $yaPagado) {
+            Pedido::whereKey($pedido->id)->lockForUpdate()->first();
+            $pedido->refresh();
+
+            if ($pedido->estado === Pedido::CANCELADO) {
+                return $pedido;
+            }
+
+            if (! $yaPagado && $pedido->pagoConfirmado()) {
+                throw ValidationException::withMessages(['motivo' => 'El pago de este pedido acaba de confirmarse. Recarga la página antes de cancelarlo.']);
+            }
+
+            $pedido->forceFill(['estado' => Pedido::CANCELADO, 'expira_en' => null])->save();
+
+            $pedido->registrarEvento('Pedido cancelado', $motivo, publico: true, userId: $userId);
+
             return $pedido;
-        }
-
-        $pedido->forceFill(['estado' => Pedido::CANCELADO, 'expira_en' => null])->save();
-
-        $pedido->registrarEvento('Pedido cancelado', $motivo, publico: true, userId: $userId);
-
-        return $pedido;
+        });
     }
 }

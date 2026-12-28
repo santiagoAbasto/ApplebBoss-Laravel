@@ -3,20 +3,25 @@
 /**
  * Formas de cobro de la tienda.
  *
- * El QR del BNB necesita credenciales que entrega el banco (accountId / authorizationId).
- * Mientras no estén cargadas, la tienda cobra igual por transferencia/QR manual con
- * confirmación del administrador: el checkout nunca queda inutilizable.
+ * Cada forma se ofrece solo con sus datos cargados en el .env: el checkout nunca muestra
+ * una que no se pueda cobrar.
  */
 return [
-    'bnb' => [
-        'habilitado'       => env('BNB_QR_HABILITADO', false),
-        // Sandbox del BNB; en producción el banco entrega la URL definitiva
-        'base_url'         => env('BNB_QR_BASE_URL', 'https://qrsimpleapiv2.azurewebsites.net/api/v1/'),
-        'account_id'       => env('BNB_ACCOUNT_ID'),
-        'authorization_id' => env('BNB_AUTHORIZATION_ID'),
-        'moneda'           => env('BNB_MONEDA', 'BOB'),
-        // minutos que vive el QR antes de caducar
-        'vigencia_minutos' => env('BNB_QR_VIGENCIA', 120),
+    /*
+    | QR del Banco Económico (API QR Connect). Ver App\Support\Pagos\CobroQr.
+    |
+    | Las credenciales son las de la cuenta de la tienda y van solo en el .env del servidor.
+    | Sin la URL de producción apunta al ambiente de certificación del banco: así una prueba no cobra de verdad.
+    */
+    'baneco' => [
+        'habilitado'    => env('BANECO_QR_HABILITADO', false),
+        'base_url'      => env('BANECO_BASE_URL', 'https://apimktdesa.baneco.com.bo/ApiGateway/'),
+        'usuario'       => env('BANECO_USER'),
+        'clave'         => env('BANECO_PASSWORD'),
+        'llave_aes'     => env('BANECO_AES_KEY'),
+        'cuenta'        => env('BANECO_ACCOUNT'), // donde cae el dinero
+        // Va en la URL del aviso de pago que se le da al banco. Vacío = el aviso no se atiende.
+        'secreto_aviso' => env('BANECO_WEBHOOK_SECRET'),
     ],
 
     /*
@@ -47,6 +52,10 @@ return [
     | - Manual: con el Binance ID, el cliente manda los USDT desde su app y sube la captura; el
     |   equipo confirma en el panel. Es el modo que queda cuando la API no responde (desde un
     |   servidor en EE. UU., Binance contesta 451 y no atiende).
+    | - Manual con detección: con una llave personal de solo lectura (`lectura_*`), la tienda mira los pagos que
+    |   llegaron al Binance ID y confirma sola. Ver App\Support\Pagos\CobroBinance.
+    |
+    | `proxy` es por dónde salen las consultas a Binance (http://… o socks5h://…): una máquina en un país donde Binance opera.
     */
     'binance' => [
         'habilitado' => env('BINANCE_PAY_HABILITADO', false),
@@ -57,6 +66,9 @@ return [
         // El Binance ID de la cuenta de la tienda (Binance Pay → arriba, junto al nombre). No es
         // secreto: se le muestra al cliente para que envíe los USDT desde su app.
         'pay_id'     => env('BINANCE_PAY_ID'),
+        'lectura_key'    => env('BINANCE_LECTURA_KEY'),
+        'lectura_secret' => env('BINANCE_LECTURA_SECRET'),
+        'proxy'          => env('BINANCE_PROXY'),
         // Respaldo si la fuente del paralelo no responde (cuántos Bs vale 1 USDT)
         'tasa_bob'   => env('BINANCE_PAY_TASA_BOB'),
     ],

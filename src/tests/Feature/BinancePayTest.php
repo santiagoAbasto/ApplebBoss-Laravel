@@ -237,4 +237,146 @@ class BinancePayTest extends TestCase
         $this->assertFalse($pedido->fresh()->pagoConfirmado());
         Http::assertNotSent(fn ($req) => str_contains($req->url(), 'order/query'));
     }
+
+    /* ─── Detección: la tienda mira los pagos que llegaron al Binance ID ──── */
+
+    /** Lo que Binance devuelve como pagos de la cuenta. Se puede cambiar durante la prueba. */
+    private array $movimientos = [];
+
+    private bool $binanceCaido = false;
+
+    private function conLectura(): void
+    {
+        config(['pagos.binance.pay_id' => '123456789', 'pagos.binance.lectura_key' => 'solo-lectura', 'pagos.binance.lectura_secret' => 'secreto-lectura',
+            'pagos.binance.proxy' => 'socks5h://salida:1080']);
+        $this->fingir([
+            '*binancepay*' => Http::response('', 451),
+            '*pay/transactions*' => function ($r, $opciones) {
+                $this->assertSame('socks5h://salida:1080', $opciones['proxy'] ?? null, 'la consulta sale por la máquina que Binance atiende');
+                [$firmado, $firma] = explode('&signature=', explode('?', $r->url())[1]);
+                $this->assertSame(hash_hmac('sha256', $firmado, 'secreto-lectura'), $firma);
+
+                return $this->binanceCaido
+                    ? Http::response(['code' => 0, 'msg' => 'restricted location'], 451)
+                    : Http::response(['code' => '000000', 'message' => 'success', 'data' => $this->movimientos]);
+            },
+        ]);
+    }
+
+    private function entra(float $monto, string $id = 'M_P_1', array $extra = []): void
+    {
+        $this->movimientos[] = $extra + ['orderType' => 'C2C', 'transactionId' => $id, 'transactionTime' => now()->getTimestampMs(),
+            'amount' => (string) $monto, 'currency' => 'USDT', 'payerInfo' => ['name' => 'Pedro']];
+    }
+
+    private function abrirPago(Pedido $p): \Illuminate\Testing\TestResponse
+    {
+        return $this->get("/pedido/{$p->codigo}/pago?t={$p->token_seguimiento}")->assertOk();
+    }
+
+    public function test_detecta_el_envio_por_su_monto_y_confirma_solo(): void
+    {
+        $this->conLectura();
+        $pedido = $this->pedido();
+        $this->abrirPago($pedido)->assertInertia(fn ($p) => $p->where('binance.detecta', true));
+        $monto = (float) $pedido->fresh()->pago_monto_usdt;
+        $this->assertTrue($monto > 500 && $monto <= 500.5, 'lleva centavos propios: 500 redondo se confundiría con otro envío');
+
+        $this->entra(320.0, 'OTRO');                                  // un envío cualquiera
+        $this->entra(-$monto, 'SALIDA');                              // plata que salió
+        $this->entra($monto, 'BNB', ['currency' => 'BNB']);           // otra moneda
+        $this->artisan('pagos:revisar-binance')->assertSuccessful();
+        $this->assertFalse($pedido->fresh()->pagoConfirmado());
+
+        $this->entra($monto, 'M_P_1');
+        $this->artisan('pagos:revisar-binance');
+        $this->artisan('pagos:revisar-binance');
+
+        $pedido->refresh();
+        $this->assertSame(Pedido::PAGADO, $pedido->estado);
+        $this->assertSame('M_P_1', $pedido->cobro_id);
+        $this->assertSame('Pedro', $pedido->paraElPanel()['pago']['pagador']);
+        $this->assertSame(1, $pedido->eventos()->where('titulo', 'Pago confirmado')->count());
+    }
+
+    public function test_dos_pedidos_iguales_piden_montos_distintos_y_cada_pago_va_al_suyo(): void
+    {
+        $this->conLectura();
+        $a = $this->pedido();
+        $b = $this->pedido();
+        $this->abrirPago($a);
+        $this->abrirPago($b);
+        $this->assertNotSame((float) $a->fresh()->pago_monto_usdt, $deB = (float) $b->fresh()->pago_monto_usdt);
+
+        $this->entra($deB);
+        $this->artisan('pagos:revisar-binance');
+
+        $this->assertFalse($a->fresh()->pagoConfirmado());
+        $this->assertTrue($b->fresh()->pagoConfirmado());
+    }
+
+    public function test_quien_paga_despues_de_que_vencio_recupera_su_pedido_si_el_equipo_sigue_libre(): void
+    {
+        $this->conLectura();
+        $pedido = $this->pedido();
+        $this->abrirPago($pedido);
+        $this->travel(3)->hours();
+        \App\Support\Checkout\StockDePedidos::liberarVencidos();
+        $this->assertSame(Pedido::CANCELADO, $pedido->fresh()->estado);
+
+        $this->entra((float) $pedido->fresh()->pago_monto_usdt);
+        $this->artisan('pagos:revisar-binance');
+
+        $this->assertSame(Pedido::PAGADO, $pedido->fresh()->estado);
+        $this->assertSame('vendido', Celular::first()->estado);
+    }
+
+    public function test_si_el_equipo_ya_se_vendio_o_el_equipo_lo_cancelo_a_mano_queda_para_revisar(): void
+    {
+        $this->conLectura();
+        $vendido = $this->pedido();
+        $aMano   = $this->pedido();
+        $this->abrirPago($vendido);
+        $this->abrirPago($aMano);
+        \App\Support\Checkout\ConfirmadorDePago::cancelar($aMano->fresh(), 'Prueba');
+        $this->travel(3)->hours();
+        \App\Support\Checkout\StockDePedidos::liberarVencidos();
+        Celular::first()->update(['estado' => 'vendido']);
+
+        $this->entra((float) $vendido->fresh()->pago_monto_usdt, 'T1');
+        $this->entra((float) $aMano->fresh()->pago_monto_usdt, 'T2');
+        $this->artisan('pagos:revisar-binance');
+
+        foreach ([$vendido, $aMano] as $p) {
+            $this->assertSame([Pedido::CANCELADO, true], [$p->fresh()->estado, $p->fresh()->paraElPanel()['pago']['por_revisar']]);
+        }
+    }
+
+    public function test_si_no_se_pueden_leer_los_pagos_la_pagina_vuelve_a_pedir_la_captura(): void
+    {
+        $this->conLectura();
+        $this->binanceCaido = true;
+        $pedido = $this->pedido();
+        $this->abrirPago($pedido);
+
+        $this->artisan('pagos:revisar-binance')->assertSuccessful();
+        $this->abrirPago($pedido)->assertInertia(fn ($p) => $p->where('binance.detecta', false));
+
+        $this->binanceCaido = false;
+        $this->artisan('pagos:revisar-binance');
+        $this->abrirPago($pedido)->assertInertia(fn ($p) => $p->where('binance.detecta', true));
+    }
+
+    public function test_el_bloqueo_no_se_olvida_y_con_otra_salida_se_vuelve_a_intentar(): void
+    {
+        config(['pagos.binance.pay_id' => '123456789']);
+        $this->fingir(['*binancepay*' => Http::response([], 451)]);
+        $this->abrirPago($this->pedido());
+
+        $this->travel(30)->days();
+        $this->assertFalse(BinancePay::automatico(), 'no se promete una confirmación automática que no va a llegar');
+
+        config(['pagos.binance.proxy' => 'http://salida:8888']);
+        $this->assertTrue(BinancePay::automatico());
+    }
 }

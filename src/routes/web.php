@@ -157,7 +157,7 @@ Route::post('/api/carrito/sync', [PublicCatalogController::class, 'syncCart'])
 | Checkout y seguimiento de pedidos (tienda en línea)
 |--------------------------------------------------------------------------
 | El precio y la disponibilidad los decide el servidor. El pedido avanza solo
-| con el pago confirmado, y el seguimiento pide token o correo: es privado.
+| con el pago confirmado, y se abre solo con el token de su enlace: es privado.
 */
 Route::controller(\App\Http\Controllers\CheckoutController::class)->group(function () {
     // Comprar exige cuenta: el pedido queda atado a alguien y la persona puede seguirlo
@@ -172,6 +172,8 @@ Route::controller(\App\Http\Controllers\CheckoutController::class)->group(functi
     Route::get('/pedido/{codigo}/libelula/aviso', 'avisoLibelula')->name('pago.libelula.aviso')->middleware('throttle:60,1');
     // Webhook de Binance Pay. Tampoco confirma solo: dispara la consulta contra Binance.
     Route::post('/pedido/{codigo}/binance/aviso', 'avisoBinance')->name('pago.binance.aviso')->middleware('throttle:60,1');
+    // Aviso de pago del Banco Económico. Tampoco confirma solo: dispara la consulta al banco.
+    Route::post('/pagos/qr/aviso/{secreto}', 'avisoQr')->name('pago.qr.aviso')->middleware('throttle:60,1,aviso-qr');
 });
 
 // Carritos abandonados: el enlace del correo rearma el carrito. Sin sesión, como el seguimiento: el token es el control.

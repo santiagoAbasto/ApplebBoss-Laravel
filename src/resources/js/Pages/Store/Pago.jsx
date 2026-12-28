@@ -80,11 +80,11 @@ function PagoInterno({ pedido, token, qr, transferencia, binance, metodo }) {
         if (!yaLimpio.current) { clear(); yaLimpio.current = true; }
     }, [clear]);
 
-    // Preguntamos al servidor hasta que se confirme: el QR lo confirma el banco (rápido); la
+    // Preguntamos al servidor hasta que se confirme o se cancele: el QR lo confirma el banco (rápido); la
     // transferencia y Binance manual, una persona del equipo (más espaciado)
     useEffect(() => {
-        if (confirmado || metodo === 'efectivo_tienda') return undefined;
-        const id = setInterval(async () => {
+        if (confirmado || estado === 'cancelado' || metodo === 'efectivo_tienda') return undefined;
+        const preguntar = async () => {
             try {
                 const r = await fetch(`/pedido/${pedido.codigo}/estado?t=${encodeURIComponent(token)}`, {
                     headers: { Accept: 'application/json' },
@@ -94,9 +94,13 @@ function PagoInterno({ pedido, token, qr, transferencia, binance, metodo }) {
                 setEstado(d.estado);
                 if (d.pago_confirmado) setConfirmado(true);
             } catch { /* si falla una consulta, se reintenta en la siguiente */ }
-        }, metodo === 'qr_bnb' ? 5000 : 15000);
-        return () => clearInterval(id);
-    }, [confirmado, metodo, pedido.codigo, token]);
+        };
+        const id = setInterval(preguntar, metodo === 'qr_baneco' ? 5000 : 15000);
+        // Vuelve de la app del banco o de Binance: el celular tuvo la página en pausa, así que se pregunta en el acto
+        const alVolver = () => { if (document.visibilityState === 'visible') preguntar(); };
+        document.addEventListener('visibilitychange', alVolver);
+        return () => { clearInterval(id); document.removeEventListener('visibilitychange', alVolver); };
+    }, [confirmado, estado, metodo, pedido.codigo, token]);
 
     const reporte = useForm({ referencia: '', comprobante: null });
     const enviarComprobante = (e) => {
@@ -137,6 +141,21 @@ function PagoInterno({ pedido, token, qr, transferencia, binance, metodo }) {
                                     Ver mi pedido <ChevronRight className="h-4 w-4" />
                                 </a>
                             </motion.div>
+                        ) : estado === 'cancelado' ? (
+                            // Vencido o cancelado: no se muestra ninguna forma de pagar algo que ya volvió a la tienda
+                            <motion.div key="cancelado" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
+                                className="rounded-2xl border p-8 text-center" style={{ borderColor: 'var(--border-light)', background: 'var(--surface-white)' }}>
+                                <h1 className="text-2xl font-black" style={{ color: 'var(--text-primary)' }}>Este pedido ya no está activo</h1>
+                                <p className="mt-2 text-sm" style={{ color: 'var(--text-secondary)' }}>
+                                    El pedido <strong>{pedido.codigo}</strong> venció o se canceló, y el equipo volvió a la tienda. No lo pagues:
+                                    haz un pedido nuevo. Si ya pagaste, escríbenos por WhatsApp con ese código.
+                                </p>
+                                <a href="/catalogo"
+                                    className="mt-6 inline-flex items-center gap-2 rounded-full px-7 py-3 text-sm font-bold text-white"
+                                    style={{ background: 'var(--ab-navy)' }}>
+                                    Volver al catálogo <ChevronRight className="h-4 w-4" />
+                                </a>
+                            </motion.div>
                         ) : (
                             <motion.div key="pendiente" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
                                 <div className="mb-6 text-center">
@@ -150,9 +169,9 @@ function PagoInterno({ pedido, token, qr, transferencia, binance, metodo }) {
                                     </p>
                                 </div>
 
-                                {/* QR del banco */}
-                                {metodo === 'qr_bnb' && (
-                                    <div className="rounded-2xl border p-6 text-center" style={{ borderColor: 'var(--border-light)', background: 'var(--surface-white)' }}>
+                                {/* QR del banco. Si el banco no lo dio, abajo se ofrece la transferencia (si la tienda la tiene cargada) */}
+                                {metodo === 'qr_baneco' && estado === 'pendiente_pago' && (
+                                    <div className="mb-4 rounded-2xl border p-6 text-center" style={{ borderColor: 'var(--border-light)', background: 'var(--surface-white)' }}>
                                         {qr ? (
                                             <>
                                                 <motion.img
@@ -160,28 +179,43 @@ function PagoInterno({ pedido, token, qr, transferencia, binance, metodo }) {
                                                     alt={`QR para pagar el pedido ${pedido.codigo}`}
                                                     initial={{ opacity: 0, rotateY: 40 }} animate={{ opacity: 1, rotateY: 0 }}
                                                     transition={{ type: 'spring', stiffness: 120, damping: 14 }}
-                                                    className="mx-auto h-56 w-56 rounded-xl border object-contain"
+                                                    className="mx-auto h-64 w-64 rounded-xl border bg-white object-contain"
                                                     style={{ borderColor: 'var(--border-light)' }}
                                                 />
                                                 <p className="mt-4 text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
                                                     Escanea el QR con la app de tu banco
                                                 </p>
-                                                <div className="mt-3 flex items-center justify-center gap-2 text-xs" style={{ color: 'var(--text-muted)' }}>
+                                                <p className="mx-auto mt-2 max-w-sm text-sm" style={{ color: 'var(--text-secondary)' }}>
+                                                    ¿Pagas desde este mismo celular? Guarda el QR o haz una captura, y súbelo en la app de tu banco. El monto ya está puesto.
+                                                </p>
+                                                <a href={`data:image/png;base64,${qr}`} download={`qr-${pedido.codigo}.png`}
+                                                    className="mt-4 inline-flex h-11 items-center rounded-full border px-6 text-sm font-bold"
+                                                    style={{ borderColor: 'var(--ab-navy)', color: 'var(--ab-navy)' }}>
+                                                    Guardar el QR
+                                                </a>
+                                                <div role="status" className="mt-5 flex items-center justify-center gap-2 text-xs" style={{ color: 'var(--text-secondary)' }}>
                                                     <motion.span animate={{ opacity: [1, 0.3, 1] }} transition={{ repeat: Infinity, duration: 1.6 }}
-                                                        className="h-2 w-2 rounded-full" style={{ background: 'var(--ab-lime)' }} />
-                                                    Esperando la confirmación del banco…
+                                                        className="h-2 w-2 shrink-0 rounded-full" style={{ background: 'var(--ab-lime)' }} />
+                                                    Esperando tu pago. Se confirma solo: puedes cerrar esta página y te avisamos por correo.
                                                 </div>
                                             </>
                                         ) : (
-                                            <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-                                                No pudimos generar el QR en este momento. Escríbenos por WhatsApp y lo resolvemos.
-                                            </p>
+                                            <>
+                                                <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
+                                                    El banco no nos dio el QR en este momento. Vuelve a intentarlo o escríbenos por WhatsApp y lo resolvemos.
+                                                </p>
+                                                <button type="button" onClick={() => window.location.reload()}
+                                                    className="mt-4 inline-flex h-11 items-center rounded-full px-6 text-sm font-bold text-white"
+                                                    style={{ background: 'var(--ab-navy)' }}>
+                                                    Intentar de nuevo
+                                                </button>
+                                            </>
                                         )}
                                     </div>
                                 )}
 
                                 {/* Transferencia bancaria */}
-                                {metodo === 'transferencia' && transferencia && (
+                                {(metodo === 'transferencia' || (metodo === 'qr_baneco' && !qr && estado === 'pendiente_pago')) && transferencia && (
                                     <div className="rounded-2xl border p-6" style={{ borderColor: 'var(--border-light)', background: 'var(--surface-white)' }}>
                                         <h2 className="mb-3 text-sm font-black uppercase tracking-wide" style={{ color: 'var(--text-primary)' }}>Transfiere a esta cuenta</h2>
                                         <dl className="space-y-2 text-sm">
@@ -231,7 +265,9 @@ function PagoInterno({ pedido, token, qr, transferencia, binance, metodo }) {
                                                     <>Elige <strong>Binance ID</strong> y pega el nuestro.</>,
                                                     <>Antes de confirmar, revisa que el destinatario diga <strong>APPLEBOSS</strong>.</>,
                                                     <>Elige <strong>{binance.moneda}</strong> (Binance a veces trae otra moneda elegida) y envía exactamente <strong>{usdt(binance.monto_usdt)} {binance.moneda}</strong>. En la nota escribe <strong>{pedido.codigo}</strong>.</>,
-                                                    <>Sube aquí la captura del pago.</>,
+                                                    binance.detecta
+                                                        ? <>Listo. Se confirma solo en uno o dos minutos: puedes cerrar esta página y te avisamos por correo.</>
+                                                        : <>Sube aquí la captura del pago.</>,
                                                 ].map((paso, i) => (
                                                     <motion.li key={i} initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 + i * 0.07 }}
                                                         className="flex gap-3 text-sm" style={{ color: 'var(--text-secondary)' }}>
@@ -243,7 +279,7 @@ function PagoInterno({ pedido, token, qr, transferencia, binance, metodo }) {
                                             </ol>
 
                                             <SubirComprobante reporte={reporte} onSubmit={enviarComprobante}
-                                                titulo="Ya pagué: sube la captura" placeholder="ID de la orden de Binance (opcional)" />
+                                                titulo={binance.detecta ? '¿Pagaste y no se confirmó en 5 minutos? Sube la captura' : 'Ya pagué: sube la captura'} placeholder="ID de la orden de Binance (opcional)" />
                                         </div>
                                     </div>
                                 ) : (

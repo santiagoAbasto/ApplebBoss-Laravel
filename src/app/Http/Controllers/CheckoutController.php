@@ -8,8 +8,9 @@ use App\Support\Checkout\CreadorDePedido;
 use App\Support\Checkout\Entrega;
 use App\Support\Pagos\MetodosDePago;
 use App\Support\Pagos\BinancePay;
+use App\Support\Pagos\CobroDetectado;
+use App\Support\Pagos\CobroQr;
 use App\Support\Pagos\Libelula;
-use App\Support\Pagos\PasarelaBnb;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,6 +19,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as RedirigeAlPedido;
 
 /**
  * El checkout de la tienda.
@@ -27,6 +29,10 @@ use Inertia\Response;
  */
 class CheckoutController extends Controller
 {
+    private const PEDIDOS_ABIERTOS = 3;
+
+    private const EQUIPOS_POR_PEDIDO = 10;
+
     /** Pantalla de datos + entrega. El carrito se resuelve contra el inventario. */
     public function mostrar(Request $request): Response
     {
@@ -45,7 +51,7 @@ class CheckoutController extends Controller
     }
 
     /** Crea el pedido con los precios del servidor y manda a pagar. */
-    public function guardar(Request $request): RedirectResponse
+    public function guardar(Request $request): RedirigeAlPedido
     {
         $datos = $request->validate([
             'claves'             => ['required', 'array', 'min:1', 'max:50'],
@@ -103,14 +109,27 @@ class CheckoutController extends Controller
             }
         }
 
+        // Cada pedido abierto aparta equipos: sin un tope, una sola cuenta podría vaciar la tienda sin pagar nada
+        $abiertos = Pedido::where($request->user() ? ['user_id' => $request->user()->id] : ['email_cliente' => $datos['email_cliente']])
+            ->whereIn('estado', [Pedido::PENDIENTE_PAGO, Pedido::PAGO_EN_REVISION])->count();
+        if ($abiertos >= self::PEDIDOS_ABIERTOS || count($datos['claves']) > self::EQUIPOS_POR_PEDIDO) {
+            throw ValidationException::withMessages(['carrito' => $abiertos >= self::PEDIDOS_ABIERTOS
+                ? "Ya tienes {$abiertos} pedidos esperando el pago. Complétalos desde «Mi cuenta» o escríbenos por WhatsApp para cancelar alguno."
+                : 'Para llevar más de ' . self::EQUIPOS_POR_PEDIDO . ' productos en un pedido, escríbenos por WhatsApp y te lo preparamos.']);
+        }
+
         $pedido = CreadorDePedido::crear($datos['claves'], $datos + ['atribucion' => \App\Support\Meta\Atribucion::paraPedido($request)]);
         // Para el embudo de Tienda online → Tráfico: solo que hubo un pedido y cómo se pagará, nunca quién
         \App\Support\Trafico\Medicion::registrar($request, 'pedido_creado', '/checkout', $pedido->metodo_pago);
 
-        return redirect()->route('checkout.pago', [
+        // Si queda otro equipo igual en stock, sale a la vista ahora y no en el próximo repaso
+        defer(fn () => \App\Support\TiendaSoloDisponible::unificar());
+
+        // Página nueva y no navegación interna: el enlace lleva el código privado y no debe verlo ninguna herramienta de medición
+        return Inertia::location(route('checkout.pago', [
             'codigo' => $pedido->codigo,
             't'      => $pedido->token_seguimiento,
-        ]);
+        ]));
     }
 
     /** Pantalla de pago: pasarela de Libélula, QR del banco o datos para transferir. */
@@ -145,21 +164,14 @@ class CheckoutController extends Controller
             $binance = BinancePay::datosManuales($pedido);
         }
 
-        $qr = null;
-        if ($pedido->metodo_pago === MetodosDePago::QR_BNB && ! $pedido->pagoConfirmado() && PasarelaBnb::disponible()) {
-            $generado = PasarelaBnb::generarQr($pedido);
-            if ($generado) {
-                $pedido->forceFill(['pago_referencia' => $generado['qr_id']])->save();
-                $qr = $generado['imagen'];
-            }
-        }
+        $qr = $pedido->metodo_pago === MetodosDePago::QR_BANECO ? CobroQr::imagen($pedido) : null;
 
         return Inertia::render('Store/Pago', [
             'pedido'        => $pedido->paraElCliente(),
             'token'         => $pedido->token_seguimiento,
             'qr'            => $qr,
             'transferencia' => MetodosDePago::datosDeTransferencia(),
-            'binance'       => $binance,
+            'binance'       => $binance ? $binance + ['detecta' => BinancePay::detecta()] : null,
             'metodo'        => $pedido->metodo_pago,
         ]);
     }
@@ -171,8 +183,8 @@ class CheckoutController extends Controller
 
         $request->validate([
             'referencia'  => ['nullable', 'string', 'max:80'],
-            'comprobante' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
-        ]);
+            'comprobante' => ['nullable', 'required_without:referencia', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
+        ], ['comprobante.required_without' => 'Sube la captura del pago o escribe el número de la transacción.']);
 
         $ruta = null;
         if ($request->hasFile('comprobante')) {
@@ -187,20 +199,13 @@ class CheckoutController extends Controller
 
     /**
      * Estado del pago para que la pantalla se actualice sola.
-     * Si el pago es por QR del BNB, le pregunta al banco y confirma automáticamente.
+     * Si el pedido tiene un QR abierto, le pregunta al banco y confirma automáticamente.
      */
     public function estado(Request $request, string $codigo): JsonResponse
     {
         $pedido = $this->pedidoDelCliente($request, $codigo);
 
-        if (! $pedido->pagoConfirmado()
-            && $pedido->metodo_pago === MetodosDePago::QR_BNB
-            && $pedido->pago_referencia
-            && PasarelaBnb::disponible()) {
-            if (PasarelaBnb::consultarEstado($pedido->pago_referencia) === PasarelaBnb::PAGADO) {
-                $pedido = ConfirmadorDePago::confirmar($pedido, $pedido->pago_referencia, null, MetodosDePago::QR_BNB);
-            }
-        }
+        $pedido = rescue(fn () => CobroQr::revisar($pedido), $pedido, report: false); // si el banco falla, la página vuelve a preguntar
 
         return response()->json([
             'estado'          => $pedido->estado,
@@ -209,10 +214,6 @@ class CheckoutController extends Controller
         ]);
     }
 
-    /**
-     * Busca el pedido y comprueba que quien pregunta es su dueño.
-     * Sin el token (o el correo correcto) no se abre: los pedidos son privados.
-     */
     /**
      * El aviso de pago de Libélula.
      *
@@ -231,9 +232,13 @@ class CheckoutController extends Controller
             return redirect()->route('seguimiento.ver', ['codigo' => $pedido->codigo, 't' => $pedido->token_seguimiento]);
         }
 
+        // Un pago sirve para un solo pedido: el cliente ve este identificador y podría repetirlo en otro
+        $yaUsado = Pedido::whereKeyNot($pedido->id)->where(fn ($q) => $q->where('cobro_id', $idTransaccion)
+            ->orWhere(fn ($q) => $q->where('pago_referencia', $idTransaccion)->whereNotNull('pago_confirmado_en')))->exists();
+
         // La única fuente de verdad: preguntarle a Libélula con el appkey del servidor
-        if (Libelula::confirmoElPago($idTransaccion, (float) $pedido->total)) {
-            ConfirmadorDePago::confirmar($pedido, $idTransaccion, null, MetodosDePago::LIBELULA);
+        if (! $yaUsado && Libelula::confirmoElPago($idTransaccion, (float) $pedido->total)) {
+            CobroDetectado::aplicar($pedido, $idTransaccion, (float) $pedido->total, 'BOB', null, [], MetodosDePago::LIBELULA);
 
             return redirect()->route('seguimiento.ver', ['codigo' => $pedido->codigo, 't' => $pedido->token_seguimiento]);
         }
@@ -256,24 +261,40 @@ class CheckoutController extends Controller
         $pedido = $this->pedidoDelCliente($request, $codigo);
 
         if (! $pedido->pagoConfirmado() && BinancePay::confirmoElPago($pedido)) {
-            ConfirmadorDePago::confirmar($pedido, $pedido->pago_referencia, null, MetodosDePago::BINANCE_PAY);
+            CobroDetectado::aplicar($pedido, null, (float) $pedido->pago_monto_usdt, 'USDT', null, [], MetodosDePago::BINANCE_PAY);
         }
 
         // Binance espera este acuse; si no lo recibe, reintenta
         return response()->json(['returnCode' => 'SUCCESS', 'returnMessage' => null]);
     }
 
+    /**
+     * El aviso de pago del Banco Económico (notifyPaymentQR).
+     *
+     * Opcional: solo adelanta la confirmación unos segundos. El secreto de la URL evita que cualquiera la llame, y aun
+     * así no se le cree: del aviso se toma el id del QR y se le pregunta al banco.
+     */
+    public function avisoQr(Request $request, string $secreto): JsonResponse
+    {
+        $esperado = (string) config('pagos.baneco.secreto_aviso');
+        abort_unless($esperado !== '' && hash_equals($esperado, $secreto), 404);
+
+        $qrId   = $request->input('payment.qrId') ?? $request->input('qrId');
+        $pedido = is_scalar($qrId) ? Pedido::where('cobro_id', (string) $qrId)->first() : null;
+        if ($pedido) {
+            rescue(fn () => CobroQr::revisar($pedido), report: false); // si falla, lo recupera la revisión de cada minuto
+        }
+
+        return response()->json(['responseCode' => 0, 'message' => '']);
+    }
+
+    /** Busca el pedido y comprueba que quien pregunta es su dueño: solo con el token. El código es correlativo y un correo se conoce. */
     private function pedidoDelCliente(Request $request, string $codigo): Pedido
     {
         $pedido = Pedido::with(['items', 'eventos'])->where('codigo', $codigo)->firstOrFail();
 
-        $token = (string) $request->query('t', $request->input('t', ''));
-        $email = mb_strtolower(trim((string) $request->input('email', '')));
-
-        $esDueño = ($token !== '' && hash_equals($pedido->token_seguimiento, $token))
-            || ($email !== '' && hash_equals(mb_strtolower($pedido->email_cliente), $email));
-
-        abort_unless($esDueño, 404);
+        $token = $request->query('t', $request->input('t', ''));
+        abort_unless(is_string($token) && $token !== '' && hash_equals($pedido->token_seguimiento, $token), 404);
 
         return $pedido;
     }

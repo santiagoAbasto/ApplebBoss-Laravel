@@ -7,6 +7,7 @@ use App\Models\Resena;
 use App\Support\Checkout\Entrega;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -25,26 +26,35 @@ class SeguimientoController extends Controller
     }
 
     /** Verifica código + correo y lleva al seguimiento. */
-    public function resolver(Request $request): RedirectResponse
+    public function resolver(Request $request): \Symfony\Component\HttpFoundation\Response
     {
         $datos = $request->validate([
             'codigo' => ['required', 'string', 'max:20'],
             'email'  => ['required', 'email:rfc', 'max:150'],
         ]);
 
+        // El código es correlativo: sin este tope, con el correo de alguien se podrían probar todos los de un día
+        $intentos = 'seguimiento:' . sha1(mb_strtolower(trim($datos['email'])));
+        if (RateLimiter::tooManyAttempts($intentos, 10)) {
+            return back()->withErrors(['codigo' => 'Demasiados intentos con ese correo. Usa el enlace que te mandamos por correo o prueba en una hora.'])->withInput();
+        }
+
         $pedido = Pedido::where('codigo', trim($datos['codigo']))->first();
 
         // Mensaje igual en los dos casos: no revelamos si el código existe
         if (! $pedido || ! hash_equals(mb_strtolower($pedido->email_cliente), mb_strtolower(trim($datos['email'])))) {
+            RateLimiter::hit($intentos, 3600);
+
             return back()->withErrors([
                 'codigo' => 'No encontramos un pedido con ese código y ese correo.',
             ])->withInput();
         }
 
-        return redirect()->route('seguimiento.ver', [
+        // Página nueva: ver CheckoutController::guardar
+        return Inertia::location(route('seguimiento.ver', [
             'codigo' => $pedido->codigo,
             't'      => $pedido->token_seguimiento,
-        ]);
+        ]));
     }
 
     /** La línea de tiempo del pedido, solo para su dueño. */

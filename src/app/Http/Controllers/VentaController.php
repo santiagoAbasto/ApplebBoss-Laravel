@@ -29,6 +29,7 @@ use Illuminate\Support\Facades\Validator;
 use App\Support\Busqueda;
 use App\Support\SinCostos;
 use App\Support\Pagos\TipoDeCambio;
+use App\Support\Checkout\StockDePedidos;
 
 
 
@@ -147,6 +148,7 @@ class VentaController extends Controller
                 "items.$index.producto_id" => 'El producto seleccionado no existe o ya no está disponible.',
             ]);
         }
+        StockDePedidos::exigirLibre($tipo, $productoId, "items.$index.producto_id");
 
         if ((float) ($producto->precio_venta ?? 0) <= 0) {
             throw ValidationException::withMessages([
@@ -237,6 +239,7 @@ class VentaController extends Controller
                     "items.$index.producto_id" => 'El producto seleccionado ya no está disponible.',
                 ]);
             }
+            StockDePedidos::exigirLibre($tipo, $productoId, "items.$index.producto_id");
         }
 
         return [$producto, $sameProduct];

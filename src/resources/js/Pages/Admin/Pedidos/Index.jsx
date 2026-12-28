@@ -113,6 +113,7 @@ export default function Index({ pedidos, filtros = {}, estados = [], conteos = {
                                         {p.comprobante && p.estado === 'pago_en_revision' && (
                                             <span className="ml-2 text-xs font-semibold text-violet-700">comprobante subido</span>
                                         )}
+                                        {p.pago_por_revisar && <span className="ml-2 text-xs font-bold text-rose-700">pago para revisar</span>}
                                     </td>
                                     <td className="px-4 py-3 text-right font-bold tabular-nums text-slate-900">{bsFmt(p.total)}</td>
                                     <td className="px-4 py-3 text-slate-500">{fmtDate(p.creado_en)}</td>

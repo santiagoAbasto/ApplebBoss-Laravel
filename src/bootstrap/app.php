@@ -54,9 +54,11 @@ return Application::configure(basePath: dirname(__DIR__))
         //  · la baja en un clic del newsletter, desde el cliente de correo
         //  · el webhook de Binance Pay — protegido por el token del pedido en la URL,
         //    y de todos modos no confirma nada por sí solo (se consulta a Binance)
+        //  · el aviso de pago del Banco Económico — mismo criterio, con su secreto en la URL
         $middleware->validateCsrfTokens(except: [
             'newsletter/baja/*',
             'pedido/*/binance/aviso',
+            'pagos/qr/aviso/*',
         ]);
 
         // Cookies que escribe el navegador (aviso de cookies y píxel de Meta): sin cifrar, o el servidor no las lee

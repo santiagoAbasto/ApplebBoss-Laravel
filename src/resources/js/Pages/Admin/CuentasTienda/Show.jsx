@@ -12,7 +12,7 @@ const TONO = {
 const ENTREGA = { retiro: 'Retiro en tienda', envio: 'Envío al interior', delivery: 'Delivery en Cochabamba' };
 const METODO = {
     binance_pay: 'Binance Pay', transferencia: 'Transferencia', efectivo_tienda: 'Pago al retirar',
-    qr_bnb: 'QR del BNB', libelula: 'Libélula',
+    qr_baneco: 'QR del Banco Económico', libelula: 'Libélula',
 };
 
 /* Los mismos pasos que ve el cliente en su seguimiento */

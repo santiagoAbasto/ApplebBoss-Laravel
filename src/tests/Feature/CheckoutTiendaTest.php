@@ -91,11 +91,11 @@ class CheckoutTiendaTest extends TestCase
 
     public function test_sin_forma_de_pagar_a_distancia_no_se_ofrece_envio(): void
     {
-        // Producción hoy: sin cuenta bancaria cargada y con el QR del BNB apagado,
+        // Producción hoy: sin cuenta bancaria cargada y con el QR del banco apagado,
         // lo único que queda es pagar al retirar. Un envío así no se puede cobrar.
         config([
             'pagos.transferencia.cuenta' => null,
-            'pagos.bnb.habilitado'       => false,
+            'pagos.baneco.habilitado'       => false,
             'pagos.efectivo_en_tienda.habilitado' => true,
             'envios.envio.habilitado'    => true,
         ]);
@@ -368,7 +368,7 @@ class CheckoutTiendaTest extends TestCase
         $celular = $this->celular();
         $this->publicar($celular);
         $this->actingAs(\App\Models\User::factory()->create(['rol' => 'cliente']));
-        config(['pagos.transferencia.cuenta' => null, 'pagos.bnb.habilitado' => false]);
+        config(['pagos.transferencia.cuenta' => null, 'pagos.baneco.habilitado' => false]);
 
         // Aunque el navegador lo mande, si no se ofrece no se acepta
         $this->post('/checkout', $this->datosCliente([
