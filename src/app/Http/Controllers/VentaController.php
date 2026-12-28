@@ -365,57 +365,6 @@ class VentaController extends Controller
         return $validados;
     }
 
-    private function snapshotForSaleItem(string $tipo, $producto): array
-    {
-        $snapshot = [
-            'categoria' => null,
-            'nombre_producto' => null,
-            'modelo' => null,
-            'capacidad' => null,
-            'color' => null,
-            'bateria' => null,
-            'procesador' => null,
-            'ram' => null,
-            'almacenamiento' => null,
-        ];
-
-        switch ($tipo) {
-            case 'celular':
-                $snapshot['categoria'] = 'celulares';
-                $snapshot['nombre_producto'] = $producto->modelo;
-                $snapshot['modelo'] = $producto->modelo;
-                $snapshot['capacidad'] = $producto->capacidad;
-                $snapshot['color'] = $producto->color;
-                $snapshot['bateria'] = $producto->bateria;
-                break;
-
-            case 'computadora':
-                $snapshot['categoria'] = 'computadoras';
-                $snapshot['nombre_producto'] = $producto->nombre;
-                $snapshot['modelo'] = $producto->nombre;
-                $snapshot['procesador'] = $producto->procesador;
-                $snapshot['ram'] = $producto->ram;
-                $snapshot['almacenamiento'] = $producto->almacenamiento;
-                break;
-
-            case 'producto_general':
-                $snapshot['categoria'] = $producto->tipo;
-                $snapshot['nombre_producto'] = $producto->nombre;
-                break;
-
-            case 'producto_apple':
-                $snapshot['categoria'] = 'productos_apple';
-                $snapshot['nombre_producto'] = $producto->modelo;
-                $snapshot['modelo'] = $producto->modelo;
-                $snapshot['capacidad'] = $producto->capacidad;
-                $snapshot['color'] = $producto->color;
-                $snapshot['bateria'] = $producto->bateria;
-                break;
-        }
-
-        return $snapshot;
-    }
-
     private function createVentaItemFromValidated(Venta $venta, array $item): VentaItem
     {
         return $venta->items()->create(array_merge([
@@ -426,7 +375,7 @@ class VentaController extends Controller
             'precio_invertido' => $item['precio_invertido'],
             'descuento' => $item['descuento'],
             'subtotal' => $item['subtotal'],
-        ], $this->snapshotForSaleItem($item['tipo'], $item['producto'])));
+        ], VentaItem::snapshot($item['tipo'], $item['producto'])));
     }
 
     private function ventaEditSnapshot(Venta $venta): array
@@ -611,6 +560,7 @@ class VentaController extends Controller
             'items.productoApple',
             'servicioTecnico', // ✅ Añade esta relación
             'reserva',
+            'pedido:id,codigo',
         ])
             ->when(auth()->user()->rol === 'vendedor', function ($q) {
                 $q->where('user_id', auth()->id());
@@ -1251,7 +1201,7 @@ class VentaController extends Controller
                     'precio_invertido' => $precioInvertido,
                     'descuento' => $descuentoItem,
                     'subtotal' => $subtotalItem,
-                ], $this->snapshotForSaleItem($requestedTipo, $producto)));
+                ], VentaItem::snapshot($requestedTipo, $producto)));
 
                 $subtotal += $subtotalItem;
                 $capitalTotal += $precioInvertido;

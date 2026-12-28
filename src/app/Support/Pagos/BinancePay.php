@@ -181,6 +181,7 @@ class BinancePay
             'moneda'       => (string) config('pagos.binance.moneda', 'USDT'),
             'qr'           => $orden['qr'] ?? config('pagos.binance.qr'),
             'enlace'       => $orden['enlace'] ?? config('pagos.binance.qr'),
+            'enlace_web'   => $orden['web'] ?? $orden['enlace'] ?? config('pagos.binance.qr'),
             'monto_puesto' => (bool) $orden,
         ];
     }
@@ -312,21 +313,25 @@ class BinancePay
             return null;
         }
 
-        $orden = ['qr' => $datos['qrContent'], 'enlace' => $datos['universalUrl'] ?? $datos['checkoutUrl'] ?? null];
+        $orden = [
+            'qr'     => $datos['qrContent'],
+            'enlace' => $datos['universalUrl'] ?? $datos['checkoutUrl'] ?? null, // abre la app en el celular
+            'web'    => $datos['checkoutUrl'] ?? null,                          // la página de pago de Binance, para computadora
+        ];
         $pedido->forceFill(['cobro_datos' => ['orden' => $orden]])->saveQuietly();
 
         return $orden;
     }
 
     /**
-     * ¿Binance tiene esa orden como pagada, y por el monto correcto?
+     * La orden, solo si Binance la tiene como pagada y por el monto correcto. Si no, null.
      *
      * Única fuente de verdad. El webhook solo dispara esta pregunta.
      */
-    public static function confirmoElPago(Pedido $pedido): bool
+    public static function ordenPagada(Pedido $pedido): ?array
     {
         if (! self::disponible() || ! self::automatico()) {
-            return false;
+            return null;
         }
 
         $datos = self::llamar('/binancepay/openapi/v2/order/query', [
@@ -334,7 +339,7 @@ class BinancePay
         ]);
 
         if (! $datos || ($datos['status'] ?? null) !== 'PAID') {
-            return false;
+            return null;
         }
 
         // Pagó de menos: no se confirma. Se compara contra lo que se le cotizó, no contra el paralelo de ahora.
@@ -344,9 +349,9 @@ class BinancePay
         if ($esperado <= 0 || $pagado + 0.01 < $esperado) {
             Log::warning("Binance reporta {$pagado} USDT para {$pedido->codigo}, se esperaban {$esperado}");
 
-            return false;
+            return null;
         }
 
-        return true;
+        return $datos;
     }
 }

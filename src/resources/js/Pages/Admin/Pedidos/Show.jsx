@@ -3,7 +3,8 @@ import { route } from 'ziggy-js';
 import { useState } from 'react';
 import { ArrowLeft, Ban, CheckCircle2, FileText, Lock, Truck } from 'lucide-react';
 import AdminLayout from '@/Layouts/AdminLayout';
-import { Badge, Button, Card, Field, Input, Modal, PageHeader, Textarea, bsFmt, fmtDate, inputCls } from '@/Components/Admin/ui';
+import { Badge, Button, Card, Field, Input, Modal, PageHeader, Textarea, Toast, bsFmt, fmtDate, inputCls, useToast } from '@/Components/Admin/ui';
+import { useAutoRefresh } from '@/Hooks/useAutoRefresh';
 
 const TONO = {
     pendiente_pago: 'amber', pago_en_revision: 'violet', pagado: 'emerald',
@@ -33,6 +34,8 @@ function Dato({ label, children }) {
 }
 
 export default function Show({ pedido, avances = [] }) {
+    const [toast] = useToast();
+    useAutoRefresh(['pedido', 'avances']); // el pago puede entrar con esta página abierta
     const [modal, setModal] = useState(null); // 'confirmar' | 'cancelar' | estado a avanzar
 
     const confirmar = useForm({ referencia: pedido.pago?.referencia ?? '' });
@@ -76,7 +79,12 @@ export default function Show({ pedido, avances = [] }) {
                             <Dato label="Referencia">{pedido.pago?.referencia ?? '—'}</Dato>
                             <Dato label="Pagó">{pedido.pago?.pagador}</Dato>
                             <Dato label="Confirmado">{pedido.pago?.confirmado_en ? fmtDate(pedido.pago.confirmado_en) : '—'}</Dato>
-                            <Dato label="Confirmado por">{pedido.pago?.confirmado_por ?? '—'}</Dato>
+                            <Dato label="Confirmado por">{pedido.pago?.confirmado_por ?? (pedido.pago?.confirmado_en ? 'Automático: el pago se detectó solo' : '—')}</Dato>
+                            <Dato label="Nota de venta">
+                                {pedido.pago?.nota && (
+                                    <Link href={route('admin.ventas.edit', pedido.pago.nota.id)} className="font-semibold text-blue-700 underline">{pedido.pago.nota.codigo_nota}</Link>
+                                )}
+                            </Dato>
                         </dl>
 
                         <div className="mt-5 flex flex-wrap gap-2">
@@ -315,6 +323,7 @@ export default function Show({ pedido, avances = [] }) {
                     )}
                 </Modal>
             )}
+            <Toast toast={toast} />
         </AdminLayout>
     );
 }

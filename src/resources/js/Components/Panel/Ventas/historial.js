@@ -64,7 +64,7 @@ export function coincide(fila, texto) {
   }
   if (num.length >= 3 && fila.telefono
     && (digitos(fila.telefono).includes(num) || sin591(fila.telefono).includes(sin591(num)))) return true;
-  return normalizar([fila.cliente, fila.codigoNota, fila.producto, fila.vendedor].join(' ')).includes(q);
+  return normalizar([fila.cliente, fila.codigoNota, fila.producto, fila.vendedor, fila.pedido?.codigo].join(' ')).includes(q);
 }
 
 /** Bs → USD con el tipo de cambio de la venta; sin él, con el dólar de hoy y marcado como aproximado. */

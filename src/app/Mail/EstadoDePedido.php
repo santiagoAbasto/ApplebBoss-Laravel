@@ -91,6 +91,9 @@ class EstadoDePedido extends Mailable implements ShouldQueue
     public function content(): Content
     {
         $texto = self::MENSAJES[$this->pedido->estado];
+        if ($this->pedido->estado === Pedido::PAGADO && ! $this->pedido->llevaSerie()) {
+            $texto = ['cuerpo' => 'Tu compra ya es tuya. Te avisamos apenas esté lista.', 'boton' => 'Ver mi pedido'] + $texto;
+        }
 
         // El enlace lleva el token: así funciona aunque abra el correo sin sesión iniciada
         $enlace = route('seguimiento.ver', [

@@ -126,6 +126,7 @@ Artisan::command('resenas:pedir', function () {
 Artisan::command('resenas:pedir-ventas', function () {
     $yaPedidos = \App\Support\Resenas\Solicitud::correosYaPedidos();
     $ventas = \App\Models\Venta::with('vendedor')
+        ->whereNull('pedido_id') // a quien compró en la web ya se la pide «resenas:pedir»
         ->whereNull('resena_pedida_en')
         ->whereNotNull('correo_cliente')
         ->whereBetween('created_at', [now()->subDays(5), now()->subDays(2)])
@@ -151,6 +152,7 @@ Artisan::command('resenas:pedir-historico {--limite=200}', function () {
     $limite = max(1, (int) $this->option('limite'));
     $yaPedidos = \App\Support\Resenas\Solicitud::correosYaPedidos();
     $ventas = \App\Models\Venta::with('vendedor')
+        ->whereNull('pedido_id') // a quien compró en la web ya se la pide «resenas:pedir»
         ->whereNull('resena_pedida_en')
         ->whereNotNull('correo_cliente')
         ->orderByDesc('created_at')

@@ -26,14 +26,16 @@ function pasosPara(entrega) {
 }
 
 /* Lo que se le dice en cada momento: el título grande y la línea de abajo */
-function mensaje({ estado, tipo_entrega: entrega, plazo, etiqueta }) {
+function mensaje({ estado, tipo_entrega: entrega, plazo, etiqueta, items }) {
     const retiro = entrega === 'retiro';
     const delivery = entrega === 'delivery';
+    // Un vidrio o una funda no tienen IMEI ni serie
+    const datos = [items.some((i) => i.imei_1) && 'su IMEI', items.some((i) => i.numero_serie) && 'su número de serie'].filter(Boolean).join(' y ');
 
     switch (estado) {
         case 'pendiente_pago':   return ['Esperando tu pago', 'Te guardamos el equipo mientras completas el pago.'];
         case 'pago_en_revision': return ['Revisando tu pago', 'Recibimos tu comprobante. Te avisamos por correo apenas lo confirmemos.'];
-        case 'pagado':           return ['¡Pago confirmado!', 'Tu equipo ya es tuyo: abajo tienes su IMEI y su número de serie.'];
+        case 'pagado':           return ['¡Pago confirmado!', datos ? `Tu equipo ya es tuyo: abajo tienes ${datos}.` : 'Tu compra ya es tuya. Te avisamos por correo en cada paso.'];
         case 'preparando':       return [
             retiro ? 'Preparando tu equipo' : 'Preparando tu pedido',
             retiro ? 'Te avisamos cuando esté listo para retirar en la tienda.'
@@ -52,19 +54,28 @@ function mensaje({ estado, tipo_entrega: entrega, plazo, etiqueta }) {
 
 const ETIQUETA_ENTREGA = { retiro: 'Retiro en tienda', envio: 'Envío al interior', delivery: 'Delivery en Cochabamba' };
 
-/* El pedido se actualiza solo: cada 20 s pregunta el estado y, si cambió, trae la página nueva */
+/* El pedido se actualiza solo: pregunta el estado cada 5 s y, si cambió, trae la página nueva. También en el acto al
+   volver a la ventana, porque el navegador frena los relojes de una pestaña tapada. */
 function useEnVivo(pedido, token) {
     useEffect(() => {
         if (!token || TERMINADOS.includes(pedido.estado)) return undefined;
-        const id = setInterval(async () => {
+        const preguntar = async () => {
             try {
                 const r = await fetch(`/pedido/${pedido.codigo}/estado?t=${encodeURIComponent(token)}`, { headers: { Accept: 'application/json' } });
                 if (!r.ok) return;
                 const d = await r.json();
                 if (d.estado !== pedido.estado) router.reload({ only: ['pedido'] });
             } catch { /* si falla una consulta, se reintenta en la siguiente */ }
-        }, 20000);
-        return () => clearInterval(id);
+        };
+        const id = setInterval(preguntar, 5000);
+        const alVolver = () => { if (document.visibilityState === 'visible') preguntar(); };
+        document.addEventListener('visibilitychange', alVolver);
+        window.addEventListener('focus', alVolver);
+        return () => {
+            clearInterval(id);
+            document.removeEventListener('visibilitychange', alVolver);
+            window.removeEventListener('focus', alVolver);
+        };
     }, [pedido.estado, pedido.codigo, token]);
 }
 
@@ -323,14 +334,14 @@ export default function Seguimiento({ pedido, token }) {
                                         <p className="mt-1 text-sm font-black tabular-nums" style={{ color: 'var(--ab-navy)' }}>{money(item.precio)}</p>
 
                                         {/* Los datos de la unidad salen solo con el pago confirmado */}
-                                        {pedido.pago_confirmado ? (
+                                        {(item.imei_1 || item.numero_serie) ? (
                                             <motion.dl initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
                                                 className="mt-2 rounded-lg p-3 text-xs" style={{ background: 'var(--surface-muted)' }}>
                                                 {item.imei_1 && <div className="flex justify-between gap-3"><dt style={{ color: 'var(--text-secondary)' }}>IMEI</dt><dd className="font-bold tabular-nums">{item.imei_1}</dd></div>}
                                                 {item.imei_2 && <div className="flex justify-between gap-3"><dt style={{ color: 'var(--text-secondary)' }}>IMEI 2</dt><dd className="font-bold tabular-nums">{item.imei_2}</dd></div>}
                                                 {item.numero_serie && <div className="flex justify-between gap-3"><dt style={{ color: 'var(--text-secondary)' }}>N.° de serie</dt><dd className="font-bold">{item.numero_serie}</dd></div>}
                                             </motion.dl>
-                                        ) : (
+                                        ) : item.con_serie && !pedido.pago_confirmado && (
                                             <p className="mt-2 rounded-lg p-3 text-xs" style={{ background: 'var(--surface-muted)', color: 'var(--text-muted)' }}>
                                                 El IMEI y el número de serie se muestran aquí cuando se confirme tu pago.
                                             </p>
@@ -344,7 +355,7 @@ export default function Seguimiento({ pedido, token }) {
                                 <div className="flex justify-between"><span style={{ color: 'var(--text-secondary)' }}>Entrega</span><span className="tabular-nums">{pedido.costo_envio > 0 ? money(pedido.costo_envio) : 'Gratis'}</span></div>
                                 <div className="flex justify-between font-black"><span>Total</span><span className="tabular-nums" style={{ color: 'var(--ab-navy)' }}>{money(pedido.total)}</span></div>
                                 {pedido.metodo_pago === 'binance_pay' && pedido.pago_monto_usdt && (
-                                    <div className="flex justify-between text-xs"><span style={{ color: 'var(--text-muted)' }}>Pagado con Binance</span><span className="font-bold tabular-nums">{Number(pedido.pago_monto_usdt).toFixed(2)} USDT</span></div>
+                                    <div className="flex justify-between text-xs"><span style={{ color: 'var(--text-muted)' }}>{pedido.pago_confirmado ? 'Pagado' : 'A pagar'} con Binance</span><span className="font-bold tabular-nums">{Number(pedido.pago_monto_usdt).toFixed(2)} USDT</span></div>
                                 )}
                             </div>
                         </section>

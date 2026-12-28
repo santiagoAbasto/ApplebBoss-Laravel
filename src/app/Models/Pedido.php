@@ -130,6 +130,12 @@ class Pedido extends Model
         return $this->estado === self::PENDIENTE_PAGO && $this->expira_en?->isFuture() && $this->equiposSinVender();
     }
 
+    /** ¿Trae algún equipo con IMEI o serie? Un vidrio o una funda no tienen. */
+    public function llevaSerie(): bool
+    {
+        return $this->items->contains(fn (PedidoItem $i) => $i->tipo !== 'producto_general');
+    }
+
     public function esEnvio(): bool
     {
         return $this->tipo_entrega === Entrega::ENVIO;
@@ -200,6 +206,7 @@ class Pedido extends Model
                 'tiene_comprobante' => filled($this->pago_comprobante),
                 'confirmado_en'  => $this->pago_confirmado_en?->toIso8601String(),
                 'confirmado_por' => $this->confirmadoPor?->name,
+                'nota'           => $this->venta?->only(['id', 'codigo_nota']),
             ],
             'envio' => $this->esADomicilio() ? [
                 'departamento' => $this->envio_departamento,

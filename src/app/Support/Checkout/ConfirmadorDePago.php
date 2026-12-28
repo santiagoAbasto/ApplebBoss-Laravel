@@ -4,7 +4,9 @@ namespace App\Support\Checkout;
 
 use App\Models\Pedido;
 use App\Models\PedidoItem;
+use App\Support\Ventas\VentaDePedido;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -14,6 +16,7 @@ use Illuminate\Validation\ValidationException;
  *  2. Cada equipo se marca vendido en el inventario (y por eso se despublica solo de la tienda).
  *  3. Recién ahí se copian el IMEI y la serie al ítem: son datos del comprador, no del público.
  *  4. Queda registrado en la línea de tiempo para que el cliente lo vea en su seguimiento.
+ *  5. Se crea su nota de venta, para que figure en Ventas como una del local.
  *
  * Es idempotente: confirmar dos veces el mismo pedido no vende dos veces ni duplica eventos.
  */
@@ -51,10 +54,20 @@ class ConfirmadorDePago
 
             $pedido->registrarEvento(
                 'Pago confirmado',
-                'Recibimos tu pago. Ya puedes ver los datos de tu equipo en este seguimiento.',
+                $pedido->llevaSerie()
+                    ? 'Recibimos tu pago. Ya puedes ver los datos de tu equipo en este seguimiento.'
+                    : 'Recibimos tu pago. Te avisamos apenas tu pedido esté listo.',
                 publico: true,
                 userId: $userId,
             );
+
+            // El dinero ya entró: si la nota falla, el pago igual queda confirmado y el equipo ve qué falta
+            try {
+                DB::transaction(fn () => VentaDePedido::registrar($pedido, $userId));
+            } catch (\Throwable $e) {
+                Log::error("No se pudo crear la nota de venta del pedido {$pedido->codigo}: {$e->getMessage()}");
+                $pedido->registrarEvento('Falta la nota de venta', 'El pago está confirmado, pero su nota no se pudo crear sola en Ventas.', publico: false);
+            }
 
             return $pedido->fresh(['items', 'eventos']);
         });
@@ -73,7 +86,7 @@ class ConfirmadorDePago
         $item->forceFill([
             'imei_1'       => $producto->imei_1 ?? null,
             'imei_2'       => $producto->imei_2 ?? null,
-            'numero_serie' => $producto->numero_serie ?? ($producto->codigo ?? null),
+            'numero_serie' => $producto->numero_serie ?? null, // el código interno de un accesorio no es una serie
         ])->save();
 
         // Marcar vendido dispara la regla que lo despublica de la tienda (AppServiceProvider)

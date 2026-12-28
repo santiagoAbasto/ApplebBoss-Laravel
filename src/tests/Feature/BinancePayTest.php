@@ -96,11 +96,14 @@ class BinancePayTest extends TestCase
     public function test_la_llamada_va_firmada_como_espera_binance(): void
     {
         $this->fingir(['*binancepay*' => Http::response(['status' => 'SUCCESS', 'data' => [
-            'qrContent' => 'https://app.binance.com/qr/orden', 'universalUrl' => 'https://app.binance.com/payment/abc', 'prepayId' => 'pp-1',
+            'qrContent' => 'https://app.binance.com/qr/orden', 'universalUrl' => 'https://app.binance.com/payment/abc',
+            'checkoutUrl' => 'https://pay.binance.com/checkout/abc', 'prepayId' => 'pp-1',
         ]])]);
 
         $pedido = $this->pedido();
-        $this->assertSame(['qr' => 'https://app.binance.com/qr/orden', 'enlace' => 'https://app.binance.com/payment/abc'], BinancePay::orden($pedido));
+        $this->assertSame([
+            'qr' => 'https://app.binance.com/qr/orden', 'enlace' => 'https://app.binance.com/payment/abc', 'web' => 'https://pay.binance.com/checkout/abc',
+        ], BinancePay::orden($pedido));
 
         Http::assertSent(function ($req) {
             $firma = $req->header('BinancePay-Signature')[0] ?? '';
@@ -119,6 +122,7 @@ class BinancePayTest extends TestCase
         config(['pagos.binance.pay_id' => '123456789', 'pagos.binance.qr' => 'https://app.binance.com/qr/tienda']);
         $this->fingir(['*openapi/v3/order' => Http::response(['status' => 'SUCCESS', 'data' => [
             'qrContent' => 'https://app.binance.com/qr/orden', 'universalUrl' => 'https://app.binance.com/payment/abc',
+            'checkoutUrl' => 'https://pay.binance.com/checkout/abc',
         ]])]);
         $pedido = $this->pedido();
 
@@ -127,6 +131,7 @@ class BinancePayTest extends TestCase
                 ->assertInertia(fn ($page) => $page->component('Store/Pago')
                     ->where('binance.qr', 'https://app.binance.com/qr/orden')
                     ->where('binance.enlace', 'https://app.binance.com/payment/abc')
+                    ->where('binance.enlace_web', 'https://pay.binance.com/checkout/abc')
                     ->where('binance.monto_puesto', true)
                     ->where('binance.monto_usdt', 500));
         }

@@ -433,10 +433,12 @@ function CheckoutInterno({ entrega = [], destinos = [], metodos = [], cliente = 
                                         <Check className="mt-0.5 h-3.5 w-3.5 shrink-0" style={{ color: 'var(--ab-navy)' }} />
                                         Apartamos tu equipo mientras pagas.
                                     </li>
-                                    <li className="flex items-start gap-2">
-                                        <Check className="mt-0.5 h-3.5 w-3.5 shrink-0" style={{ color: 'var(--ab-navy)' }} />
-                                        El IMEI y la serie se te muestran al confirmarse el pago.
-                                    </li>
+                                    {disponibles.some((i) => !i.key.startsWith('producto_general:')) && (
+                                        <li className="flex items-start gap-2">
+                                            <Check className="mt-0.5 h-3.5 w-3.5 shrink-0" style={{ color: 'var(--ab-navy)' }} />
+                                            El IMEI y la serie se te muestran al confirmarse el pago.
+                                        </li>
+                                    )}
                                     <li className="flex items-start gap-2">
                                         <Check className="mt-0.5 h-3.5 w-3.5 shrink-0" style={{ color: 'var(--ab-navy)' }} />
                                         Recibes un código para seguir tu pedido.

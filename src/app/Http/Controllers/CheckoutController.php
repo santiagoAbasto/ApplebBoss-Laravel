@@ -264,8 +264,8 @@ class CheckoutController extends Controller
     {
         $pedido = $this->pedidoDelCliente($request, $codigo);
 
-        if (! $pedido->pagoConfirmado() && BinancePay::confirmoElPago($pedido)) {
-            CobroDetectado::aplicar($pedido, null, (float) $pedido->pago_monto_usdt, 'USDT', null, [], MetodosDePago::BINANCE_PAY);
+        if (! $pedido->pagoConfirmado() && $orden = BinancePay::ordenPagada($pedido)) {
+            CobroDetectado::aplicar($pedido, $orden['transactionId'] ?? null, (float) $pedido->pago_monto_usdt, 'USDT', null, [], MetodosDePago::BINANCE_PAY);
         }
 
         // Binance espera este acuse; si no lo recibe, reintenta

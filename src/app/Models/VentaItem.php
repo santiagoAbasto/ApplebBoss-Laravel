@@ -59,4 +59,56 @@ class VentaItem extends Model
     {
         return $this->belongsTo(ServicioTecnico::class, 'producto_id');
     }
+
+    /** Cómo era el producto al venderlo: la nota lo conserva aunque la unidad cambie o se borre. */
+    public static function snapshot(string $tipo, $producto): array
+    {
+        $snapshot = [
+            'categoria' => null,
+            'nombre_producto' => null,
+            'modelo' => null,
+            'capacidad' => null,
+            'color' => null,
+            'bateria' => null,
+            'procesador' => null,
+            'ram' => null,
+            'almacenamiento' => null,
+        ];
+
+        switch ($tipo) {
+            case 'celular':
+                $snapshot['categoria'] = 'celulares';
+                $snapshot['nombre_producto'] = $producto->modelo;
+                $snapshot['modelo'] = $producto->modelo;
+                $snapshot['capacidad'] = $producto->capacidad;
+                $snapshot['color'] = $producto->color;
+                $snapshot['bateria'] = $producto->bateria;
+                break;
+
+            case 'computadora':
+                $snapshot['categoria'] = 'computadoras';
+                $snapshot['nombre_producto'] = $producto->nombre;
+                $snapshot['modelo'] = $producto->nombre;
+                $snapshot['procesador'] = $producto->procesador;
+                $snapshot['ram'] = $producto->ram;
+                $snapshot['almacenamiento'] = $producto->almacenamiento;
+                break;
+
+            case 'producto_general':
+                $snapshot['categoria'] = $producto->tipo;
+                $snapshot['nombre_producto'] = $producto->nombre;
+                break;
+
+            case 'producto_apple':
+                $snapshot['categoria'] = 'productos_apple';
+                $snapshot['nombre_producto'] = $producto->modelo;
+                $snapshot['modelo'] = $producto->modelo;
+                $snapshot['capacidad'] = $producto->capacidad;
+                $snapshot['color'] = $producto->color;
+                $snapshot['bateria'] = $producto->bateria;
+                break;
+        }
+
+        return $snapshot;
+    }
 }

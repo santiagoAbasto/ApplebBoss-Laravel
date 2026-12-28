@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { FileText, Package, Search, Wallet } from 'lucide-react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { Badge, EmptyState, Input, PageHeader, bsFmt, fmtDate } from '@/Components/Admin/ui';
+import { useAutoRefresh } from '@/Hooks/useAutoRefresh';
 
 // Un color por estado, para que la lista se lea de un vistazo
 const TONO = {
@@ -29,6 +30,7 @@ function Resumen({ icon: Icon, label, valor, tono }) {
 }
 
 export default function Index({ pedidos, filtros = {}, estados = [], conteos = {} }) {
+    useAutoRefresh(['pedidos', 'conteos']);
     const [q, setQ] = useState(filtros.q ?? '');
 
     const filtrar = (cambios) => router.get(route('admin.pedidos.index'), { ...filtros, ...cambios }, {

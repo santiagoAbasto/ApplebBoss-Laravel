@@ -38,6 +38,9 @@ class MetaMedicionTest extends TestCase
     {
         parent::setUp();
         Cache::flush();
+        // La nota de venta guarda el dólar del día: ya leído, para que no salga a buscarlo
+        Cache::put('tc.blue.ultimo', 13.0);
+        Cache::put('tc.blue.momento', now()->toIso8601String());
         Http::preventStrayRequests();
     }
 

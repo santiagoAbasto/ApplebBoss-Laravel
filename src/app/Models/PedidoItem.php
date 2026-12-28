@@ -41,6 +41,7 @@ class PedidoItem extends Model
             'cantidad'  => $this->cantidad,
             'precio'    => (float) $this->precio_unitario,
             'subtotal'  => (float) $this->subtotal,
+            'con_serie' => $this->tipo !== 'producto_general', // un vidrio o una funda no tienen IMEI ni serie
         ];
 
         // Los datos de la unidad son del comprador, y recién con el pago confirmado

@@ -85,8 +85,14 @@ class CobroBinance
     {
         return Pedido::whereNotNull('cobro_datos')->whereNull('pago_confirmado_en')->where('cotizado_en', '>', now()->subDay())->get()
             // La orden vence con el pedido: pasados unos minutos ya no puede haber entrado nada
-            ->filter(fn (Pedido $p) => isset($p->cobro_datos['orden']) && $p->expira_en?->gt(now()->subMinutes(10)) && BinancePay::confirmoElPago($p))
-            ->each(fn (Pedido $p) => CobroDetectado::aplicar($p, null, (float) $p->pago_monto_usdt, 'USDT', null, [], MetodosDePago::BINANCE_PAY))
+            ->filter(fn (Pedido $p) => isset($p->cobro_datos['orden']) && $p->expira_en?->gt(now()->subMinutes(10)))
+            ->filter(function (Pedido $p) {
+                if ($orden = BinancePay::ordenPagada($p)) {
+                    CobroDetectado::aplicar($p, $orden['transactionId'] ?? null, (float) $p->pago_monto_usdt, 'USDT', null, [], MetodosDePago::BINANCE_PAY);
+                }
+
+                return $orden !== null;
+            })
             ->count();
     }
 

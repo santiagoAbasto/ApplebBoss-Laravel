@@ -59,12 +59,14 @@ function AccionNota({ href, icon: Icon, label }) {
 
 const Divisor = () => <span className="mx-0.5 h-5 w-px shrink-0 bg-slate-200" aria-hidden="true" />;
 
-// Lo de la venta que comparten todas sus filas: teléfono, moneda y tipo de cambio (null en ventas viejas).
+// Lo de la venta que comparten todas sus filas: teléfono, moneda, tipo de cambio (null en ventas viejas) y de dónde vino.
 const datosVenta = (venta) => ({
   telefono: venta.telefono_cliente || '',
   moneda: venta.moneda || null,
   tipoCambio: Number(venta.tipo_cambio) > 0 ? Number(venta.tipo_cambio) : null,
   mes: claveMes(venta.created_at),
+  pedido: venta.pedido,
+  vendedor: venta.pedido && venta.canal_cierre === 'web' ? 'Tienda web' : venta.vendedor?.name || '—',
 });
 
 export default function Index({ ventas }) {
@@ -123,7 +125,6 @@ export default function Index({ ventas }) {
         capital,
         precioFinal: precioVenta - descuento,
         ganancia,
-        vendedor: venta.vendedor?.name || '—',
         fecha: venta.created_at,
       }];
     }
@@ -161,7 +162,6 @@ export default function Index({ ventas }) {
         capital,
         precioFinal: precioVenta - descuento - permuta - reserva,
         ganancia,
-        vendedor: venta.vendedor?.name || '—',
         fecha: venta.created_at,
       };
     });
@@ -372,6 +372,11 @@ export default function Index({ ventas }) {
                             <p className="max-w-[180px] truncate font-semibold text-slate-900">{i.cliente || 'Sin nombre'}</p>
                             {i.telefono && <p className="mt-0.5 whitespace-nowrap text-xs tabular-nums text-slate-500">{i.telefono}</p>}
                             <p className="mt-0.5 text-xs text-slate-400">por {i.vendedor}</p>
+                            {i.pedido && (
+                              <Link href={route('admin.pedidos.show', i.pedido.id)} className="mt-0.5 block whitespace-nowrap text-xs font-semibold text-blue-700 hover:underline">
+                                Pedido {i.pedido.codigo}
+                              </Link>
+                            )}
                           </td>
                           <td className="px-4 py-3">
                             <div className="min-w-[210px] max-w-[260px]">

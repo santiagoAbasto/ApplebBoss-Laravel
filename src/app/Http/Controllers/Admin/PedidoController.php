@@ -78,7 +78,7 @@ class PedidoController extends Controller
     public function show(Pedido $pedido): Response
     {
         return Inertia::render('Admin/Pedidos/Show', [
-            'pedido'  => $pedido->load(['items', 'eventos.usuario', 'confirmadoPor'])->paraElPanel(),
+            'pedido'  => $pedido->load(['items', 'eventos.usuario', 'confirmadoPor', 'venta:id,pedido_id,codigo_nota'])->paraElPanel(),
             'avances' => $this->avancesPosibles($pedido),
         ]);
     }

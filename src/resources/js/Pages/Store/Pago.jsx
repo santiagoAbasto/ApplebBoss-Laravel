@@ -132,6 +132,20 @@ function Desplegable({ titulo, children }) {
     );
 }
 
+/* Abre Binance con el pago ya cargado: la app en el celular, su página de pago en la computadora */
+function AbrirBinance({ href, className }) {
+    return (
+        <a href={href} target="_blank" rel="noreferrer"
+            className={`h-14 w-full max-w-xs items-center justify-center gap-2.5 rounded-full px-6 text-base font-black transition-transform active:scale-[0.98] ${className}`}
+            style={{ background: '#F0B90B', color: '#1E2329' }}>
+            <svg viewBox="0 0 24 24" fill="currentColor" className="h-6 w-6 shrink-0" aria-hidden="true">
+                <path d="M16.624 13.9202l2.7175 2.7154-7.353 7.353-7.353-7.352 2.7175-2.7164 4.6355 4.6595 4.6356-4.6595zm4.6366-4.6366L24 12l-2.7154 2.7164L18.5682 12l2.6924-2.7164zm-9.272.001l2.7163 2.6914-2.7164 2.7174v-.001L9.2721 12l2.7164-2.7154zm-9.2722-.001L5.4088 12l-2.6914 2.6924L0 12l2.7164-2.7164zM11.9885.0115l7.353 7.329-2.7174 2.7154-4.6356-4.6356-4.6355 4.6595-2.7174-2.7154 7.353-7.353z" />
+            </svg>
+            Abrir Binance Pay
+        </a>
+    );
+}
+
 /* Binance Pay: el QR primero. Con llave de comercio ya trae el monto; con el QR de la tienda, el monto lo escribe el cliente */
 function PagoBinance({ binance, pedido, reporte, onSubmit }) {
     const monto = `${usdt(binance.monto_usdt)} ${binance.moneda}`;
@@ -169,10 +183,17 @@ function PagoBinance({ binance, pedido, reporte, onSubmit }) {
             <div className="px-6 pt-6">
                 {binance.qr ? (
                     <div className="pb-6 text-center">
+                        {/* En el celular no se puede escanear la propia pantalla: primero el botón */}
+                        {binance.enlace && (
+                            <div className="mb-6 md:hidden">
+                                <AbrirBinance href={binance.enlace} className="inline-flex" />
+                                <p className="mt-4 text-sm" style={{ color: 'var(--text-muted)' }}>o escanéalo desde otro celular</p>
+                            </div>
+                        )}
                         <div className="mx-auto w-fit rounded-xl border bg-white p-5" style={{ borderColor: 'var(--border-light)' }}>
                             <QRCodeSVG value={binance.qr} level="M" title={`QR de Binance Pay para el pedido ${pedido.codigo}`} className="h-56 w-56" />
                         </div>
-                        <p className="mt-4 text-base font-black" style={{ color: 'var(--text-primary)' }}>Escanéalo con tu app de Binance</p>
+                        <p className="mt-4 hidden text-base font-black md:block" style={{ color: 'var(--text-primary)' }}>Escanéalo con tu app de Binance</p>
                         {binance.monto_puesto ? (
                             <p className="mt-1 text-sm" style={{ color: 'var(--text-secondary)' }}>El monto ya está puesto: solo confirma.</p>
                         ) : (
@@ -181,13 +202,7 @@ function PagoBinance({ binance, pedido, reporte, onSubmit }) {
                                 <Copiar texto={Number(binance.monto_usdt).toFixed(2)} />
                             </div>
                         )}
-                        {binance.enlace && (
-                            <a href={binance.enlace} target="_blank" rel="noreferrer"
-                                className="mt-5 inline-flex h-12 w-full items-center justify-center rounded-full px-6 text-sm font-bold text-white md:hidden"
-                                style={{ background: 'var(--ab-navy)' }}>
-                                Pagar con Binance en este celular
-                            </a>
-                        )}
+                        {binance.enlace_web && <AbrirBinance href={binance.enlace_web} className="mt-5 hidden md:inline-flex" />}
                         {binance.detecta && <Esperando />}
                     </div>
                 ) : (
