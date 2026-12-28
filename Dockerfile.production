@@ -65,6 +65,9 @@ RUN sed -i 's|DocumentRoot /var/www/html|DocumentRoot /var/www/html/public|g' /e
         '    Options -Indexes +FollowSymLinks' \
         '    Require all granted' \
         '</Directory>' \
+        '# Cada petición abre una conexión y Postgres acepta 100: con los 150 procesos de fábrica, una ráfaga tumbaba la web' \
+        '# (4, 5, 6, 23 y 26-12-2026). Con 40, lo que sobra espera su turno y quedan libres para cola, tareas y respaldos.' \
+        'MaxRequestWorkers 40' \
         '# Caché del navegador y de Cloudflare: lo de /build/assets lleva hash en el nombre (cambia de nombre al cambiar),' \
         '# así que puede guardarse un año; imágenes e íconos, una semana. Sin esto se pedían de nuevo cada 4 horas.' \
         '<LocationMatch "^/build/assets/">' \
