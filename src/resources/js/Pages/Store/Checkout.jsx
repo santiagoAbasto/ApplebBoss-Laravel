@@ -7,8 +7,9 @@ import { datosProducto, eventoMeta } from '@/Components/Store/meta';
 import { IconoEntrega } from '@/Components/Store/Ilustraciones3D';
 import { Check, ChevronRight, Clock, ShoppingBag } from '@/Components/Store/Icons';
 
-// El mapa (Leaflet) solo se descarga si el cliente elige delivery
+// El mapa solo se descarga si el cliente elige delivery: el de Google si la tienda tiene clave, si no el de respaldo
 const MapaDelivery = lazy(() => import('@/Components/Store/MapaDelivery'));
+const MapaGoogle = lazy(() => import('@/Components/Store/MapaGoogle'));
 
 /* ── Tarjeta con inclinación 3D suave al pasar el mouse ──────────────────── */
 function Tarjeta3D({ children, className = '', intensidad = 6 }) {
@@ -82,7 +83,7 @@ function Campo({ label, error, children, requerido = false }) {
 const inputCls = 'h-11 w-full rounded-xl border px-3.5 text-sm outline-none transition-shadow focus:ring-2';
 const inputStyle = { borderColor: 'var(--border-light)', background: 'var(--surface-white)', color: 'var(--text-primary)' };
 
-function CheckoutInterno({ entrega = [], destinos = [], metodos = [], cliente = {} }) {
+function CheckoutInterno({ entrega = [], destinos = [], metodos = [], cliente = {}, mapa = null }) {
     const { cart, total, syncing } = useStoreCart();
     const disponibles = useMemo(() => cart.filter((i) => i.available !== false), [cart]);
     const noDisponibles = useMemo(() => cart.filter((i) => i.available === false), [cart]);
@@ -98,6 +99,15 @@ function CheckoutInterno({ entrega = [], destinos = [], metodos = [], cliente = 
         metodo_pago: metodos[0]?.valor ?? '',
         notas_cliente: '',
     });
+
+    const Mapa = mapa ? MapaGoogle : MapaDelivery;
+    // Lo que el mapa sabe del punto llena los campos vacíos o los que él mismo llenó; lo que escribió el cliente no se toca
+    const delMapa = useRef({});
+    const llenarDireccion = ({ zona, barrio, direccion }) => {
+        const antes = delMapa.current;
+        const ahora = delMapa.current = { envio_zona: zona, envio_barrio: barrio, envio_direccion: direccion };
+        setData((d) => ({ ...d, ...Object.fromEntries(Object.entries(ahora).filter(([campo]) => !d[campo] || d[campo] === antes[campo])) }));
+    };
 
     // Las claves salen del carrito del navegador; el precio lo pone el servidor
     useEffect(() => {
@@ -286,6 +296,13 @@ function CheckoutInterno({ entrega = [], destinos = [], metodos = [], cliente = 
                             {esDelivery && (
                                 <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}
                                     className="mt-4 grid gap-4 overflow-hidden sm:grid-cols-2">
+                                    <div className="sm:col-span-2">
+                                        <Suspense fallback={<div className="h-64 animate-pulse rounded-xl sm:h-72" style={{ background: 'var(--surface-muted)' }} />}>
+                                            <Mapa {...mapa} lat={data.envio_lat} lng={data.envio_lng} error={errors.envio_lat}
+                                                onChange={(la, ln) => setData((d) => ({ ...d, envio_lat: Number(la.toFixed(7)), envio_lng: Number(ln.toFixed(7)) }))}
+                                                onDireccion={llenarDireccion} />
+                                        </Suspense>
+                                    </div>
                                     <Campo label="Zona" requerido error={errors.envio_zona}>
                                         <input className={inputCls} style={inputStyle} value={data.envio_zona}
                                             onChange={(e) => setData('envio_zona', e.target.value)} placeholder="Ej.: Queru Queru" />
@@ -300,12 +317,6 @@ function CheckoutInterno({ entrega = [], destinos = [], metodos = [], cliente = 
                                                 onChange={(e) => setData('envio_direccion', e.target.value)} autoComplete="street-address"
                                                 placeholder="Calle, número, edificio y piso" />
                                         </Campo>
-                                    </div>
-                                    <div className="sm:col-span-2">
-                                        <Suspense fallback={<div className="h-64 animate-pulse rounded-xl sm:h-72" style={{ background: 'var(--surface-muted)' }} />}>
-                                            <MapaDelivery lat={data.envio_lat} lng={data.envio_lng} error={errors.envio_lat}
-                                                onChange={(la, ln) => setData((d) => ({ ...d, envio_lat: Number(la.toFixed(7)), envio_lng: Number(ln.toFixed(7)) }))} />
-                                        </Suspense>
                                     </div>
                                     <div className="sm:col-span-2">
                                         <Campo label="Referencia adicional (opcional)" error={errors.envio_referencia}>

@@ -37,6 +37,20 @@ class PaginasPublicasTest extends TestCase
         $this->assertStringContainsString("frame-ancestors 'self'", $csp);
     }
 
+    public function test_google_maps_entra_a_la_politica_solo_si_la_tienda_tiene_clave(): void
+    {
+        config(['app.env' => 'production', 'services.google_maps.clave' => null]);
+        $sin = $this->get('/catalogo')->headers->get('Content-Security-Policy');
+        $this->assertStringNotContainsString('maps.googleapis.com', $sin);
+
+        config(['services.google_maps.clave' => 'clave-de-prueba']);
+        $con = $this->get('/catalogo')->headers->get('Content-Security-Policy');
+        $this->assertMatchesRegularExpression('/script-src [^;]*https:\/\/maps\.googleapis\.com/', $con);
+        $this->assertMatchesRegularExpression('/connect-src [^;]*https:\/\/places\.googleapis\.com/', $con);
+        // El comodín cubre archivos que sube cualquiera: solo se acepta en imágenes
+        $this->assertDoesNotMatchRegularExpression('/(script|connect)-src [^;]*\*\.googleapis\.com/', $con);
+    }
+
     public function test_nosotros_y_envios_cuentan_las_entregas_y_la_garantia_de_la_configuracion(): void
     {
         $envios = Page::where('slug', 'envios')->firstOrFail()->content;

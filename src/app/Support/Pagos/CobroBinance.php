@@ -24,8 +24,10 @@ class CobroBinance
     /** La revisión de cada minuto. Devuelve cuántos pagos se aplicaron. */
     public static function revisarPendientes(): int
     {
+        $porOrden = self::revisarOrdenes();
+
         if (! BinancePay::puedeLeer()) {
-            return 0;
+            return $porOrden;
         }
 
         // También los ya pagados y los cancelados: si dos pedidos tuvieran el mismo monto, el pago no se le da a ninguno
@@ -33,7 +35,7 @@ class CobroBinance
         $sinCobrar = $pedidos->filter(fn (Pedido $p) => ! $p->cobro_id && ! $p->pagoConfirmado());
 
         if ($sinCobrar->isEmpty()) {
-            return 0;
+            return $porOrden;
         }
 
         try {
@@ -41,11 +43,11 @@ class CobroBinance
         } catch (\Throwable $e) {
             Log::warning($e->getMessage()); // se reintenta en un minuto; la página vuelve a pedir la captura
 
-            return 0;
+            return $porOrden;
         }
 
         $yaUsados  = Pedido::whereIn('cobro_id', array_column($pagos, 'transactionId'))->pluck('cobro_id')->all();
-        $aplicados = 0;
+        $aplicados = $porOrden;
 
         foreach ($pagos as $pago) {
             if (in_array($pago['transactionId'], $yaUsados, true)) {
@@ -76,6 +78,16 @@ class CobroBinance
         }
 
         return $aplicados;
+    }
+
+    /** Los pedidos con QR de comercio: si el aviso de Binance se perdió, igual se le pregunta por la orden. */
+    private static function revisarOrdenes(): int
+    {
+        return Pedido::whereNotNull('cobro_datos')->whereNull('pago_confirmado_en')->where('cotizado_en', '>', now()->subDay())->get()
+            // La orden vence con el pedido: pasados unos minutos ya no puede haber entrado nada
+            ->filter(fn (Pedido $p) => isset($p->cobro_datos['orden']) && $p->expira_en?->gt(now()->subMinutes(10)) && BinancePay::confirmoElPago($p))
+            ->each(fn (Pedido $p) => CobroDetectado::aplicar($p, null, (float) $p->pago_monto_usdt, 'USDT', null, [], MetodosDePago::BINANCE_PAY))
+            ->count();
     }
 
     /** Entró plata que no es de ningún pedido: se avisa una vez, y si hay uno casi igual (un cliente que se equivocó en los centavos) se le marca. */

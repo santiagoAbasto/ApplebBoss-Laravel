@@ -51,10 +51,10 @@ class BinancePay
             && ! Cache::has(self::marcaDeBloqueo());
     }
 
-    /** Una marca por salida: al configurar otro proxy se vuelve a intentar. */
+    /** Una marca por salida y por llave: al configurar otro proxy u otra llave se vuelve a intentar. */
     private static function marcaDeBloqueo(): string
     {
-        return self::BLOQUEADO . '.' . md5((string) config('pagos.binance.proxy'));
+        return self::BLOQUEADO . '.' . md5(config('pagos.binance.proxy') . '|' . config('pagos.binance.api_key'));
     }
 
     /** ¿Está cargada la llave de solo lectura con la que se miran los pagos recibidos? */
@@ -159,20 +159,29 @@ class BinancePay
         });
     }
 
-    /** Lo que el cliente necesita para pagar desde su app, cuando no hay orden automática. */
-    public static function datosManuales(Pedido $pedido): ?array
+    /**
+     * Lo que el cliente necesita para pagar: el QR y, por si no puede escanear, el Binance ID.
+     *
+     * Con llave de comercio el QR es de este pedido y ya trae el monto. Sin ella es el de cobro de la tienda, y el monto lo
+     * escribe el cliente. Los dos se confirman solos.
+     */
+    public static function datosDePago(Pedido $pedido): ?array
     {
+        $orden = self::orden($pedido);
         $payId = config('pagos.binance.pay_id');
         $monto = self::cotizar($pedido);
 
-        if (blank($payId) || $monto <= 0 || ! $pedido->equiposSinVender()) {
+        if ((blank($payId) && ! $orden) || $monto <= 0 || ! $pedido->equiposSinVender()) {
             return null;
         }
 
         return [
-            'pay_id'     => (string) $payId,
-            'monto_usdt' => $monto,
-            'moneda'     => (string) config('pagos.binance.moneda', 'USDT'),
+            'pay_id'       => $payId ? (string) $payId : null,
+            'monto_usdt'   => $monto,
+            'moneda'       => (string) config('pagos.binance.moneda', 'USDT'),
+            'qr'           => $orden['qr'] ?? config('pagos.binance.qr'),
+            'enlace'       => $orden['enlace'] ?? config('pagos.binance.qr'),
+            'monto_puesto' => (bool) $orden,
         ];
     }
 
@@ -237,6 +246,11 @@ class BinancePay
             return null;
         }
 
+        // La llave no es de comercio o no tiene permitida la IP de salida: se cobra con el QR de la tienda y se reintenta en una hora
+        if ((string) $r->json('code') === '400004') {
+            Cache::put(self::marcaDeBloqueo(), true, now()->addHour());
+        }
+
         if (! $r->successful() || $r->json('status') !== 'SUCCESS') {
             Log::warning("Binance Pay rechazó {$ruta}: " . $r->json('errorMessage', $r->body()));
 
@@ -246,10 +260,25 @@ class BinancePay
         return (array) $r->json('data', []);
     }
 
-    /** Crea la orden y devuelve a dónde mandar al cliente a pagar. */
-    public static function crearOrden(Pedido $pedido): ?array
+    /** La referencia del pedido en Binance, que solo acepta letras y números. */
+    private static function referencia(Pedido $pedido): string
     {
-        if (! self::disponible() || ! self::automatico()) {
+        return preg_replace('/[^A-Za-z0-9]/', '', $pedido->codigo);
+    }
+
+    /**
+     * La orden de comercio del pedido, con su QR. Se crea una vez y se guarda en el pedido: Binance rechaza una segunda con la
+     * misma referencia, y el cliente recarga la página.
+     *
+     * @return ?array{qr: string, enlace: ?string}
+     */
+    public static function orden(Pedido $pedido): ?array
+    {
+        if ($orden = $pedido->cobro_datos['orden'] ?? null) {
+            return $orden;
+        }
+
+        if (! self::disponible() || ! self::automatico() || ! $pedido->esperaPago()) {
             return null;
         }
 
@@ -259,34 +288,34 @@ class BinancePay
             return null;
         }
 
+        $retorno = route('checkout.pago', ['codigo' => $pedido->codigo, 't' => $pedido->token_seguimiento]);
         $datos = self::llamar('/binancepay/openapi/v3/order', [
             'env'             => ['terminalType' => 'WEB'],
-            // El código del pedido es la referencia: así se reconcilia sin ambigüedad
-            'merchantTradeNo' => $pedido->codigo,
+            'merchantTradeNo' => self::referencia($pedido),
             'orderAmount'     => $monto,
             'currency'        => (string) config('pagos.binance.moneda', 'USDT'),
             'description'     => 'Compra en Apple Boss ' . $pedido->codigo,
             'goodsDetails'    => [[
                 'goodsType'         => '01',          // bien físico
                 'goodsCategory'     => 'Z000',        // otros
-                'referenceGoodsId'  => $pedido->codigo,
-                'goodsName'         => Str::limit((string) ($pedido->items->first()->nombre ?? 'Pedido'), 60, ''),
+                'referenceGoodsId'  => self::referencia($pedido),
+                // Binance no acepta símbolos en el nombre
+                'goodsName'         => Str::limit(trim(preg_replace('/[^\pL\pN]+/u', ' ', (string) $pedido->items->first()?->nombre)) ?: 'Pedido', 60, ''),
             ]],
-            'returnUrl'  => route('checkout.pago', ['codigo' => $pedido->codigo, 't' => $pedido->token_seguimiento]),
-            'cancelUrl'  => route('checkout.pago', ['codigo' => $pedido->codigo, 't' => $pedido->token_seguimiento]),
+            'orderExpireTime' => $pedido->expira_en->getTimestampMs(), // vence con la reserva: después ya no se puede pagar
+            'returnUrl'  => $retorno,
+            'cancelUrl'  => $retorno,
             'webhookUrl' => route('pago.binance.aviso', ['codigo' => $pedido->codigo, 't' => $pedido->token_seguimiento]),
         ]);
 
-        if (! $datos || blank($datos['checkoutUrl'] ?? null)) {
+        if (blank($datos['qrContent'] ?? null)) {
             return null;
         }
 
-        return [
-            'url'        => $datos['checkoutUrl'],
-            'prepay_id'  => $datos['prepayId'] ?? null,
-            'qr'         => $datos['qrcodeLink'] ?? null,
-            'monto_usdt' => $monto,
-        ];
+        $orden = ['qr' => $datos['qrContent'], 'enlace' => $datos['universalUrl'] ?? $datos['checkoutUrl'] ?? null];
+        $pedido->forceFill(['cobro_datos' => ['orden' => $orden]])->saveQuietly();
+
+        return $orden;
     }
 
     /**
@@ -301,7 +330,7 @@ class BinancePay
         }
 
         $datos = self::llamar('/binancepay/openapi/v2/order/query', [
-            'merchantTradeNo' => $pedido->codigo,
+            'merchantTradeNo' => self::referencia($pedido),
         ]);
 
         if (! $datos || ($datos['status'] ?? null) !== 'PAID') {

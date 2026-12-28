@@ -1,9 +1,10 @@
 import { Head, useForm } from '@inertiajs/react';
 import { Ilustracion } from '@/Components/Temporada';
 import { AnimatePresence, motion } from 'framer-motion';
+import { QRCodeSVG } from 'qrcode.react';
 import { useEffect, useRef, useState } from 'react';
 import StoreLayout, { StoreContainer, money, useStoreCart } from '@/Layouts/StoreLayout';
-import { Check, ChevronRight } from '@/Components/Store/Icons';
+import { Check, ChevronDown, ChevronRight, Upload, X } from '@/Components/Store/Icons';
 
 /* Confeti simple al confirmarse el pago (sin librerías extra) */
 function Confeti() {
@@ -24,6 +25,53 @@ function Confeti() {
     );
 }
 
+/* Elegir la captura del pago: toda la caja se toca, y al elegirla se ve cuál es */
+function ElegirArchivo({ archivo, onChange, error }) {
+    const [vista, setVista] = useState(null);
+    useEffect(() => {
+        if (!archivo?.type.startsWith('image/')) { setVista(null); return undefined; }
+        const url = URL.createObjectURL(archivo);
+        setVista(url);
+        return () => URL.revokeObjectURL(url);
+    }, [archivo]);
+
+    return (
+        <div>
+            <div className="relative">
+                <label className={`flex min-h-16 cursor-pointer items-center gap-3 rounded-xl border-[1.5px] px-3.5 py-3 transition-colors hover:bg-[var(--surface-muted)] focus-within:ring-2 ${archivo ? 'border-solid pr-14' : 'border-dashed'}`}
+                    style={{ borderColor: error ? '#dc2626' : archivo ? 'var(--ab-navy)' : 'var(--border-medium)', background: 'var(--surface-white)' }}>
+                    {/* `key`: al quitar el archivo el campo empieza de cero y se puede volver a elegir el mismo */}
+                    <input key={archivo ? 'con' : 'sin'} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="sr-only"
+                        onChange={(e) => e.target.files[0] && onChange(e.target.files[0])} />
+                    {vista
+                        ? <img src={vista} alt="" className="h-11 w-11 shrink-0 rounded-lg object-cover" />
+                        : (
+                            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg" style={{ background: 'var(--surface-muted)', color: 'var(--ab-navy)' }}>
+                                {archivo ? <Check className="h-5 w-5" /> : <Upload className="h-5 w-5" />}
+                            </span>
+                        )}
+                    <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
+                            {archivo ? archivo.name : 'Subir la captura del pago'}
+                        </span>
+                        <span className="block text-xs" style={{ color: 'var(--text-muted)' }}>
+                            {archivo ? `${Math.max(0.1, archivo.size / 1048576).toFixed(1).replace('.', ',')} MB · toca para cambiarla` : 'Foto o PDF, hasta 5 MB'}
+                        </span>
+                    </span>
+                </label>
+                {archivo && (
+                    <button type="button" onClick={() => onChange(null)} aria-label="Quitar el archivo"
+                        className="absolute right-2.5 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full transition-colors hover:bg-[var(--surface-muted)]"
+                        style={{ color: 'var(--text-secondary)' }}>
+                        <X className="h-4 w-4" />
+                    </button>
+                )}
+            </div>
+            {error && <p role="alert" className="mt-1.5 text-xs font-semibold" style={{ color: '#dc2626' }}>{error}</p>}
+        </div>
+    );
+}
+
 /* Formulario para avisar que ya pagó; sirve para transferencia y para Binance manual */
 function SubirComprobante({ reporte, onSubmit, titulo, placeholder }) {
     return (
@@ -33,12 +81,10 @@ function SubirComprobante({ reporte, onSubmit, titulo, placeholder }) {
                 className="h-11 w-full rounded-xl border px-3.5 text-sm outline-none"
                 style={{ borderColor: 'var(--border-light)', background: 'var(--surface-white)' }}
                 value={reporte.data.referencia} onChange={(e) => reporte.setData('referencia', e.target.value)} />
-            <input type="file" accept="image/*,application/pdf"
-                onChange={(e) => reporte.setData('comprobante', e.target.files[0])}
-                className="w-full text-sm" />
-            {reporte.errors.comprobante && <p className="text-xs font-semibold" style={{ color: '#dc2626' }}>{reporte.errors.comprobante}</p>}
-            <button type="submit" disabled={reporte.processing}
-                className="h-11 w-full rounded-full text-sm font-bold text-white disabled:opacity-50"
+            <ElegirArchivo archivo={reporte.data.comprobante} error={reporte.errors.comprobante}
+                onChange={(f) => reporte.setData('comprobante', f)} />
+            <button type="submit" disabled={reporte.processing || !(reporte.data.comprobante || reporte.data.referencia.trim())}
+                className="h-11 w-full rounded-full text-sm font-bold text-white transition-opacity hover:opacity-90 disabled:opacity-40"
                 style={{ background: 'var(--ab-navy)' }}>
                 {reporte.processing ? 'Enviando…' : 'Enviar comprobante'}
             </button>
@@ -64,6 +110,102 @@ function Copiar({ texto }) {
     );
 }
 
+function Esperando() {
+    return (
+        <div role="status" className="mt-5 flex items-center justify-center gap-2 text-xs" style={{ color: 'var(--text-secondary)' }}>
+            <motion.span animate={{ opacity: [1, 0.3, 1] }} transition={{ repeat: Infinity, duration: 1.6 }}
+                className="h-2 w-2 shrink-0 rounded-full" style={{ background: 'var(--ab-lime)' }} />
+            Esperando tu pago. Se confirma solo: puedes cerrar esta página y te avisamos por correo.
+        </div>
+    );
+}
+
+function Desplegable({ titulo, children }) {
+    return (
+        <details className="group border-t" style={{ borderColor: 'var(--border-light)' }}>
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 py-3 text-sm font-bold [&::-webkit-details-marker]:hidden" style={{ color: 'var(--text-primary)' }}>
+                {titulo}
+                <ChevronDown className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" />
+            </summary>
+            <div className="pb-5 [&>form]:mt-0 [&>form]:border-0 [&>form]:pt-0">{children}</div>
+        </details>
+    );
+}
+
+/* Binance Pay: el QR primero. Con llave de comercio ya trae el monto; con el QR de la tienda, el monto lo escribe el cliente */
+function PagoBinance({ binance, pedido, reporte, onSubmit }) {
+    const monto = `${usdt(binance.monto_usdt)} ${binance.moneda}`;
+    const comprobante = (
+        <SubirComprobante reporte={reporte} onSubmit={onSubmit}
+            titulo={binance.detecta ? 'Sube la captura y lo revisamos' : 'Ya pagué: sube la captura'} placeholder="ID de la orden de Binance (opcional)" />
+    );
+    const binanceId = binance.pay_id && (
+        <>
+            <div className="flex items-center justify-between gap-3 rounded-xl border px-4 py-3" style={{ borderColor: 'var(--border-light)' }}>
+                <div className="min-w-0">
+                    <p className="text-[11px] font-bold uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>Nuestro Binance ID</p>
+                    <p className="truncate text-lg font-black tabular-nums" style={{ color: 'var(--text-primary)' }}>{binance.pay_id}</p>
+                </div>
+                <Copiar texto={binance.pay_id} />
+            </div>
+            <p className="mt-3 text-sm" style={{ color: 'var(--text-secondary)' }}>
+                En tu app de Binance entra a <strong>Pagar → Enviar → Binance ID</strong>, pega el nuestro, revisa que diga <strong>APPLEBOSS</strong> y
+                envía exactamente <strong>{monto}</strong>.
+            </p>
+        </>
+    );
+
+    return (
+        <div className="overflow-hidden rounded-2xl border" style={{ borderColor: 'var(--border-light)', background: 'var(--surface-white)' }}>
+            <div className="px-6 py-5 text-center" style={{ background: 'var(--ab-navy)' }}>
+                <p className="text-[11px] font-bold uppercase tracking-widest text-white/70">{binance.monto_puesto ? 'Vas a pagar' : 'Monto exacto a enviar'}</p>
+                <motion.p initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
+                    className="mt-1 text-3xl font-black tabular-nums" style={{ color: 'var(--ab-lime)' }}>
+                    {monto}
+                </motion.p>
+                <p className="mt-1 text-xs text-white/70">Equivale a {money(pedido.total)} al dólar paralelo</p>
+            </div>
+
+            <div className="px-6 pt-6">
+                {binance.qr ? (
+                    <div className="pb-6 text-center">
+                        <div className="mx-auto w-fit rounded-xl border bg-white p-5" style={{ borderColor: 'var(--border-light)' }}>
+                            <QRCodeSVG value={binance.qr} level="M" title={`QR de Binance Pay para el pedido ${pedido.codigo}`} className="h-56 w-56" />
+                        </div>
+                        <p className="mt-4 text-base font-black" style={{ color: 'var(--text-primary)' }}>Escanéalo con tu app de Binance</p>
+                        {binance.monto_puesto ? (
+                            <p className="mt-1 text-sm" style={{ color: 'var(--text-secondary)' }}>El monto ya está puesto: solo confirma.</p>
+                        ) : (
+                            <div className="mt-1 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-sm" style={{ color: 'var(--text-secondary)' }}>
+                                <span>Elige {binance.moneda} y escribe el monto exacto: <strong className="tabular-nums" style={{ color: 'var(--text-primary)' }}>{monto}</strong></span>
+                                <Copiar texto={Number(binance.monto_usdt).toFixed(2)} />
+                            </div>
+                        )}
+                        {binance.enlace && (
+                            <a href={binance.enlace} target="_blank" rel="noreferrer"
+                                className="mt-5 inline-flex h-12 w-full items-center justify-center rounded-full px-6 text-sm font-bold text-white md:hidden"
+                                style={{ background: 'var(--ab-navy)' }}>
+                                Pagar con Binance en este celular
+                            </a>
+                        )}
+                        {binance.detecta && <Esperando />}
+                    </div>
+                ) : (
+                    <div className="pb-6">
+                        {binanceId}
+                        {binance.detecta && <Esperando />}
+                    </div>
+                )}
+
+                {binance.qr && binanceId && <Desplegable titulo="¿No puedes escanear? Usa el Binance ID">{binanceId}</Desplegable>}
+                {binance.detecta
+                    ? <Desplegable titulo="¿Pagaste y no se confirmó en 5 minutos?">{comprobante}</Desplegable>
+                    : <div className="pb-6">{comprobante}</div>}
+            </div>
+        </div>
+    );
+}
+
 const usdt = (n) => Number(n).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 function PagoInterno({ pedido, token, qr, transferencia, binance, metodo }) {
@@ -80,8 +222,8 @@ function PagoInterno({ pedido, token, qr, transferencia, binance, metodo }) {
         if (!yaLimpio.current) { clear(); yaLimpio.current = true; }
     }, [clear]);
 
-    // Preguntamos al servidor hasta que se confirme o se cancele: el QR lo confirma el banco (rápido); la
-    // transferencia y Binance manual, una persona del equipo (más espaciado)
+    // Preguntamos al servidor hasta que se confirme o se cancele: los QR se confirman solos (rápido); la
+    // transferencia, una persona del equipo (más espaciado)
     useEffect(() => {
         if (confirmado || estado === 'cancelado' || metodo === 'efectivo_tienda') return undefined;
         const preguntar = async () => {
@@ -95,7 +237,7 @@ function PagoInterno({ pedido, token, qr, transferencia, binance, metodo }) {
                 if (d.pago_confirmado) setConfirmado(true);
             } catch { /* si falla una consulta, se reintenta en la siguiente */ }
         };
-        const id = setInterval(preguntar, metodo === 'qr_baneco' ? 5000 : 15000);
+        const id = setInterval(preguntar, metodo === 'transferencia' ? 15000 : 5000);
         // Vuelve de la app del banco o de Binance: el celular tuvo la página en pausa, así que se pregunta en el acto
         const alVolver = () => { if (document.visibilityState === 'visible') preguntar(); };
         document.addEventListener('visibilitychange', alVolver);
@@ -193,11 +335,7 @@ function PagoInterno({ pedido, token, qr, transferencia, binance, metodo }) {
                                                     style={{ borderColor: 'var(--ab-navy)', color: 'var(--ab-navy)' }}>
                                                     Guardar el QR
                                                 </a>
-                                                <div role="status" className="mt-5 flex items-center justify-center gap-2 text-xs" style={{ color: 'var(--text-secondary)' }}>
-                                                    <motion.span animate={{ opacity: [1, 0.3, 1] }} transition={{ repeat: Infinity, duration: 1.6 }}
-                                                        className="h-2 w-2 shrink-0 rounded-full" style={{ background: 'var(--ab-lime)' }} />
-                                                    Esperando tu pago. Se confirma solo: puedes cerrar esta página y te avisamos por correo.
-                                                </div>
+                                                <Esperando />
                                             </>
                                         ) : (
                                             <>
@@ -238,50 +376,8 @@ function PagoInterno({ pedido, token, qr, transferencia, binance, metodo }) {
                                     </div>
                                 )}
 
-                                {/* Binance Pay manual: el cliente manda los USDT a nuestro Binance ID desde su app */}
                                 {metodo === 'binance_pay' && (binance ? (
-                                    <div className="overflow-hidden rounded-2xl border" style={{ borderColor: 'var(--border-light)', background: 'var(--surface-white)' }}>
-                                        <div className="px-6 py-5 text-center" style={{ background: 'var(--ab-navy)' }}>
-                                            <p className="text-[11px] font-bold uppercase tracking-widest text-white/70">Monto exacto a enviar</p>
-                                            <motion.p initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
-                                                className="mt-1 text-3xl font-black tabular-nums" style={{ color: 'var(--ab-lime)' }}>
-                                                {usdt(binance.monto_usdt)} {binance.moneda}
-                                            </motion.p>
-                                            <p className="mt-1 text-xs text-white/70">Equivale a {money(pedido.total)} al dólar paralelo</p>
-                                        </div>
-
-                                        <div className="p-6">
-                                            <div className="flex items-center justify-between gap-3 rounded-xl border px-4 py-3" style={{ borderColor: 'var(--border-light)' }}>
-                                                <div className="min-w-0">
-                                                    <p className="text-[11px] font-bold uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>Nuestro Binance ID</p>
-                                                    <p className="truncate text-lg font-black tabular-nums" style={{ color: 'var(--text-primary)' }}>{binance.pay_id}</p>
-                                                </div>
-                                                <Copiar texto={binance.pay_id} />
-                                            </div>
-
-                                            <ol className="mt-5 space-y-3">
-                                                {[
-                                                    <>Abre tu app de Binance y entra a <strong>Pagar → Enviar</strong>.</>,
-                                                    <>Elige <strong>Binance ID</strong> y pega el nuestro.</>,
-                                                    <>Antes de confirmar, revisa que el destinatario diga <strong>APPLEBOSS</strong>.</>,
-                                                    <>Elige <strong>{binance.moneda}</strong> (Binance a veces trae otra moneda elegida) y envía exactamente <strong>{usdt(binance.monto_usdt)} {binance.moneda}</strong>. En la nota escribe <strong>{pedido.codigo}</strong>.</>,
-                                                    binance.detecta
-                                                        ? <>Listo. Se confirma solo en uno o dos minutos: puedes cerrar esta página y te avisamos por correo.</>
-                                                        : <>Sube aquí la captura del pago.</>,
-                                                ].map((paso, i) => (
-                                                    <motion.li key={i} initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 + i * 0.07 }}
-                                                        className="flex gap-3 text-sm" style={{ color: 'var(--text-secondary)' }}>
-                                                        <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-black"
-                                                            style={{ background: 'var(--ab-lime)', color: 'var(--text-on-lime)' }}>{i + 1}</span>
-                                                        <span className="pt-0.5">{paso}</span>
-                                                    </motion.li>
-                                                ))}
-                                            </ol>
-
-                                            <SubirComprobante reporte={reporte} onSubmit={enviarComprobante}
-                                                titulo={binance.detecta ? '¿Pagaste y no se confirmó en 5 minutos? Sube la captura' : 'Ya pagué: sube la captura'} placeholder="ID de la orden de Binance (opcional)" />
-                                        </div>
-                                    </div>
+                                    <PagoBinance binance={binance} pedido={pedido} reporte={reporte} onSubmit={enviarComprobante} />
                                 ) : (
                                     <div className="rounded-2xl border p-6 text-center" style={{ borderColor: 'var(--border-light)', background: 'var(--surface-white)' }}>
                                         <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>

@@ -83,6 +83,7 @@ class SecurityHeadersMiddleware
     private function cspProduction(): string
     {
         $m = $this->medicionDeTerceros();
+        $g = $this->mapaDeGoogle();
 
         return implode('; ', [
             // Solo recursos del propio dominio por defecto
@@ -90,7 +91,7 @@ class SecurityHeadersMiddleware
 
             // Scripts: self + inline (Inertia/React necesita inline en el <head>) + la medición de Cloudflare,
             // que el proxy inyecta solo en producción.
-            "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com" . $m['script'],
+            "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com" . $m['script'] . $g['script'],
 
             // Estilos: self + inline (Tailwind genera estilos inline) + bunny fonts + google fonts
             "style-src 'self' 'unsafe-inline' https://fonts.bunny.net https://fonts.googleapis.com",
@@ -99,10 +100,10 @@ class SecurityHeadersMiddleware
             "font-src 'self' https://fonts.bunny.net https://fonts.gstatic.com data:",
 
             // Imágenes: self + data URIs + blob (avatares, logos inline)
-            "img-src 'self' data: blob: https://tile.openstreetmap.org" . $m['img'],
+            "img-src 'self' data: blob: https://tile.openstreetmap.org" . $m['img'] . $g['img'],
 
             // Fetch/XHR: self + el envío de la medición de Cloudflare
-            "connect-src 'self' https://cloudflareinsights.com https://static.cloudflareinsights.com" . $m['connect'],
+            "connect-src 'self' https://cloudflareinsights.com https://static.cloudflareinsights.com" . $m['connect'] . $g['connect'],
 
             // Workers (service worker, etc.)
             "worker-src 'self' blob:",
@@ -158,17 +159,37 @@ class SecurityHeadersMiddleware
         return $m;
     }
 
+    /**
+     * Mapa de Google del checkout: solo si la tienda tiene su clave. Va en todas las páginas porque Inertia navega sin
+     * recargar y la política que vale es la de la primera. Los hosts van uno por uno: el comodín de googleapis.com
+     * también cubre archivos que sube cualquiera (storage.googleapis.com); en imágenes no hay ese riesgo.
+     */
+    private function mapaDeGoogle(): array
+    {
+        if (blank(config('services.google_maps.clave'))) {
+            return ['script' => '', 'connect' => '', 'img' => ''];
+        }
+
+        return [
+            'script'  => ' https://maps.googleapis.com https://maps.gstatic.com',
+            'connect' => ' https://maps.googleapis.com https://maps.gstatic.com https://places.googleapis.com',
+            'img'     => ' https://*.googleapis.com https://*.gstatic.com',
+        ];
+    }
+
     /* ──────────────────────────────────────────────────────────────────
      * CSP DESARROLLO / LOCAL
      * Permisiva para que Vite HMR funcione en localhost.
      * ────────────────────────────────────────────────────────────────── */
     private function cspDevelopment(): string
     {
+        $g = $this->mapaDeGoogle();
+
         return implode('; ', [
             "default-src 'self'",
 
             // Vite HMR carga scripts desde localhost:5173, o 5174 si 5173 ya esta ocupado.
-            "script-src 'self' 'unsafe-inline' 'unsafe-eval' http://localhost:5173 http://127.0.0.1:5173 http://localhost:5174 http://127.0.0.1:5174",
+            "script-src 'self' 'unsafe-inline' 'unsafe-eval' http://localhost:5173 http://127.0.0.1:5173 http://localhost:5174 http://127.0.0.1:5174" . $g['script'],
 
             // Estilos: self + inline + bunny fonts + google fonts + vite dev server
             "style-src 'self' 'unsafe-inline' https://fonts.bunny.net https://fonts.googleapis.com http://localhost:5173 http://127.0.0.1:5173 http://localhost:5174 http://127.0.0.1:5174",
@@ -177,10 +198,10 @@ class SecurityHeadersMiddleware
             "font-src 'self' https://fonts.bunny.net https://fonts.gstatic.com data: http://localhost:5173 http://127.0.0.1:5173 http://localhost:5174 http://127.0.0.1:5174",
 
             // Imágenes
-            "img-src 'self' data: blob: https://tile.openstreetmap.org",
+            "img-src 'self' data: blob: https://tile.openstreetmap.org" . $g['img'],
 
             // WebSocket de Vite HMR (ws://) + fetch normal
-            "connect-src 'self' http://localhost:5173 ws://localhost:5173 http://127.0.0.1:5173 ws://127.0.0.1:5173 http://localhost:5174 ws://localhost:5174 http://127.0.0.1:5174 ws://127.0.0.1:5174",
+            "connect-src 'self' http://localhost:5173 ws://localhost:5173 http://127.0.0.1:5173 ws://127.0.0.1:5173 http://localhost:5174 ws://localhost:5174 http://127.0.0.1:5174 ws://127.0.0.1:5174" . $g['connect'],
 
             // Workers
             "worker-src 'self' blob:",

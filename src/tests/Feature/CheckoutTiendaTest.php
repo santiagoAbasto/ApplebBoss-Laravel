@@ -5,12 +5,14 @@ namespace Tests\Feature;
 use App\Models\CatalogoPublicacion;
 use App\Models\Celular;
 use App\Models\Pedido;
+use App\Models\User;
 use App\Support\Checkout\ConfirmadorDePago;
 use App\Support\Checkout\CreadorDePedido;
 use App\Support\Checkout\Entrega;
 use App\Support\Pagos\MetodosDePago;
 use App\Support\Checkout\StockDePedidos;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 /**
@@ -335,6 +337,19 @@ class CheckoutTiendaTest extends TestCase
         $this->assertEqualsWithDelta(-17.3712, (float) $pedido->envio_lat, 0.0001);
         $this->assertSame(0.0, (float) $pedido->costo_envio);
         $this->assertSame(6500.0, (float) $pedido->total);
+    }
+
+    public function test_el_checkout_usa_google_maps_solo_con_clave_y_con_el_area_del_delivery(): void
+    {
+        $this->actingAs(User::factory()->create(['rol' => 'cliente']));
+
+        config(['services.google_maps.clave' => null]);
+        $this->get('/checkout')->assertInertia(fn (Assert $p) => $p->component('Store/Checkout')->where('mapa', null));
+
+        config(['services.google_maps.clave' => 'clave-de-prueba']);
+        $this->get('/checkout')->assertInertia(fn (Assert $p) => $p
+            ->where('mapa.clave', 'clave-de-prueba')
+            ->where('mapa.area', ['north' => -17.20, 'south' => -17.60, 'east' => -65.90, 'west' => -66.45]));
     }
 
     public function test_el_delivery_pide_zona_barrio_y_direccion(): void

@@ -503,6 +503,10 @@ export const Oleophobic = makeIcon('Oleophobic', <>
     <path d="M12 3.25s-4.25 4.6-4.25 7.6a4.25 4.25 0 0 0 8.5 0c0-3-4.25-7.6-4.25-7.6z" /><path d="M3.25 20h17.5" /><path d="M5.25 16.5l1.5 1.5M18.75 16.5l-1.5 1.5" />
 </>);
 // Esquinas de guía alrededor de un equipo (instalación alineada).
+// Flecha que sube a una bandeja (subir un archivo).
+export const Upload = makeIcon('Upload', <>
+    <path d="M12 15.25V4.25M7.75 8.25L12 4l4.25 4.25" /><path d="M4.25 14.75v3a2 2 0 0 0 2 2h11.5a2 2 0 0 0 2-2v-3" />
+</>);
 export const Install = makeIcon('Install', <>
     <path d="M3.25 7.75v-3a1.5 1.5 0 0 1 1.5-1.5h3M16.25 3.25h3a1.5 1.5 0 0 1 1.5 1.5v3M20.75 16.25v3a1.5 1.5 0 0 1-1.5 1.5h-3M7.75 20.75h-3a1.5 1.5 0 0 1-1.5-1.5v-3" />
     <rect x="8.25" y="6.25" width="7.5" height="11.5" rx="1.5" />

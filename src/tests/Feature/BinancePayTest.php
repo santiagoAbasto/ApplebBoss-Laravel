@@ -96,14 +96,11 @@ class BinancePayTest extends TestCase
     public function test_la_llamada_va_firmada_como_espera_binance(): void
     {
         $this->fingir(['*binancepay*' => Http::response(['status' => 'SUCCESS', 'data' => [
-            'checkoutUrl' => 'https://pay.binance.com/abc', 'prepayId' => 'pp-1',
+            'qrContent' => 'https://app.binance.com/qr/orden', 'universalUrl' => 'https://app.binance.com/payment/abc', 'prepayId' => 'pp-1',
         ]])]);
 
         $pedido = $this->pedido();
-        $r = BinancePay::crearOrden($pedido->load('items'));
-
-        $this->assertSame('https://pay.binance.com/abc', $r['url']);
-        $this->assertSame(500.0, $r['monto_usdt']);
+        $this->assertSame(['qr' => 'https://app.binance.com/qr/orden', 'enlace' => 'https://app.binance.com/payment/abc'], BinancePay::orden($pedido));
 
         Http::assertSent(function ($req) {
             $firma = $req->header('BinancePay-Signature')[0] ?? '';
@@ -113,6 +110,81 @@ class BinancePayTest extends TestCase
                 && preg_match('/^[0-9A-F]{128}$/', $firma) === 1
                 && ($req->header('BinancePay-Certificate-SN')[0] ?? '') === 'llave';
         });
+    }
+
+    /* ─── El QR de la página de pago ──────────────────────────────────────── */
+
+    public function test_con_llave_de_comercio_la_pagina_muestra_el_qr_con_el_monto_y_no_pide_otra_orden_al_recargar(): void
+    {
+        config(['pagos.binance.pay_id' => '123456789', 'pagos.binance.qr' => 'https://app.binance.com/qr/tienda']);
+        $this->fingir(['*openapi/v3/order' => Http::response(['status' => 'SUCCESS', 'data' => [
+            'qrContent' => 'https://app.binance.com/qr/orden', 'universalUrl' => 'https://app.binance.com/payment/abc',
+        ]])]);
+        $pedido = $this->pedido();
+
+        foreach ([1, 2] as $_) {
+            $this->get("/pedido/{$pedido->codigo}/pago?t={$pedido->token_seguimiento}")->assertOk()
+                ->assertInertia(fn ($page) => $page->component('Store/Pago')
+                    ->where('binance.qr', 'https://app.binance.com/qr/orden')
+                    ->where('binance.enlace', 'https://app.binance.com/payment/abc')
+                    ->where('binance.monto_puesto', true)
+                    ->where('binance.monto_usdt', 500));
+        }
+
+        $ordenes = Http::recorded(fn ($req) => str_ends_with($req->url(), '/v3/order'));
+        $this->assertCount(1, $ordenes, 'Binance rechaza una segunda orden con la misma referencia');
+        // Binance solo acepta letras y números en la referencia, y la orden no puede durar más que la reserva
+        $this->assertMatchesRegularExpression('/^[A-Za-z0-9]{1,32}$/', $ordenes->first()[0]['merchantTradeNo']);
+        $this->assertSame($pedido->fresh()->expira_en->getTimestampMs(), $ordenes->first()[0]['orderExpireTime']);
+    }
+
+    public function test_si_binance_rechaza_la_llave_se_cobra_con_el_qr_de_la_tienda(): void
+    {
+        config(['pagos.binance.pay_id' => '123456789', 'pagos.binance.qr' => 'https://app.binance.com/qr/tienda']);
+        $this->fingir(['*binancepay*' => Http::response(['status' => 'FAIL', 'code' => '400004', 'errorMessage' => 'Invalid API-key, IP, or permissions for action'], 400)]);
+        $pedido = $this->pedido();
+
+        $this->get("/pedido/{$pedido->codigo}/pago?t={$pedido->token_seguimiento}")->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('binance.qr', 'https://app.binance.com/qr/tienda')
+                ->where('binance.monto_puesto', false)
+                ->where('binance.pay_id', '123456789'));
+
+        $this->assertFalse(BinancePay::automatico(), 'no se golpea a Binance en cada visita con una llave que rechaza');
+        config(['pagos.binance.api_key' => 'llave-nueva']);
+        $this->assertTrue(BinancePay::automatico(), 'con otra llave se vuelve a intentar en el acto');
+    }
+
+    public function test_un_pedido_vencido_no_crea_una_orden(): void
+    {
+        $this->fingir(['*binancepay*' => Http::response(['status' => 'SUCCESS', 'data' => ['qrContent' => 'x']])]);
+        $pedido = $this->pedido();
+        $pedido->forceFill(['expira_en' => now()->subMinute()])->save();
+
+        $this->assertNull(BinancePay::orden($pedido));
+        Http::assertNotSent(fn ($req) => str_contains($req->url(), 'binancepay'));
+    }
+
+    public function test_si_se_pierde_el_aviso_la_revision_de_cada_minuto_confirma_la_orden_pagada(): void
+    {
+        $this->fingir([
+            '*openapi/v3/order' => Http::response(['status' => 'SUCCESS', 'data' => ['qrContent' => 'https://app.binance.com/qr/orden']]),
+            '*order/query' => Http::sequence()
+                ->push(['status' => 'SUCCESS', 'data' => ['status' => 'INITIAL', 'orderAmount' => '500']])
+                ->push(['status' => 'SUCCESS', 'data' => ['status' => 'PAID', 'orderAmount' => '500']]),
+        ]);
+        $pedido = $this->pedido();
+        BinancePay::orden($pedido);
+
+        $this->artisan('pagos:revisar-binance')->assertSuccessful();
+        $this->assertFalse($pedido->fresh()->pagoConfirmado());
+
+        $this->artisan('pagos:revisar-binance')->assertSuccessful();
+        $this->assertTrue($pedido->fresh()->pagoConfirmado());
+        $this->assertSame('vendido', Celular::find($pedido->items->first()->producto_id)->estado);
+
+        $this->artisan('pagos:revisar-binance')->assertSuccessful();
+        $this->assertCount(2, Http::recorded(fn ($req) => str_ends_with($req->url(), 'order/query')), 'ya pagado, no se vuelve a preguntar');
     }
 
     /* ─── LO CRÍTICO: el webhook no es un comprobante ─────────────────────── */
@@ -197,7 +269,7 @@ class BinancePayTest extends TestCase
         $this->fingir(['*binancepay*' => Http::response([], 451)]);
         $pedido = $this->pedido();
 
-        BinancePay::crearOrden($pedido->load('items'));
+        BinancePay::orden($pedido);
 
         // Sin forma de cobrar, mejor no ofrecerlo que dejar al cliente trabado
         $this->assertFalse(BinancePay::disponible());

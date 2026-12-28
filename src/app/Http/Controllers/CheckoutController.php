@@ -41,6 +41,7 @@ class CheckoutController extends Controller
             // La tabla de costos solo viaja si el envío se está ofreciendo de verdad
             'destinos' => in_array(Entrega::ENVIO, array_column($opciones, 'valor'), true) ? Entrega::destinos() : [],
             'metodos'  => MetodosDePago::disponibles(),
+            'mapa'     => $this->mapa(),
             // Ya dio estos datos al crear la cuenta: no se los volvemos a pedir (el invitado los escribe)
             'cliente'  => [
                 'nombre'   => $request->user()?->name,
@@ -48,6 +49,21 @@ class CheckoutController extends Controller
                 'telefono' => $request->user()?->telefono,
             ],
         ]);
+    }
+
+    /** Google Maps para marcar el delivery. Null sin clave: el checkout usa el mapa de respaldo. */
+    private function mapa(): ?array
+    {
+        if (blank(config('services.google_maps.clave'))) {
+            return null;
+        }
+        $a = (array) config('envios.delivery.area');
+
+        return [
+            'clave'  => config('services.google_maps.clave'),
+            'mapaId' => config('services.google_maps.mapa_id'),
+            'area'   => ['north' => $a['lat_max'], 'south' => $a['lat_min'], 'east' => $a['lng_max'], 'west' => $a['lng_min']],
+        ];
     }
 
     /** Crea el pedido con los precios del servidor y manda a pagar. */
@@ -149,20 +165,8 @@ class CheckoutController extends Controller
             }
         }
 
-        // Binance Pay: si la API atiende, cobra en su propia pantalla como Libélula. Si no (el
-        // servidor está donde Binance no opera), el cliente paga al Pay ID desde su app.
-        $binance = null;
-        if ($pedido->metodo_pago === MetodosDePago::BINANCE_PAY && ! $pedido->pagoConfirmado() && BinancePay::disponible()) {
-            $orden = BinancePay::crearOrden($pedido);
-
-            if ($orden) {
-                $pedido->forceFill(['pago_referencia' => $orden['prepay_id']])->save();
-
-                return redirect()->away($orden['url']);
-            }
-
-            $binance = BinancePay::datosManuales($pedido);
-        }
+        $binance = $pedido->metodo_pago === MetodosDePago::BINANCE_PAY && ! $pedido->pagoConfirmado() && BinancePay::disponible()
+            ? BinancePay::datosDePago($pedido) : null;
 
         $qr = $pedido->metodo_pago === MetodosDePago::QR_BANECO ? CobroQr::imagen($pedido) : null;
 

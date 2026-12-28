@@ -58,4 +58,11 @@ return [
         'client_secret' => env('GOOGLE_LOGIN_CLIENT_SECRET'),
         'redirect'      => env('GOOGLE_LOGIN_REDIRECT', env('APP_URL') . '/auth/google/callback'),
     ],
+
+    // Mapa del delivery en el checkout. La clave viaja al navegador: lo que la protege es su restricción por sitio
+    // web y por API (Maps JavaScript, Geocoding y Places New). Sin clave se usa el mapa de OpenStreetMap.
+    'google_maps' => [
+        'clave'   => env('GOOGLE_MAPS_KEY'),
+        'mapa_id' => env('GOOGLE_MAPS_ID', 'DEMO_MAP_ID'),
+    ],
 ];

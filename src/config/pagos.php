@@ -47,8 +47,8 @@ return [
     | dólar PARALELO (App\Support\Pagos\TipoDeCambio), nunca del oficial: usar el equivocado es
     | perder plata en cada venta. Sin tipo de cambio, el método no se ofrece.
     |
-    | DOS MODOS:
-    | - Automático: con API key y secret, se crea la orden en Binance y se confirma sola.
+    | MODOS:
+    | - Automático: con la llave del portal de comercios (merchant.binance.com), cada pedido tiene su QR con el monto puesto.
     | - Manual: con el Binance ID, el cliente manda los USDT desde su app y sube la captura; el
     |   equipo confirma en el panel. Es el modo que queda cuando la API no responde (desde un
     |   servidor en EE. UU., Binance contesta 451 y no atiende).
@@ -66,6 +66,8 @@ return [
         // El Binance ID de la cuenta de la tienda (Binance Pay → arriba, junto al nombre). No es
         // secreto: se le muestra al cliente para que envíe los USDT desde su app.
         'pay_id'     => env('BINANCE_PAY_ID'),
+        // Lo que dice el QR de cobro de la tienda (app de Binance → Pay → Recibir): un enlace https://app.binance.com/qr/… No es secreto.
+        'qr'         => env('BINANCE_PAY_QR'),
         'lectura_key'    => env('BINANCE_LECTURA_KEY'),
         'lectura_secret' => env('BINANCE_LECTURA_SECRET'),
         'proxy'          => env('BINANCE_PROXY'),
