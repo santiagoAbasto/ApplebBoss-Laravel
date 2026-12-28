@@ -362,7 +362,7 @@ export default function Index({ ventas }) {
                       const ganancia = enUsd(i.ganancia, i, dolarHoy);
                       return (
                         <Fragment key={`${i.id_venta}-${idx}`}>
-                        {i.mes !== visibles[idx - 1]?.mes && <EncabezadoMes clave={i.mes} t={resumenMes[i.mes]} colSpan={9} />}
+                        {i.mes !== visibles[idx - 1]?.mes && <EncabezadoMes clave={i.mes} t={resumenMes[i.mes]} />}
                         <tr className="align-middle transition-colors hover:bg-slate-50/70">
                           <td className="px-5 py-3">
                             <p className="font-mono text-[13px] font-bold text-[#585E9F]">{i.codigoNota}</p>

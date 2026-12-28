@@ -58,35 +58,39 @@ export function DetalleVendido({ fila, tipo }) {
   );
 }
 
-function Cifra({ label, bs, usd, aprox, signo = '', tone = 'text-slate-900' }) {
+const plural = (n, uno, varios) => `${n.toLocaleString('es-BO')} ${n === 1 ? uno : varios}`;
+
+/** Monto del mes en su columna: bolivianos arriba, dólares abajo, como las filas de venta. */
+function CeldaMes({ bs, usd, aprox, signo = '', tone, children }) {
   return (
-    <p className="whitespace-nowrap text-xs text-slate-500">
-      {label} <span className={`font-bold tabular-nums ${tone}`}>{signo}{bsFmt(bs)}</span>
-      {usd != null && <span className="text-slate-400"> · <Usd valor={usd} aprox={aprox} signo={signo} /></span>}
-    </p>
+    <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
+      <p className={`font-extrabold ${tone}`}>{signo}{bsFmt(bs)}</p>
+      <p className="mt-0.5 text-[11px] font-semibold text-slate-400"><Usd valor={usd} aprox={aprox} signo={signo} /></p>
+      {children}
+    </td>
   );
 }
 
-const plural = (n, uno, varios) => `${n.toLocaleString('es-BO')} ${n === 1 ? uno : varios}`;
-
-/** Fila de encabezado de un mes con sus totales (de todo el mes filtrado, no solo de lo que se ve). */
-export function EncabezadoMes({ clave, t, colSpan }) {
+/** Fila de encabezado de un mes con sus totales (de todo el mes filtrado, no solo de lo que se ve), cada uno bajo su columna. */
+export function EncabezadoMes({ clave, t }) {
   return (
-    <tr className="bg-[#011446]/[0.04]">
-      <td colSpan={colSpan} className="p-0">
-        {/* sticky: en celular la tabla se desliza de lado y el resumen del mes queda a la vista */}
-        <div className="sticky left-0 flex max-w-[calc(100vw-2.5rem)] flex-wrap items-center gap-x-5 gap-y-1 px-5 py-2.5">
-          <p className="flex items-center gap-2 text-sm font-extrabold text-[#011446]">
-            <CalendarDays className="h-4 w-4 text-[#585E9F]" /> {nombreMes(clave)}
-          </p>
-          <p className="text-xs font-semibold text-slate-500">{plural(t.ventas, 'venta', 'ventas')} · {plural(t.productos, 'producto', 'productos')}</p>
-          <Cifra label="Cobrado" bs={t.bs.cobrado} usd={t.usd?.cobrado} aprox={t.aprox} />
-          <Cifra label="Ganancia" bs={t.bs.ganancia} usd={t.usd?.ganancia} aprox={t.aprox} signo="+" tone="text-emerald-700" />
-          {t.bs.perdidas > 0 && (
-            <Cifra label="Bajo el costo" bs={t.bs.perdidas} usd={t.usd?.perdidas} aprox={t.aprox} signo="−" tone="text-rose-600" />
-          )}
-        </div>
+    <tr className="border-t-2 border-[#585E9F]/20 bg-[#585E9F]/[0.06] align-middle">
+      <td className="whitespace-nowrap px-5 py-3">
+        <p className="flex items-center gap-2 text-sm font-extrabold text-[#011446]">
+          <CalendarDays className="h-4 w-4 text-[#585E9F]" /> {nombreMes(clave)}
+        </p>
       </td>
+      <td className="whitespace-nowrap px-4 py-3 text-xs font-semibold text-slate-500" colSpan={4}>
+        {plural(t.ventas, 'venta', 'ventas')} · {plural(t.productos, 'producto', 'productos')}
+      </td>
+      <CeldaMes bs={t.bs.costo} usd={t.usd?.costo} aprox={t.aprox} tone="text-slate-500" />
+      <CeldaMes bs={t.bs.cobrado} usd={t.usd?.cobrado} aprox={t.aprox} tone="text-slate-900" />
+      <CeldaMes bs={t.bs.ganancia} usd={t.usd?.ganancia} aprox={t.aprox} signo="+" tone="text-emerald-700">
+        {t.bs.perdidas > 0 && (
+          <p className="mt-1 text-[11px] font-semibold text-rose-600" title="Ventas por debajo del costo">Bajo el costo −{bsFmt(t.bs.perdidas)}</p>
+        )}
+      </CeldaMes>
+      <td />
     </tr>
   );
 }
