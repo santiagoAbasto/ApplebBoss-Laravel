@@ -79,6 +79,7 @@ class LibelulaTest extends TestCase
         ])]);
 
         $pedido = $this->pedido();
+        $pedido->forceFill(['total' => $pedido->total + 1040])->save(); // pidió factura
         $r = Libelula::registrarDeuda($pedido->load('items'));
 
         $this->assertSame('https://libelula.bo/pagar/abc', $r['url']);
@@ -91,7 +92,8 @@ class LibelulaTest extends TestCase
                 && $d['identificador'] === $pedido->codigo
                 && $d['nombre_cliente'] === 'Ana'
                 && $d['apellido_cliente'] === 'Quispe'
-                && $d['lineas_detalle_deuda'][0]['costo_unitario'] === 6500.0;
+                && $d['lineas_detalle_deuda'][0]['costo_unitario'] === 6500.0
+                && $d['lineas_detalle_deuda'][1]['costo_unitario'] === 1040.0;
         });
     }
 

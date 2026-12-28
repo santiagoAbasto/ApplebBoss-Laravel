@@ -42,6 +42,7 @@ class CheckoutController extends Controller
             'destinos' => in_array(Entrega::ENVIO, array_column($opciones, 'valor'), true) ? Entrega::destinos() : [],
             'metodos'  => MetodosDePago::disponibles(),
             'mapa'     => $this->mapa(),
+            'factura'  => config('pagos.factura'),
             // Ya dio estos datos al crear la cuenta: no se los volvemos a pedir (el invitado los escribe)
             'cliente'  => [
                 'nombre'   => $request->user()?->name,
@@ -75,8 +76,9 @@ class CheckoutController extends Controller
             'nombre_cliente'     => ['required', 'string', 'max:120'],
             'email_cliente'      => ['required', 'email:rfc', 'max:150'],
             'telefono_cliente'   => ['required', 'string', 'max:30', 'regex:/^\+?[\d\s\-().]{7,30}$/'],
-            'documento'          => ['nullable', 'string', 'max:30'],
-            'razon_social'       => ['nullable', 'string', 'max:150'],
+            'factura'            => ['boolean'],
+            'documento'          => ['nullable', 'required_if_accepted:factura', 'string', 'max:30', 'regex:/(\d\D*){5}/'],
+            'razon_social'       => ['nullable', 'required_if_accepted:factura', 'string', 'max:150'],
             // Solo lo que se está ofreciendo: sin forma de cobrar a distancia no hay envío ni delivery
             'tipo_entrega'       => ['required', Rule::in(Entrega::valores())],
             'envio_departamento' => ['nullable', 'string', 'max:40'],
@@ -91,6 +93,10 @@ class CheckoutController extends Controller
             'envio_telefono'     => ['nullable', 'string', 'max:30'],
             'metodo_pago'        => ['required', Rule::in(MetodosDePago::valores())],
             'notas_cliente'      => ['nullable', 'string', 'max:500'],
+        ], [
+            'documento.required_if_accepted'    => 'Escribe el CI o NIT para tu factura.',
+            'documento.regex'                   => 'Revisa el CI o NIT: le faltan números.',
+            'razon_social.required_if_accepted' => 'Escribe a nombre de quién va la factura.',
         ]);
 
         // «Pago al retirar» con algo que llega a una casa es imposible: el cliente nunca pasa por la tienda.

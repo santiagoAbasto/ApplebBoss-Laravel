@@ -5,7 +5,7 @@ import {
     GitCompare, HardDrive, Layers, Link as Enlace, MapPin, Memory, MessageCircle, Package, Palette, ScreenSize, SecureBox, ShieldCheck,
     ShoppingBag, Signal, SmartHome, Smartphone, Speaker, Store, StorePickup, Truck, UsbC, Voice, WatchCase, X, Zap, ZoomIn,
 } from '@/Components/Store/Icons';
-import StoreLayout, { StoreContainer, useStoreCart, useWhatsApp, useUsdt } from '@/Layouts/StoreLayout';
+import StoreLayout, { StoreContainer, recargoFactura, useStoreCart, useWhatsApp, useUsdt } from '@/Layouts/StoreLayout';
 import ProductCard from '@/Components/Store/ProductCard';
 import ProductVisual from '@/Components/Store/ProductVisual';
 import GuiaEsim from '@/Components/Store/GuiaEsim';
@@ -475,7 +475,7 @@ function CompraConfianza({ product, ciudad }) {
 }
 
 // ─── PDP inner (inside CartContext) ────────────────────────────────────────
-function ProductInner({ product, related, crossSell, faqs = [] }) {
+function ProductInner({ product, related, crossSell, faqs = [], factura }) {
     const { add } = useStoreCart();
     const wa = useWhatsApp();
     const enUsdt = useUsdt();
@@ -483,6 +483,8 @@ function ProductInner({ product, related, crossSell, faqs = [] }) {
     const [activeSection, setActiveSection] = useState('descripcion');
     const [showBuyBar, setShowBuyBar] = useState(false);
     const heroRef = useRef(null);
+    const precio = product.promo_price ?? product.price;
+    const costoFactura = recargoFactura(precio, factura);
 
     // Píxel de Meta (solo si el visitante aceptó publicidad): el mismo ID que el feed del catálogo
     useEffect(() => {
@@ -649,6 +651,14 @@ function ProductInner({ product, related, crossSell, faqs = [] }) {
                                 </span>
                             )}
                         </div>
+
+                        {precio > 0 && (
+                            <p className="mt-2.5 text-sm" style={{ color: 'var(--text-secondary)' }}>
+                                {costoFactura > 0
+                                    ? <>Con factura: <strong className="tabular-nums" style={{ color: 'var(--text-primary)' }}>{money(precio + costoFactura)}</strong> (suma {factura.recargo}% de IVA e IT)</>
+                                    : `Con factura cuesta lo mismo en compras de hasta ${money(factura.incluida_hasta)}`}
+                            </p>
+                        )}
 
                         {/* Equivalente en USDT (al dólar paralelo, en vivo) — chip compacto que abraza su contenido */}
                         {enUsdt(product.promo_price ?? product.price) && (
@@ -999,10 +1009,10 @@ function ProductInner({ product, related, crossSell, faqs = [] }) {
 }
 
 // ─── PDP principal ─────────────────────────────────────────────────────────
-export default function Product({ product, related, crossSell, faqs = [] }) {
+export default function Product({ product, related, crossSell, faqs = [], factura }) {
     return (
         <StoreLayout>
-            <ProductInner product={product} related={related} crossSell={crossSell} faqs={faqs} />
+            <ProductInner product={product} related={related} crossSell={crossSell} faqs={faqs} factura={factura} />
         </StoreLayout>
     );
 }

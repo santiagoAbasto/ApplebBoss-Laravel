@@ -33,7 +33,15 @@
       return is_numeric($s) ? (float) $s : 0;
   };
 
-  // Mismo cálculo que el formulario: el descuento baja la base y sobre esa base van IVA (13 %) e IT (3 %)
+  // Mismo cálculo que el formulario: el descuento baja la base y sobre esa base van IVA (13 %) e IT (3 %).
+  // Hasta Bs 1.000 la factura va sin extra (config/pagos.php).
+  $netoTotal = collect($items)->sum(function ($it) use ($num) {
+      $it   = (array) $it;
+      $base = $num($it['precio_sin_factura'] ?? 0) * max(1, (int) $num($it['cantidad'] ?? 1));
+
+      return $base - min(max(0, $num($it['descuento'] ?? 0)), $base);
+  });
+  $incluida = ($cotizacion->moneda ?: 'BOB') === 'BOB' && $netoTotal <= config('pagos.factura.incluida_hasta');
   $lineas = [];
   $suma   = ['base' => 0, 'descuento' => 0, 'iva' => 0, 'it' => 0, 'total' => 0];
 
@@ -44,8 +52,8 @@
       $base      = $unitario * $cantidad;
       $descuento = min(max(0, $num($it['descuento'] ?? 0)), $base);
       $neta      = max(0, $base - $descuento);
-      $iva       = round($neta * 0.13, 2);
-      $it3       = round($neta * 0.03, 2);
+      $iva       = $incluida ? 0 : round($neta * 0.13, 2);
+      $it3       = $incluida ? 0 : round($neta * 0.03, 2);
 
       $detalles = [];
       foreach (['modelo' => 'Modelo', 'procesador' => 'Procesador', 'ram' => 'RAM', 'almacenamiento' => 'Almacenamiento',
@@ -167,6 +175,12 @@
             <td class="gris">Importe sin factura</td>
             <td class="der nowrap">{{ $bs($sinFactura) }}</td>
           </tr>
+          @if ($incluida)
+          <tr>
+            <td class="gris">Factura</td>
+            <td class="der nowrap">Sin costo extra</td>
+          </tr>
+          @else
           <tr>
             <td class="gris">IVA 13 %</td>
             <td class="der nowrap">{{ $bs($suma['iva']) }}</td>
@@ -175,6 +189,7 @@
             <td class="gris">IT 3 %</td>
             <td class="der nowrap">{{ $bs($suma['it']) }}</td>
           </tr>
+          @endif
         </table>
         <div class="total">
           <table>

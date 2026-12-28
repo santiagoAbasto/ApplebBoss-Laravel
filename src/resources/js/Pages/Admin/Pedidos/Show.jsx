@@ -146,6 +146,9 @@ export default function Show({ pedido, avances = [] }) {
                         <dl className="mt-4 space-y-1 border-t border-slate-100 pt-4 text-sm">
                             <div className="flex justify-between text-slate-600"><dt>Subtotal</dt><dd className="tabular-nums">{bsFmt(pedido.subtotal)}</dd></div>
                             <div className="flex justify-between text-slate-600"><dt>Envío</dt><dd className="tabular-nums">{pedido.costo_envio > 0 ? bsFmt(pedido.costo_envio) : 'Sin costo'}</dd></div>
+                            {pedido.recargo_factura > 0 && (
+                                <div className="flex justify-between text-slate-600"><dt>Recargo por factura</dt><dd className="tabular-nums">{bsFmt(pedido.recargo_factura)}</dd></div>
+                            )}
                             <div className="flex justify-between text-base font-extrabold text-slate-900"><dt>Total</dt><dd className="tabular-nums">{bsFmt(pedido.total)}</dd></div>
                         </dl>
                     </Card>
@@ -192,8 +195,8 @@ export default function Show({ pedido, avances = [] }) {
                             <Dato label="Nombre">{pedido.cliente?.nombre}</Dato>
                             <Dato label="Teléfono">{pedido.cliente?.telefono}</Dato>
                             <Dato label="Correo">{pedido.cliente?.email}</Dato>
-                            <Dato label="CI / NIT">{pedido.cliente?.documento}</Dato>
-                            <Dato label="Razón social">{pedido.cliente?.razon_social}</Dato>
+                            <Dato label="CI o NIT para la factura">{pedido.cliente?.documento}</Dato>
+                            <Dato label="Factura a nombre de">{pedido.cliente?.razon_social}</Dato>
                         </dl>
                     </Card>
 

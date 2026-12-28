@@ -89,6 +89,46 @@ class CheckoutTiendaTest extends TestCase
         }
     }
 
+    /* ─── Factura ────────────────────────────────────────────────────────── */
+
+    public function test_la_factura_va_incluida_hasta_mil_bolivianos_y_despues_suma_el_16_por_ciento(): void
+    {
+        $factura = ['factura' => true, 'documento' => '1020304050', 'razon_social' => 'Comercial Quispe SRL'];
+
+        // precio => recargo
+        foreach ([1000 => 0, 1001 => 160, 6500 => 1040] as $precio => $recargo) {
+            $c = $this->celular(['precio_venta' => $precio]);
+            $this->publicar($c);
+            $pedido = CreadorDePedido::crear(["celular:{$c->id}"], $this->datosCliente($factura));
+
+            $this->assertEquals($precio + $recargo, $pedido->total);
+            $this->assertEquals($recargo, $pedido->paraElCliente()['recargo_factura']);
+            $this->assertSame('Comercial Quispe SRL', $pedido->paraElPanel()['cliente']['razon_social']);
+        }
+
+        // Sin pedirla no se suma nada, aunque el navegador mande los datos
+        $c = $this->celular();
+        $this->publicar($c);
+        $pedido = CreadorDePedido::crear(["celular:{$c->id}"], $this->datosCliente(['factura' => false] + $factura));
+        $this->assertEquals([6500, null, null], [$pedido->total, $pedido->documento, $pedido->razon_social]);
+    }
+
+    public function test_quien_pide_factura_tiene_que_dejar_sus_datos(): void
+    {
+        config(['pagos.efectivo_en_tienda.habilitado' => true]);
+        $c = $this->celular();
+        $this->publicar($c);
+        $envio = ['claves' => ["celular:{$c->id}"], 'factura' => true] + $this->datosCliente(['metodo_pago' => 'efectivo_tienda']);
+        $this->actingAs(User::factory()->create(['rol' => 'cliente']));
+
+        $this->post('/checkout', $envio)->assertSessionHasErrors(['documento', 'razon_social']);
+        $this->post('/checkout', $envio + ['documento' => 'no sé', 'razon_social' => 'Ana'])->assertSessionHasErrors('documento');
+        $this->assertSame(0, Pedido::count());
+
+        $this->post('/checkout', $envio + ['documento' => '4455667 CB', 'razon_social' => 'Ana Quispe'])->assertSessionHasNoErrors();
+        $this->assertEquals(7540, Pedido::sole()->total);
+    }
+
     /* ─── El envío tiene que poder cobrarse ──────────────────────────────── */
 
     public function test_sin_forma_de_pagar_a_distancia_no_se_ofrece_envio(): void

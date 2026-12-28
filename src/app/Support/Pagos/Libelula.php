@@ -71,6 +71,10 @@ class Libelula
             ])->values()->all(),
         ];
 
+        if ($pedido->recargoFactura() > 0) {
+            $payload['lineas_detalle_deuda'][] = ['concepto' => 'Factura', 'cantidad' => 1, 'costo_unitario' => $pedido->recargoFactura()];
+        }
+
         if ((float) $pedido->costo_envio > 0) {
             $payload['valor_envio'] = (float) $pedido->costo_envio;
             $payload['descripcion_envio'] = 'Envío';

@@ -30,6 +30,10 @@ export const money = (value) =>
         maximumFractionDigits: 0,
     }).format(value);
 
+/** Lo que se suma por la factura (config/pagos.php). La cuenta que vale es la del servidor: CreadorDePedido::recargoFactura. */
+export const recargoFactura = (monto, factura) =>
+    (monto > factura.incluida_hasta ? Math.round((monto * factura.recargo) / 100) : 0);
+
 /**
  * El mismo precio en USDT, al dólar paralelo.
  *

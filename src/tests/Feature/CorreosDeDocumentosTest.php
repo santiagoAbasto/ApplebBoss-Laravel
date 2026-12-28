@@ -132,6 +132,21 @@ class CorreosDeDocumentosTest extends TestCase
         Mail::assertQueuedCount(2);
     }
 
+    public function test_la_nota_de_reserva_tiene_el_formato_de_la_boleta_y_no_muestra_el_imei(): void
+    {
+        $admin = $this->admin();
+        $celular = \App\Models\Celular::create(['modelo' => 'iPhone 16', 'capacidad' => '128 GB', 'color' => 'Negro', 'imei_1' => '356789012345678', 'estado_imei' => 'libre', 'procedencia' => 'Tienda', 'precio_costo' => 5000, 'precio_venta' => 6500, 'estado' => 'disponible']);
+        $reserva = Reserva::create(['codigo_nota' => 'AT-R900', 'nombre_cliente' => 'Carla Flores', 'telefono_cliente' => '76000000', 'fecha' => now(), 'subtotal' => 6400, 'monto_reserva' => 500, 'estado' => 'activa', 'user_id' => $admin->id]);
+        $reserva->items()->create(['tipo' => 'celular', 'producto_id' => $celular->id, 'cantidad' => 1, 'precio_venta' => 6500, 'descuento' => 100, 'subtotal' => 6400, 'nombre_producto' => 'iPhone 16', 'capacidad' => '128 GB', 'color' => 'NEGRO', 'bateria' => '100']);
+
+        $html = view('pdf.reserva', ['reserva' => $reserva->load('items.celular')])->render();
+        foreach (['class="ficha"', 'NOTA DE RESERVA', 'AT-R900', 'iPhone 16', '128 GB', '100 %', 'Descuento - Bs 100.00', 'Quinientos 00/100 bolivianos', 'SALDO AL RETIRAR', 'Bs 5,900.00'] as $texto) {
+            $this->assertStringContainsString($texto, $html);
+        }
+        $this->assertStringNotContainsString('356789012345678', $html, 'el IMEI se entrega con la venta, no con la reserva');
+        $this->actingAs($admin)->get(route('admin.reservas.boleta', $reserva))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+    }
+
     public function test_el_informe_tecnico_sale_la_primera_vez_que_queda_firmado_y_una_sola_vez(): void
     {
         $admin = $this->admin();

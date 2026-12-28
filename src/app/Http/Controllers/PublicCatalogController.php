@@ -362,7 +362,7 @@ class PublicCatalogController extends Controller
 
         $faqs = Faq::deLugar('producto');
 
-        return Inertia::render('Store/Product', compact('product', 'related', 'crossSell', 'faqs'));
+        return Inertia::render('Store/Product', compact('product', 'related', 'crossSell', 'faqs') + ['factura' => config('pagos.factura')]);
     }
 
     // ─── API: sincronización del carrito ────────────────────────────────────────

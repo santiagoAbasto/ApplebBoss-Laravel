@@ -16,6 +16,8 @@ use App\Support\Pagos\TipoDeCambio;
  * La nota de venta de un pedido web: se crea sola al confirmarse el pago, para que esa venta figure en Ventas y en los
  * reportes igual que una del local. Es una por pedido (ventas.pedido_id es único).
  *
+ * El recargo por factura no entra en la venta: es impuesto, no ingreso. Queda escrito en la nota, con los datos para emitirla.
+ *
  * No manda la boleta ni toca la ficha de Clientes: al comprador ya le escribe el pedido, y sus datos los tecleó él.
  */
 final class VentaDePedido
@@ -53,6 +55,8 @@ final class VentaDePedido
         $tasa      = $enDolares ? (float) $pedido->total / (float) $pedido->pago_monto_usdt : TipoDeCambio::bobPorDolar();
         $deMeta    = $pedido->vinoDeMeta();
         $pago      = self::PAGO[$pedido->metodo_pago] ?? $pedido->metodo_pago;
+        $factura   = blank($pedido->documento) ? '' : strip_tags(' · Factura por Bs ' . number_format((float) $pedido->total, 2) . " a nombre de {$pedido->razon_social}, CI/NIT {$pedido->documento}")
+            . ($pedido->recargoFactura() > 0 ? ' (incluye Bs ' . number_format($pedido->recargoFactura(), 2) . ' de IVA e IT)' : '');
 
         $venta = GeneradorCodigos::crearVentaConCodigo(fn (string $codigo) => tap((new Venta)->forceFill([
             'codigo_nota'       => $codigo,
@@ -72,7 +76,7 @@ final class VentaDePedido
             'metodo_pago'       => $pedido->metodo_pago === MetodosDePago::EFECTIVO_TIENDA ? 'efectivo' : 'qr',
             'moneda'            => $enDolares ? 'USD' : 'BOB',
             'tipo_cambio'       => $tasa > 0 ? round($tasa, 4) : null,
-            'notas_adicionales' => "Pedido web {$pedido->codigo}" . ($pago ? " · Pagado con {$pago}" : ''),
+            'notas_adicionales' => "Pedido web {$pedido->codigo}" . ($pago ? " · Pagado con {$pago}" : '') . $factura,
             'origen'            => $deMeta ? 'meta' : 'web',
             'anuncio'           => $deMeta ? $pedido->utm_content : null,
             'canal_cierre'      => 'web',
@@ -87,7 +91,7 @@ final class VentaDePedido
         SystemNotification::create([
             'type'    => 'sale',
             'title'   => 'Nueva venta en la web',
-            'message' => "{$pedido->nombre_cliente} compró por Bs " . number_format($total, 2) . " ({$venta->codigo_nota}, pedido {$pedido->codigo})",
+            'message' => "{$pedido->nombre_cliente} compró por Bs " . number_format($total, 2) . " ({$venta->codigo_nota}, pedido {$pedido->codigo})" . ($factura ? '. Pidió factura' : ''),
             'sale_id' => $venta->id,
         ]);
     }

@@ -166,7 +166,15 @@ class CotizacionController extends Controller
                 'it' => $it,
                 'total' => round($neto + $iva + $it, 2),
             ];
-        })->toArray();
+        });
+
+        // Hasta Bs 1.000 la factura va sin extra, igual que en la web (config/pagos.php). shortcut: en dólares siempre se
+        // suma, porque la cotización no guarda el tipo de cambio; si cotizan cosas chicas en dólares, guardarlo.
+        $neto = fn (array $i) => round($i['precio_sin_factura'] * $i['cantidad'] - $i['descuento'], 2);
+        if (($request->input('moneda') ?: 'BOB') === 'BOB' && $items->sum($neto) <= config('pagos.factura.incluida_hasta')) {
+            $items = $items->map(fn ($i) => array_merge($i, ['iva' => 0, 'it' => 0, 'total' => $neto($i)]));
+        }
+        $items = $items->toArray();
 
         $total = round(collect($items)->sum('total'), 2);
 

@@ -11,7 +11,7 @@ import {
 import PremiumNotice from '@/Components/PremiumNotice';
 import { notifyRecordsUpdated } from '@/Hooks/useAutoRefresh';
 import { Badge, Field, Input, Segmented, StepCard, Textarea, bsFmt, buttonCls } from '@/Components/Admin/ui';
-import { calcularLinea, fmtMonto, fmtTelefono, totalesDe } from '@/Components/Admin/cotizacion';
+import { FACTURA_INCLUIDA_HASTA, calcularLinea, fmtMonto, fmtTelefono, sumaImpuestos, totalesDe } from '@/Components/Admin/cotizacion';
 
 const TIPOS = [
   { value: 'celular', label: 'Celular', icon: Smartphone },
@@ -251,11 +251,10 @@ export default function CotizacionesForm({
     quitarErrores('items');
   };
 
-  const lineas = items.map((i) => ({
-    ...i,
-    calc: calcularLinea({ cantidad: i.cantidad, precio_sin_factura: i.precio, descuento: i.descuento }),
-  }));
-  const totales = totalesDe(items.map((i) => ({ cantidad: i.cantidad, precio_sin_factura: i.precio, descuento: i.descuento })));
+  const datosDe = (i) => ({ cantidad: i.cantidad, precio_sin_factura: i.precio, descuento: i.descuento });
+  const conImpuestos = sumaImpuestos(totalesDe(items.map(datosDe)).sinFactura, moneda);
+  const lineas = items.map((i) => ({ ...i, calc: calcularLinea(datosDe(i), conImpuestos) }));
+  const totales = totalesDe(items.map(datosDe), conImpuestos);
 
   const errorDeFila = (i, idx) => errores[`fila.${i.key}`]
     || Object.entries(errores).find(([k]) => k.startsWith(`items.${idx}.`))?.[1];
@@ -420,7 +419,7 @@ export default function CotizacionesForm({
 
             {/* Paso 2 */}
             <StepCard step={2} title="Productos"
-              subtitle="Busca en el inventario o agrega uno externo. Los precios van sin factura: el IVA y el IT se calculan solos."
+              subtitle="Busca en el inventario o agrega uno externo. Los precios van sin factura: el IVA y el IT se suman solos cuando la cotización pasa de Bs 1.000."
               actions={<Badge tone="navy">{items.length} {items.length === 1 ? 'producto' : 'productos'}</Badge>}>
               <Segmented options={TIPOS} value={tipo} ariaLabel="Tipo de producto"
                 onChange={(v) => { setTipo(v); setBusqueda(''); setMostrarResultados(false); }} />
@@ -567,8 +566,12 @@ export default function CotizacionesForm({
                   <Importe label="Descuentos" valor={totales.descuentos > 0 ? `−${fmt(totales.descuentos)}` : fmt(0)}
                     className={totales.descuentos > 0 ? 'text-rose-600' : 'text-slate-900'} />
                   <Importe label="Importe neto sin factura" valor={fmt(totales.sinFactura)} fuerte />
-                  <Importe label="IVA 13 %" valor={fmt(totales.iva)} />
-                  <Importe label="IT 3 %" valor={fmt(totales.it)} />
+                  {conImpuestos ? (
+                    <>
+                      <Importe label="IVA 13 %" valor={fmt(totales.iva)} />
+                      <Importe label="IT 3 %" valor={fmt(totales.it)} />
+                    </>
+                  ) : <Importe label={`Factura (hasta ${fmt(FACTURA_INCLUIDA_HASTA)})`} valor="Sin costo extra" />}
                 </dl>
 
                 <div className="rounded-xl bg-[#011446] px-4 py-3.5 text-white">

@@ -37,7 +37,7 @@ class VentaDePedidoTest extends TestCase
         ]);
     }
 
-    private function pedido(string $metodo = 'binance_pay', bool $accesorio = false): Pedido
+    private function pedido(string $metodo = 'binance_pay', bool $accesorio = false, array $datos = []): Pedido
     {
         $producto = $accesorio
             ? ProductoGeneral::create(['codigo' => 'Vidrio:1', 'tipo' => 'vidrio_templado', 'nombre' => 'Vidrio templado', 'procedencia' => 'EEUU',
@@ -48,7 +48,7 @@ class VentaDePedidoTest extends TestCase
         CatalogoPublicacion::create(['producto_tipo' => $tipo, 'producto_id' => $producto->id, 'storefront' => 'APPLE_BOSS', 'publicado' => true,
             'titulo' => 'Producto', 'slug' => "producto-{$tipo}-{$producto->id}", 'resumen' => 'Nuevo.', 'condicion' => 'Nuevo', 'categoria' => $accesorio ? 'accesorios' : 'celulares']);
 
-        return CreadorDePedido::crear(["{$tipo}:{$producto->id}"], ['nombre_cliente' => 'Ana Quispe', 'email_cliente' => 'ana@example.com',
+        return CreadorDePedido::crear(["{$tipo}:{$producto->id}"], $datos + ['nombre_cliente' => 'Ana Quispe', 'email_cliente' => 'ana@example.com',
             'telefono_cliente' => '70011223', 'tipo_entrega' => 'retiro', 'metodo_pago' => $metodo]);
     }
 
@@ -86,6 +86,21 @@ class VentaDePedidoTest extends TestCase
 
         $venta = Venta::sole();
         $this->assertSame([$cajera->id, 'efectivo', 'BOB'], [$venta->user_id, $venta->metodo_pago, $venta->moneda]);
+    }
+
+    public function test_el_recargo_por_factura_se_cobra_pero_no_cuenta_como_ganancia(): void
+    {
+        User::factory()->create(['rol' => 'admin']);
+        $pedido = $this->pedido(datos: ['factura' => true, 'documento' => '1020304050', 'razon_social' => 'Quispe <b>SRL</b>']);
+        \App\Support\Pagos\BinancePay::cotizar($pedido);
+        $this->assertEquals(580, $pedido->pago_monto_usdt, 'Bs 7.540 a 13 por dólar');
+
+        ConfirmadorDePago::confirmar($pedido);
+
+        $venta = Venta::sole();
+        $this->assertEquals([6500, 1500, 13], [$venta->subtotal, $venta->ganancia_neta, $venta->tipo_cambio]);
+        $this->assertStringContainsString('Factura por Bs 7,540.00 a nombre de Quispe SRL, CI/NIT 1020304050 (incluye Bs 1,040.00 de IVA e IT)', $venta->notas_adicionales);
+        $this->assertStringContainsString('Pidió factura', SystemNotification::sole()->message);
     }
 
     public function test_un_pedido_que_vino_de_un_anuncio_cuenta_para_meta(): void

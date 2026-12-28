@@ -8,6 +8,13 @@
  */
 return [
     /*
+    | Factura de las compras web (decisión del dueño, 28-12-2026): hasta `incluida_hasta` bolivianos va incluida en el
+    | precio; un pedido más grande la lleva solo si el cliente la pide, y se le suma `recargo` por ciento. El 16 es
+    | IVA 13 % (Ley 843, art. 15) + IT 3 % (art. 75), lo mismo que CotizacionController: si cambia uno, cambia el otro.
+    */
+    'factura' => ['incluida_hasta' => 1000, 'recargo' => 16],
+
+    /*
     | QR del Banco Económico (API QR Connect). Ver App\Support\Pagos\CobroQr.
     |
     | Las credenciales son las de la cuenta de la tienda y van solo en el .env del servidor.

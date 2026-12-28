@@ -74,6 +74,31 @@ class CotizacionesTest extends TestCase
         $this->assertTrue($cotizacion->enviado_por_correo);
     }
 
+    public function test_hasta_mil_bolivianos_la_factura_no_suma_impuestos(): void
+    {
+        Mail::fake();
+        $this->actingAs(User::factory()->create(['rol' => 'admin']));
+        $cotizar = function (float $precio, string $moneda = 'BOB') {
+            $datos = $this->datos(['moneda' => $moneda]);
+            $datos['items'] = [['nombre' => 'Cable', 'cantidad' => 1, 'precio_sin_factura' => $precio], ['nombre' => 'Cubo', 'cantidad' => 2, 'precio_sin_factura' => 350, 'descuento' => 100]];
+            $this->post(route('admin.cotizaciones.store'), $datos)->assertSessionHasNoErrors();
+
+            return Cotizacion::latest('id')->first();
+        };
+
+        $justa = $cotizar(400); // 400 + (700 − 100) = 1000
+        $this->assertEquals([1000, 0, 0, 600], [$justa->total, $justa->items[1]['iva'], $justa->items[1]['it'], $justa->items[1]['total']]);
+        $pdf = view('pdf.cotizacion', ['cotizacion' => $justa])->render();
+        $this->assertStringContainsString('Sin costo extra', $pdf);
+        $this->assertStringNotContainsString('IVA 13 %</td>', $pdf);
+
+        $pasada = $cotizar(401);
+        $this->assertEquals(1161.16, $pasada->total);
+        $this->assertStringContainsString('IVA 13 %</td>', view('pdf.cotizacion', ['cotizacion' => $pasada])->render());
+
+        $this->assertEquals(1160, $cotizar(400, 'USD')->total, 'en dólares siempre se suma');
+    }
+
     public function test_la_cotizacion_usa_los_datos_escritos_y_completa_el_correo_del_cliente(): void
     {
         Mail::fake();

@@ -63,6 +63,8 @@ class CreadorDePedido
 
             $subtotal = array_sum(array_column($lineas, 'subtotal'));
             $costoEnvio = Entrega::costo($tipoEntrega, $departamento);
+            $conFactura = (bool) ($datos['factura'] ?? false);
+            $recargo = $conFactura ? self::recargoFactura($subtotal + $costoEnvio) : 0;
 
             $pedido = Pedido::create([
                 'codigo'             => Pedido::nuevoCodigo(),
@@ -72,8 +74,9 @@ class CreadorDePedido
                 'nombre_cliente'     => $datos['nombre_cliente'],
                 'email_cliente'      => $datos['email_cliente'],
                 'telefono_cliente'   => $datos['telefono_cliente'],
-                'documento'          => $datos['documento'] ?? null,
-                'razon_social'       => $datos['razon_social'] ?? null,
+                // Con estos datos, el pedido lleva factura; sin ellos, no la pidió
+                'documento'          => $conFactura ? ($datos['documento'] ?? null) : null,
+                'razon_social'       => $conFactura ? ($datos['razon_social'] ?? null) : null,
                 'tipo_entrega'       => $tipoEntrega,
                 'envio_departamento' => $departamento,
                 'envio_ciudad'       => $esDelivery ? config('envios.delivery.ciudad') : ($aDomicilio ? ($datos['envio_ciudad'] ?? null) : null),
@@ -87,7 +90,7 @@ class CreadorDePedido
                 'envio_telefono'     => $aDomicilio ? ($datos['envio_telefono'] ?? $datos['telefono_cliente']) : null,
                 'subtotal'           => $subtotal,
                 'costo_envio'        => $costoEnvio,
-                'total'              => $subtotal + $costoEnvio,
+                'total'              => $subtotal + $costoEnvio + $recargo,
                 'moneda'             => 'BOB',
                 'estado'             => Pedido::PENDIENTE_PAGO,
                 'metodo_pago'        => $datos['metodo_pago'] ?? null,
@@ -118,6 +121,12 @@ class CreadorDePedido
 
             return $pedido->load('items', 'eventos');
         }));
+    }
+
+    /** Lo que se suma por pedir factura, en bolivianos enteros. El checkout muestra la misma cuenta (Checkout.jsx). */
+    private static function recargoFactura(float $monto): float
+    {
+        return $monto > config('pagos.factura.incluida_hasta') ? round($monto * config('pagos.factura.recargo') / 100) : 0;
     }
 
     /** Bloquea las filas de los equipos hasta crear el pedido: la tienda hace lo mismo al vender o reservar, y gana el primero. */

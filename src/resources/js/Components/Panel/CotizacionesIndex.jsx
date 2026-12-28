@@ -9,7 +9,7 @@ import { useAutoRefresh } from '@/Hooks/useAutoRefresh';
 import {
   Badge, Button, EmptyState, Modal, PageHeader, Toast, bsFmt, buttonCls, inputCls, useToast,
 } from '@/Components/Admin/ui';
-import { fmtMonto, fmtTelefono, numeroCotizacion, totalesDe } from '@/Components/Admin/cotizacion';
+import { fmtMonto, fmtTelefono, numeroCotizacion, sumaImpuestos, totalesDe } from '@/Components/Admin/cotizacion';
 
 const TZ = 'America/La_Paz';
 const normalizar = (v) => String(v ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -132,7 +132,7 @@ export default function CotizacionesIndex({ cotizaciones = [], Layout, prefijo =
 
   const filas = useMemo(() => cotizaciones.map((c) => {
     const items = Array.isArray(c.items) ? c.items : [];
-    const t = totalesDe(items);
+    const t = totalesDe(items, sumaImpuestos(totalesDe(items).sinFactura, c.moneda));
     return {
       ...c,
       items,

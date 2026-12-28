@@ -1,4 +1,4 @@
-{{-- Un producto de la boleta: nombre e importe, propiedades en mosaicos con icono, identificadores y garantía. --}}
+{{-- Un producto de la boleta de venta o de la nota de reserva: nombre e importe, propiedades en mosaicos con icono, identificadores y garantía. --}}
 @php use App\Support\IconoPdf; @endphp
 <div class="ficha-producto">
   <table>
@@ -31,6 +31,7 @@
   </table>
   @endforeach
 
+  @if ($identificadores || $cobertura)
   <table class="bandas">
     <tr>
       <td @if ($cobertura) style="width: 56%; padding-right: 8px;" @endif>
@@ -50,4 +51,5 @@
       @endif
     </tr>
   </table>
+  @endif
 </div>

@@ -1,10 +1,11 @@
 import { Head, useForm } from '@inertiajs/react';
 import { motion } from 'framer-motion';
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
-import StoreLayout, { StoreContainer, money, useStoreCart, useUsdt } from '@/Layouts/StoreLayout';
+import StoreLayout, { StoreContainer, money, recargoFactura, useStoreCart, useUsdt } from '@/Layouts/StoreLayout';
 import ProductVisual from '@/Components/Store/ProductVisual';
 import { datosProducto, eventoMeta } from '@/Components/Store/meta';
 import { IconoEntrega } from '@/Components/Store/Ilustraciones3D';
+import { LogoBinancePay } from '@/Components/Store/BinancePay';
 import { Check, ChevronRight, Clock, ShoppingBag } from '@/Components/Store/Icons';
 
 // El mapa solo se descarga si el cliente elige delivery: el de Google si la tienda tiene clave, si no el de respaldo
@@ -83,7 +84,7 @@ function Campo({ label, error, children, requerido = false }) {
 const inputCls = 'h-11 w-full rounded-xl border px-3.5 text-sm outline-none transition-shadow focus:ring-2';
 const inputStyle = { borderColor: 'var(--border-light)', background: 'var(--surface-white)', color: 'var(--text-primary)' };
 
-function CheckoutInterno({ entrega = [], destinos = [], metodos = [], cliente = {}, mapa = null }) {
+function CheckoutInterno({ entrega = [], destinos = [], metodos = [], cliente = {}, mapa = null, factura }) {
     const { cart, total, syncing } = useStoreCart();
     const disponibles = useMemo(() => cart.filter((i) => i.available !== false), [cart]);
     const noDisponibles = useMemo(() => cart.filter((i) => i.available === false), [cart]);
@@ -91,7 +92,7 @@ function CheckoutInterno({ entrega = [], destinos = [], metodos = [], cliente = 
     const { data, setData, post, processing, errors } = useForm({
         claves: [],
         nombre_cliente: cliente.nombre ?? '', email_cliente: cliente.email ?? '',
-        telefono_cliente: cliente.telefono ?? '', documento: '', razon_social: '',
+        telefono_cliente: cliente.telefono ?? '', factura: false, documento: '', razon_social: '',
         tipo_entrega: entrega[0]?.valor ?? 'retiro',
         envio_departamento: '', envio_ciudad: '', envio_direccion: '', envio_referencia: '',
         envio_zona: '', envio_barrio: '', envio_lat: null, envio_lng: null,
@@ -128,7 +129,9 @@ function CheckoutInterno({ entrega = [], destinos = [], metodos = [], cliente = 
     const destino = destinos.find((d) => d.departamento === data.envio_departamento);
     const opcionDelivery = entrega.find((o) => o.valor === 'delivery');
     const costoEnvio = esEnvio ? (destino?.costo ?? 0) : esDelivery ? (opcionDelivery?.costo ?? 0) : 0;
-    const totalFinal = total + costoEnvio;
+    const monto = total + costoEnvio;
+    const costoFactura = recargoFactura(monto, factura);
+    const totalFinal = monto + (data.factura ? costoFactura : 0);
     const enUsdt = useUsdt();
     const etiquetaCosto = (c) => (c === 0 ? 'Gratis' : money(c));
 
@@ -207,14 +210,36 @@ function CheckoutInterno({ entrega = [], destinos = [], metodos = [], cliente = 
                                     <input className={inputCls} style={inputStyle} value={data.telefono_cliente}
                                         onChange={(e) => setData('telefono_cliente', e.target.value)} inputMode="tel" autoComplete="tel" />
                                 </Campo>
-                                <Campo label="Correo" requerido error={errors.email_cliente}>
-                                    <input type="email" className={inputCls} style={inputStyle} value={data.email_cliente}
-                                        onChange={(e) => setData('email_cliente', e.target.value)} autoComplete="email" />
-                                </Campo>
-                                <Campo label="CI o NIT (para tu factura)" error={errors.documento}>
-                                    <input className={inputCls} style={inputStyle} value={data.documento}
-                                        onChange={(e) => setData('documento', e.target.value)} />
-                                </Campo>
+                                <div className="sm:col-span-2">
+                                    <Campo label="Correo" requerido error={errors.email_cliente}>
+                                        <input type="email" className={inputCls} style={inputStyle} value={data.email_cliente}
+                                            onChange={(e) => setData('email_cliente', e.target.value)} autoComplete="email" />
+                                    </Campo>
+                                </div>
+                                <label className="flex cursor-pointer items-start gap-3 rounded-xl border p-4 sm:col-span-2" style={{ borderColor: data.factura ? 'var(--ab-navy)' : 'var(--border-light)' }}>
+                                    <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 rounded" style={{ accentColor: 'var(--ab-navy)', color: 'var(--ab-navy)' }}
+                                        checked={data.factura} onChange={(e) => setData('factura', e.target.checked)} />
+                                    <span>
+                                        <span className="block text-sm font-bold" style={{ color: 'var(--text-primary)' }}>Necesito factura</span>
+                                        <span className="mt-0.5 block text-xs leading-5" style={{ color: 'var(--text-secondary)' }}>
+                                            {costoFactura > 0
+                                                ? <>En compras de más de {money(factura.incluida_hasta)}, la factura suma el {factura.recargo}% de impuestos (IVA e IT). En este pedido son <strong>{money(costoFactura)}</strong>: con factura pagas <strong>{money(monto + costoFactura)}</strong>.</>
+                                                : `Sin costo extra en compras de hasta ${money(factura.incluida_hasta)}.`}
+                                        </span>
+                                    </span>
+                                </label>
+                                {data.factura && (
+                                    <>
+                                        <Campo label="CI o NIT" requerido error={errors.documento}>
+                                            <input className={inputCls} style={inputStyle} value={data.documento} maxLength={30}
+                                                onChange={(e) => setData('documento', e.target.value)} />
+                                        </Campo>
+                                        <Campo label="Nombre o razón social" requerido error={errors.razon_social}>
+                                            <input className={inputCls} style={inputStyle} value={data.razon_social} maxLength={150}
+                                                onChange={(e) => setData('razon_social', e.target.value)} />
+                                        </Campo>
+                                    </>
+                                )}
                             </div>
                         </motion.section>
 
@@ -356,6 +381,7 @@ function CheckoutInterno({ entrega = [], destinos = [], metodos = [], cliente = 
                                                 {data.metodo_pago === m.valor && <span className="h-2.5 w-2.5 rounded-full" style={{ background: 'var(--ab-navy)' }} />}
                                             </span>
                                             <span className="min-w-0">
+                                                {m.valor === 'binance_pay' && <LogoBinancePay className="mb-2 h-6 w-auto max-w-full" />}
                                                 <span className="block text-sm font-bold" style={{ color: 'var(--text-primary)' }}>{m.etiqueta}</span>
                                                 <span className="mt-0.5 block text-xs" style={{ color: 'var(--text-secondary)' }}>{m.detalle}</span>
                                             </span>
@@ -405,6 +431,12 @@ function CheckoutInterno({ entrega = [], destinos = [], metodos = [], cliente = 
                                             {esEnvio ? (destino ? etiquetaCosto(costoEnvio) : 'Elige departamento') : esDelivery ? etiquetaCosto(costoEnvio) : 'Retiro en tienda'}
                                         </span>
                                     </div>
+                                    {data.factura && (
+                                        <div className="flex justify-between">
+                                            <span style={{ color: 'var(--text-secondary)' }}>Factura{costoFactura > 0 && ` (${factura.recargo}%)`}</span>
+                                            <span className="font-bold tabular-nums" style={{ color: 'var(--text-primary)' }}>{costoFactura > 0 ? money(costoFactura) : 'Incluida'}</span>
+                                        </div>
+                                    )}
                                     <div className="flex justify-between border-t pt-2" style={{ borderColor: 'var(--border-light)' }}>
                                         <span className="font-black" style={{ color: 'var(--text-primary)' }}>Total</span>
                                         <motion.span key={totalFinal} initial={{ scale: 1.15 }} animate={{ scale: 1 }}

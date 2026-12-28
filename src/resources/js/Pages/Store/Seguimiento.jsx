@@ -353,6 +353,9 @@ export default function Seguimiento({ pedido, token }) {
                             <div className="mt-4 space-y-1.5 border-t pt-3 text-sm" style={{ borderColor: 'var(--border-light)' }}>
                                 <div className="flex justify-between"><span style={{ color: 'var(--text-secondary)' }}>Subtotal</span><span className="tabular-nums">{money(pedido.subtotal)}</span></div>
                                 <div className="flex justify-between"><span style={{ color: 'var(--text-secondary)' }}>Entrega</span><span className="tabular-nums">{pedido.costo_envio > 0 ? money(pedido.costo_envio) : 'Gratis'}</span></div>
+                                {pedido.recargo_factura > 0 && (
+                                    <div className="flex justify-between"><span style={{ color: 'var(--text-secondary)' }}>Factura</span><span className="tabular-nums">{money(pedido.recargo_factura)}</span></div>
+                                )}
                                 <div className="flex justify-between font-black"><span>Total</span><span className="tabular-nums" style={{ color: 'var(--ab-navy)' }}>{money(pedido.total)}</span></div>
                                 {pedido.metodo_pago === 'binance_pay' && pedido.pago_monto_usdt && (
                                     <div className="flex justify-between text-xs"><span style={{ color: 'var(--text-muted)' }}>{pedido.pago_confirmado ? 'Pagado' : 'A pagar'} con Binance</span><span className="font-bold tabular-nums">{Number(pedido.pago_monto_usdt).toFixed(2)} USDT</span></div>

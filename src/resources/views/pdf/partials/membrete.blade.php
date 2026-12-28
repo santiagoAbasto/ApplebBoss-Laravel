@@ -1,5 +1,5 @@
 {{-- Pie fijo y encabezado de los documentos A4 que se entregan al cliente: la marca a la izquierda y la ficha
-     del documento (tipo, código y fecha) a la derecha. Lo comparten boleta de venta, cotización y servicio técnico. --}}
+     del documento (tipo, código y fecha) a la derecha. Lo comparten venta, reserva, cotización y servicio técnico. --}}
 @php
   use App\Support\DatosDeLaTienda;
   use App\Support\IconoPdf;
