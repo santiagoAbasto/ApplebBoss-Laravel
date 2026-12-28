@@ -137,7 +137,7 @@ function CheckoutInterno({ entrega = [], destinos = [], metodos = [], cliente = 
 
     const enviar = (e) => {
         e.preventDefault();
-        post('/checkout', { preserveScroll: true });
+        post('/checkout', { preserveScroll: 'errors' });
     };
 
     if (!syncing && disponibles.length === 0) {

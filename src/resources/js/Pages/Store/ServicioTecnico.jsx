@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { useForm } from '@inertiajs/react';
 import StoreLayout, { StoreContainer, useWhatsApp } from '@/Layouts/StoreLayout';
 import SecuenciaDesarme from '@/Components/Store/SecuenciaDesarme';
@@ -75,10 +76,13 @@ function Pastilla({ elegida, children, ...props }) {
 
 function Recibida({ enviada }) {
   const wa = useWhatsApp();
+  const caja = useRef(null);
+  // La tarjeta es mucho más corta que el formulario que reemplaza: sin esto la pantalla queda en el pie, sin ver el código
+  useEffect(() => { caja.current?.scrollIntoView({ block: 'center' }); }, []);
   const waUrl = wa.enabled ? wa.url(`${wa.saludo} envié la solicitud de servicio técnico ${enviada.codigo} por mi ${enviada.equipo}.`) : null;
 
   return (
-    <div className="rounded-3xl border bg-white p-6 sm:p-8" style={{ borderColor: 'var(--border-light)' }} role="status">
+    <div ref={caja} className="rounded-3xl border bg-white p-6 sm:p-8" style={{ borderColor: 'var(--border-light)' }} role="status">
       <span className="grid h-12 w-12 place-items-center rounded-full" style={{ background: 'var(--ab-lime)', color: 'var(--ab-navy)' }}>
         <Check className="h-6 w-6" strokeWidth={2.4} />
       </span>

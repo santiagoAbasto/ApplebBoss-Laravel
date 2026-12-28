@@ -458,7 +458,7 @@ function CompraConfianza({ product, ciudad }) {
         [MessageCircle, 'Atención directa'],
         ...(product.garantia ? [[ShieldCheck, product.garantia]] : []),
         [MapPin, `Recojo en ${ciudad} sin costo`],
-        [Truck, 'Envío a otras ciudades por consultar'],
+        [Truck, 'Envío sin costo a toda Bolivia'],
     ];
 
     return (
@@ -954,8 +954,8 @@ function ProductInner({ product, related, crossSell, faqs = [] }) {
                             },
                             {
                                 icon: DeliveryTruck,
-                                title: 'Envío por consultar',
-                                desc: 'Para otras ciudades, consúltanos el costo y el tiempo por WhatsApp antes de reservar.',
+                                title: 'Envío sin costo',
+                                desc: 'A toda Bolivia. A otros departamentos llega en 2 a 5 días hábiles, con código de seguimiento.',
                             },
                             {
                                 icon: SecureBox,

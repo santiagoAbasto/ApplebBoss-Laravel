@@ -107,6 +107,35 @@ class CuentaClienteTest extends TestCase
         $this->post('/checkout', [])->assertRedirect(route('cuenta.entrar'));
     }
 
+    public function test_quien_crea_su_cuenta_en_medio_de_la_compra_vuelve_a_la_compra(): void
+    {
+        // El carrito se sincroniza en cada página, y esas peticiones no pueden gastar los intentos de crear la cuenta
+        foreach (range(1, 6) as $_) {
+            $this->postJson('/api/carrito/sync', ['items' => []])->assertOk();
+        }
+        $this->get('/checkout')->assertRedirect(route('cuenta.entrar'));
+
+        $this->withHeader('X-Inertia', 'true')->post('/crear-cuenta', $this->datosValidos)
+            ->assertStatus(409)->assertHeader('X-Inertia-Location', route('checkout'));
+    }
+
+    public function test_crear_cuenta_sigue_teniendo_su_limite(): void
+    {
+        foreach (range(1, 5) as $_) {
+            $this->post('/crear-cuenta', [])->assertSessionHasErrors('email');
+        }
+
+        $this->post('/crear-cuenta', [])->assertTooManyRequests();
+    }
+
+    /** El navegador las manda a la vez al tocar «Finalizar compra»: sin turnos, una pisa la sesión de la otra. */
+    public function test_el_carrito_y_el_checkout_se_turnan_la_sesion(): void
+    {
+        foreach (['api.carrito.sync', 'checkout'] as $ruta) {
+            $this->assertNotNull(\Illuminate\Support\Facades\Route::getRoutes()->getByName($ruta)->locksFor(), $ruta);
+        }
+    }
+
     public function test_las_dos_puertas_estan_separadas(): void
     {
         // La del equipo vive solo en /admin/login y /vendedor/login; /login ya no existe

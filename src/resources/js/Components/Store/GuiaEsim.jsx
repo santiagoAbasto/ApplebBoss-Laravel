@@ -6,24 +6,24 @@ import { ChevronDown, ChevronUp, ExternalLink, QrCode, Smartphone, Wifi } from '
 // operador; la tienda solo explica el proceso.
 
 const PASOS = [
-    { Icon: Smartphone, texto: 'Pedí tu eSIM a tu operador, siendo el titular de la línea y con tu cédula de identidad. Tu equipo ya es compatible; solo necesita tener el IMEI registrado en Bolivia.' },
+    { Icon: Smartphone, texto: 'Pide tu eSIM a tu operador, siendo el titular de la línea y con tu cédula de identidad. Tu equipo ya es compatible; solo necesita tener el IMEI registrado en Bolivia.' },
     { Icon: QrCode, texto: 'Te entregan un código QR, por correo o en la tienda del operador. Ese código sirve para un solo equipo.' },
-    { Icon: Wifi, texto: 'Conectá el teléfono a una red WiFi estable antes de empezar y mantenela durante toda la instalación.' },
+    { Icon: Wifi, texto: 'Conecta el teléfono a una red WiFi estable antes de empezar y mantenla durante toda la instalación.' },
 ];
 
 const OPERADORES = [
     {
         nombre: 'Entel',
         pasos: [
-            'Pedí tu eSIM en un Multicentro Entel o con tu ejecutivo de cuenta, y dales un correo electrónico para recibir el código QR.',
-            'Dudas: escribí por WhatsApp a Entel, o llamá al 103 desde un celular Entel o al 600 3600 103.',
+            'Pide tu eSIM en un Multicentro Entel o con tu ejecutivo de cuenta, y dales un correo electrónico para recibir el código QR.',
+            'Dudas: escribe por WhatsApp a Entel, o llama al 103 desde un celular Entel o al 600 3600 103.',
         ],
         enlace: { url: 'https://www.entel.bo/MovileSIM', texto: 'Guía oficial de Entel' },
     },
     {
         nombre: 'Tigo',
         pasos: [
-            'Escribí al WhatsApp 77390000 y elegí «chatear con un asesor», o andá a una tienda Tigo.',
+            'Escribe al WhatsApp 77390000 y elige «chatear con un asesor», o ve a una tienda Tigo.',
             'Te piden ser titular de la línea: foto de tu cédula (ambos lados), una selfie sosteniéndola (sin lentes ni gorra) y tu número de línea. La activación tarda hasta 24 horas.',
         ],
         enlace: { url: 'https://ayuda.tigo.com.bo/hc/centro-de-ayuda/articles/1745380038-como-activo-mi-esim-en-mi-celular-i_phone-_-i_os', texto: 'Guía oficial de Tigo' },
@@ -31,8 +31,8 @@ const OPERADORES = [
     {
         nombre: 'Viva',
         pasos: [
-            'Pedí tu eSIM por WhatsApp o en una tienda Viva, como titular de la línea y con tu cédula.',
-            'Antes, verificá que tu IMEI esté registrado marcando *108#. La eSIM nueva cuesta unos 5 Bs; si cambiás tu chip actual por eSIM, es gratis. Dudas: 800-14-1414.',
+            'Pide tu eSIM por WhatsApp o en una tienda Viva, como titular de la línea y con tu cédula.',
+            'Antes, verifica que tu IMEI esté registrado marcando *108#. La eSIM nueva cuesta unos 5 Bs; si cambias tu chip actual por eSIM, es gratis. Dudas: 800-14-1414.',
         ],
         enlace: { url: 'https://ayuda.viva.com.bo/activa-tu-esim-sin-complicaciones-todo-lo-que-necesitas-saber-para-ios-y-android/', texto: 'Guía oficial de Viva' },
     },
@@ -78,7 +78,7 @@ export default function GuiaEsim() {
     return (
         <div className="max-w-2xl">
             <p className="text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                Este equipo usa <strong>eSIM</strong> (chip virtual): no lleva un chip físico. Activás tu línea con un
+                Este equipo usa <strong>eSIM</strong> (chip virtual): no lleva un chip físico. Activas tu línea con un
                 código QR que te da tu operador. Es el mismo proceso en iPhone y Android.
             </p>
 
@@ -92,7 +92,7 @@ export default function GuiaEsim() {
             </div>
 
             <div className="mt-5 rounded-xl p-4" style={{ background: 'var(--surface-muted)' }}>
-                <p className="text-[13px] font-bold" style={{ color: 'var(--text-primary)' }}>Escaneá el código QR</p>
+                <p className="text-[13px] font-bold" style={{ color: 'var(--text-primary)' }}>Escanea el código QR</p>
                 <p className="mt-1 text-[13px] leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
                     <strong>En iPhone:</strong> Configuración → Datos celulares (o Red celular) → Agregar eSIM → Usar
                     código QR.<br />
@@ -109,7 +109,7 @@ export default function GuiaEsim() {
             </div>
 
             <p className="mt-4 text-[12px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-                Los pasos y requisitos los define cada operador y pueden cambiar; ante cualquier duda, confirmá en la
+                Los pasos y requisitos los define cada operador y pueden cambiar; ante cualquier duda, confirma en la
                 guía oficial o en una tienda del operador.
             </p>
         </div>

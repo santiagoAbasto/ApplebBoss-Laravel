@@ -145,9 +145,12 @@ Route::get('/apple',        fn () => redirect('/catalogo?categoria=productos-app
 Route::get('/accesorios',   fn () => redirect('/catalogo?categoria=accesorios', 301))->name('hub.accesorios');
 
 // API pública: sincronización del carrito (el servidor es autoridad de precios)
+// block(): tocar «Finalizar compra» cierra el carrito y lo sincroniza a la vez que abre /checkout. Sin turnos, la sesión
+// de esta petición pisaba la otra y se perdía a dónde volver después de crear la cuenta.
 Route::post('/api/carrito/sync', [PublicCatalogController::class, 'syncCart'])
     ->name('api.carrito.sync')
-    ->middleware('throttle:60,1');
+    ->middleware('throttle:60,1')
+    ->block();
 
 /*
 |--------------------------------------------------------------------------
@@ -160,8 +163,8 @@ Route::controller(\App\Http\Controllers\CheckoutController::class)->group(functi
     // Comprar exige cuenta: el pedido queda atado a alguien y la persona puede seguirlo
     // sin códigos. El pago y el estado NO piden sesión: se abren con el token que va en
     // el correo, que es lo que permite pagar desde otro dispositivo.
-    Route::get('/checkout', 'mostrar')->name('checkout')->middleware([\App\Http\Middleware\CuentaParaComprar::class, 'throttle:60,1']);
-    Route::post('/checkout', 'guardar')->name('checkout.guardar')->middleware([\App\Http\Middleware\CuentaParaComprar::class, 'throttle:10,1']);
+    Route::get('/checkout', 'mostrar')->name('checkout')->middleware([\App\Http\Middleware\CuentaParaComprar::class, 'throttle:60,1'])->block();
+    Route::post('/checkout', 'guardar')->name('checkout.guardar')->middleware([\App\Http\Middleware\CuentaParaComprar::class, 'throttle:10,1,comprar']);
     Route::get('/pedido/{codigo}/pago', 'pago')->name('checkout.pago')->middleware('throttle:60,1');
     Route::post('/pedido/{codigo}/pago/reportar', 'reportarPago')->name('checkout.reportar')->middleware('throttle:10,1');
     Route::get('/pedido/{codigo}/estado', 'estado')->name('checkout.estado')->middleware('throttle:120,1');
@@ -186,7 +189,8 @@ Route::controller(\App\Http\Controllers\CarritoController::class)->group(functio
 Route::controller(\App\Http\Controllers\Tienda\CuentaController::class)->group(function () {
     Route::middleware('guest')->group(function () {
         Route::get('/crear-cuenta', 'crear')->name('cuenta.crear');
-        Route::post('/crear-cuenta', 'registrar')->name('cuenta.registrar')->middleware('throttle:5,1');
+        // Con contador propio (tercer dato): sin él, Laravel suma aquí el carrito y las páginas vistas, y daba 429 al primer intento
+        Route::post('/crear-cuenta', 'registrar')->name('cuenta.registrar')->middleware('throttle:5,1,crear-cuenta');
     });
 
     Route::get('/mi-cuenta', 'index')->name('cuenta.index')->middleware(['auth', 'throttle:60,1']);
@@ -198,7 +202,7 @@ Route::middleware('guest')->group(function () {
     Route::get('/ingresar', [\App\Http\Controllers\Auth\AuthenticatedSessionController::class, 'tienda'])
         ->name('cuenta.entrar');
     Route::post('/ingresar', [\App\Http\Controllers\Auth\AuthenticatedSessionController::class, 'store'])
-        ->name('cuenta.entrar.enviar')->middleware('throttle:10,1');
+        ->name('cuenta.entrar.enviar')->middleware('throttle:10,1,ingresar');
 });
 
 // Entrar con Google. Solo clientes: el staff usa contraseña, que es donde se revisa el horario.
