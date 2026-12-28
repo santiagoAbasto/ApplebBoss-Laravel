@@ -1,25 +1,28 @@
 import { Head, useForm } from '@inertiajs/react';
 import { Ilustracion } from '@/Components/Temporada';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { QRCodeSVG } from 'qrcode.react';
 import { useEffect, useRef, useState } from 'react';
 import StoreLayout, { StoreContainer, money, useStoreCart } from '@/Layouts/StoreLayout';
 import { SimboloBinance } from '@/Components/Store/BinancePay';
 import { Check, ChevronDown, ChevronRight, Upload, X } from '@/Components/Store/Icons';
 
-/* Confeti simple al confirmarse el pago (sin librerías extra) */
+/* Confeti simple al confirmarse el pago (sin librerías extra).
+   Con left/top, que miden sobre la tarjeta: x/y en % medirían sobre cada papelito y caerían amontonados. */
 function Confeti() {
+    const reduce = useReducedMotion();
+    if (reduce) return null;
     const piezas = Array.from({ length: 28 });
     return (
         <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
             {piezas.map((_, i) => (
                 <motion.span
                     key={i}
-                    initial={{ y: -20, x: `${(i * 37) % 100}%`, opacity: 1, rotate: 0 }}
-                    animate={{ y: '120%', rotate: 360 }}
+                    initial={{ top: '-5%', rotate: 0 }}
+                    animate={{ top: '105%', rotate: 360 }}
                     transition={{ duration: 1.6 + (i % 5) * 0.25, delay: (i % 7) * 0.06, ease: 'easeIn' }}
                     className="absolute h-2 w-2 rounded-sm"
-                    style={{ background: i % 3 === 0 ? 'var(--ab-lime)' : i % 3 === 1 ? 'var(--ab-navy)' : '#f59e0b' }}
+                    style={{ left: `${(i * 37) % 100}%`, background: i % 3 === 0 ? 'var(--ab-lime)' : i % 3 === 1 ? 'var(--ab-navy)' : '#f59e0b' }}
                 />
             ))}
         </div>

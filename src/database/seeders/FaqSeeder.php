@@ -27,7 +27,7 @@ class FaqSeeder extends Seeder
         ],
         [
             'question' => '¿Qué métodos de pago aceptan?',
-            'answer'   => 'Las que veas en el checkout, con el total ya calculado. Puedes pagar al retirar en nuestra tienda de Cochabamba, con Binance Pay en USDT o por transferencia o QR: te mostramos los datos, pagas desde tu app, subes tu comprobante y confirmamos el pedido cuando verificamos el pago. Nunca te pedimos datos de tarjeta por WhatsApp ni por correo.',
+            'answer'   => 'Las que veas en el checkout, con el total ya calculado. Con Binance Pay en USDT te mostramos el monto exacto y el pago se confirma solo, sin mandar comprobante. Si retiras en nuestra tienda de Cochabamba, también puedes pagar ahí. Nunca te pedimos datos de tarjeta por WhatsApp ni por correo.',
         ],
         [
             'question' => '¿Cuánto tiempo me guardan el equipo?',
