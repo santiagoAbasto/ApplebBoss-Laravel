@@ -212,4 +212,10 @@ class Venta extends Model
     {
         return $this->belongsTo(Reserva::class);
     }
+
+    /** El equipo vendido que volvió a la tienda para cambiarlo por otro (si pasó). */
+    public function reemplazo()
+    {
+        return $this->hasOne(VentaReemplazo::class);
+    }
 }

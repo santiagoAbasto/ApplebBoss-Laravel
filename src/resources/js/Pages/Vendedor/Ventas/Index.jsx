@@ -78,6 +78,7 @@ export default function Index({ ventas = [] }) {
         compartir: venta.compartir,
         producto: 'Servicio técnico',
         codigoNota: venta.servicio_tecnico?.codigo_nota ?? venta.codigo_nota,
+        cambioPendiente: venta.reemplazo?.estado === 'pendiente',
         id_venta: venta.id,
         tipo: 'servicio_tecnico',
         precioVenta, descuento, permuta: 0, reserva: 0,
@@ -101,6 +102,7 @@ export default function Index({ ventas = [] }) {
         compartir: venta.compartir,
         producto,
         codigoNota: venta.codigo_nota,
+        cambioPendiente: venta.reemplazo?.estado === 'pendiente',
         id_venta: venta.id,
         tipo: item.tipo,
         precioVenta, descuento, permuta, reserva,
@@ -291,6 +293,7 @@ export default function Index({ ventas = [] }) {
                           <td className="px-5 py-3">
                             <p className="font-mono text-[13px] font-bold text-[color:var(--ab-acento)]">{i.codigoNota}</p>
                             <p className="mt-0.5 whitespace-nowrap text-xs text-slate-400">{fecha(i.fecha)} · {hora(i.fecha)}</p>
+                            {i.cambioPendiente && <Badge tone="amber" className="mt-1">Cambio pendiente</Badge>}
                           </td>
                           <td className="px-4 py-3">
                             <p className="max-w-[180px] truncate font-semibold text-slate-900">{i.cliente || 'Sin nombre'}</p>

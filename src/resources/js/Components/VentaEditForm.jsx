@@ -9,6 +9,7 @@ import CardPaymentFields from '@/Components/CardPaymentFields';
 import SimpleEditor from '@/Components/Admin/SimpleEditor';
 import OrigenVenta, { origenDe } from '@/Components/Panel/OrigenVenta';
 import DolarEnVivo from '@/Components/Panel/DolarEnVivo';
+import ReemplazoVenta from '@/Components/Panel/ReemplazoVenta';
 import { describirEquipo } from '@/Components/ModalPermutaComponent';
 import { useDolar, usdFmt } from '@/Hooks/useDolar';
 import { Badge, Field, Input, Segmented, Select, StepCard, Textarea, bsFmt, buttonCls, inputCls } from '@/Components/Admin/ui';
@@ -523,6 +524,8 @@ export default function VentaEditForm({
 
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
           <div className="min-w-0 space-y-5">
+            {!esServicio && <ReemplazoVenta venta={venta} routePrefix={routePrefix} />}
+
             {/* Cliente */}
             <StepCard icon={User} title="Cliente y forma de pago">
               <div className="grid gap-4 md:grid-cols-2">

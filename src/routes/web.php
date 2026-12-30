@@ -452,6 +452,12 @@ Route::middleware(['auth', 'verified', 'permiso'])
         Route::get('/ventas/{venta}/boleta-80', [VentaController::class, 'boleta80'])
             ->name('ventas.boleta80');
 
+        // Cambio de equipo: el vendido vuelve a la tienda y se entrega otro en un plazo; manda la constancia al cliente
+        Route::put('/ventas/{venta}/reemplazo', [\App\Http\Controllers\VentaReemplazoController::class, 'guardar'])
+            ->name('ventas.reemplazo.guardar');
+        Route::delete('/ventas/{venta}/reemplazo', [\App\Http\Controllers\VentaReemplazoController::class, 'quitar'])
+            ->name('ventas.reemplazo.quitar');
+
         // Sin «ver» ni «borrar»: VentaController no los tiene y ninguna pantalla los usa (respondían con error)
         Route::resource('ventas', VentaController::class)
             ->except(['show', 'destroy'])
@@ -1028,6 +1034,12 @@ Route::middleware(['auth', 'verified', 'rol:vendedor'])
 
         Route::get('/ventas/{venta}/boleta-80', [VentaController::class, 'boleta80'])
             ->name('ventas.boleta80');
+
+        // Cambio de equipo: el vendido vuelve a la tienda y se entrega otro en un plazo; manda la constancia al cliente
+        Route::put('/ventas/{venta}/reemplazo', [\App\Http\Controllers\VentaReemplazoController::class, 'guardar'])
+            ->name('ventas.reemplazo.guardar');
+        Route::delete('/ventas/{venta}/reemplazo', [\App\Http\Controllers\VentaReemplazoController::class, 'quitar'])
+            ->name('ventas.reemplazo.quitar');
 
         Route::get('/ventas/exportar/pdf', [VentaController::class, 'exportarVentasVendedor'])
             ->name('ventas.exportar');

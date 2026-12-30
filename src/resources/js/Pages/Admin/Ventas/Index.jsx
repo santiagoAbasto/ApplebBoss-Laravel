@@ -64,6 +64,7 @@ const Divisor = () => <span className="mx-0.5 h-5 w-px shrink-0 bg-slate-200" ar
 
 // Lo de la venta que comparten todas sus filas: teléfono, moneda, tipo de cambio (null en ventas viejas) y de dónde vino.
 const datosVenta = (venta) => ({
+  cambioPendiente: venta.reemplazo?.estado === 'pendiente',
   telefono: venta.telefono_cliente || '',
   moneda: venta.moneda || null,
   tipoCambio: Number(venta.tipo_cambio) > 0 ? Number(venta.tipo_cambio) : null,
@@ -373,6 +374,7 @@ export default function Index({ ventas }) {
                           <td className="px-5 py-3">
                             <p className="font-mono text-[13px] font-bold text-[#585E9F]">{i.codigoNota}</p>
                             <p className="mt-0.5 whitespace-nowrap text-xs text-slate-400">{fecha(i.fecha)} · {hora(i.fecha)}</p>
+                            {i.cambioPendiente && <Badge tone="amber" className="mt-1">Cambio pendiente</Badge>}
                           </td>
                           <td className="px-4 py-3">
                             <p className="max-w-[180px] truncate font-semibold text-slate-900">{i.cliente || 'Sin nombre'}</p>

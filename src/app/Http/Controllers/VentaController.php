@@ -597,6 +597,7 @@ class VentaController extends Controller
             'reserva',
             'pedido:id,codigo',
             'permutas',
+            'reemplazo',
         ])
             ->when(auth()->user()->rol === 'vendedor', function ($q) {
                 $q->where('user_id', auth()->id());
@@ -979,6 +980,7 @@ class VentaController extends Controller
             'reserva',
             'pedido:id,codigo',
             'permutas',
+            'reemplazo',
         ]);
         $venta->setAttribute('equipos_recibidos', $venta->equiposEntregados());
 
