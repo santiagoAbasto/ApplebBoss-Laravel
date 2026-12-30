@@ -28,6 +28,8 @@ final class EsquemaAccesorio
     public const FORMAS = [
         'cargador', 'vidrio', 'protector_camara', 'funda', 'cable', 'parlante', 'control', 'teclado', 'mouse', 'audifonos',
         'reloj', 'bateria', 'auto', 'streaming', 'juego', 'otro',
+        'protector_reloj', 'protector_tablet', 'protector_laptop', 'funda_airpods', 'funda_tablet', 'funda_laptop',
+        'cargador_auto', 'soporte_auto', 'microfono', 'localizador', 'alexa_auto',
     ];
 
     /** Claves de la ficha: las del grupo producto_general de fichaTecnica.jsx. */

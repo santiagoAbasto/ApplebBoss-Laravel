@@ -453,6 +453,41 @@ function DatosClave({ atributos = {} }) {
     );
 }
 
+/** Una forma de pago: qué es a la izquierda, cuánto a la derecha, el detalle chico debajo. */
+function FormaDePago({ etiqueta, detalle, monto, antes = null, primera = false }) {
+    return (
+        <div className="flex items-center justify-between gap-4 px-4 py-3"
+            style={primera ? undefined : { borderTop: '1px solid var(--border-light)' }}>
+            <dt className="min-w-0">
+                <span className="block text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>{etiqueta}</span>
+                <span className="block text-xs" style={{ color: 'var(--text-muted)' }}>{detalle}</span>
+            </dt>
+            <dd className="shrink-0 text-right leading-tight">
+                {antes && <span className="block text-xs" style={{ color: 'var(--text-muted)' }}>{antes}</span>}
+                <span className="block text-[15px] font-bold tabular-nums" style={{ color: 'var(--text-primary)' }}>{monto}</span>
+            </dd>
+        </div>
+    );
+}
+
+/** Factura, crédito y USDT en una sola tarjeta, alineados como una tabla, para que el precio respire. */
+function FormasDePago({ precio, costoFactura, factura, credito, usdt }) {
+    return (
+        <dl className="mt-5 max-w-md overflow-hidden rounded-2xl border"
+            style={{ borderColor: 'var(--border-light)', background: 'var(--surface-white)' }}>
+            <FormaDePago primera etiqueta="Con factura"
+                detalle={costoFactura > 0 ? `Suma ${factura.recargo}% de IVA e IT` : `Sin costo extra hasta ${money(factura.incluida_hasta)}`}
+                monto={money(precio + costoFactura)} />
+            {credito && (
+                <FormaDePago etiqueta="A crédito"
+                    detalle={`Inicial ${money(credito.inicial)} · total ${money(credito.total)}`}
+                    antes={`${credito.meses} cuotas de`} monto={money(credito.cuota)} />
+            )}
+            {usdt && <FormaDePago etiqueta="En USDT" detalle="Al dólar paralelo" monto={`≈ ${usdt}`} />}
+        </dl>
+    );
+}
+
 function CompraConfianza({ product, ciudad }) {
     const items = [
         [BadgeCheck, 'Equipo revisado'],
@@ -654,38 +689,8 @@ function ProductInner({ product, related, crossSell, faqs = [], factura }) {
                         </div>
 
                         {precio > 0 && (
-                            <p className="mt-2.5 text-sm" style={{ color: 'var(--text-secondary)' }}>
-                                {costoFactura > 0
-                                    ? <>Con factura: <strong className="tabular-nums" style={{ color: 'var(--text-primary)' }}>{money(precio + costoFactura)}</strong> (suma {factura.recargo}% de IVA e IT)</>
-                                    : `Con factura cuesta lo mismo en compras de hasta ${money(factura.incluida_hasta)}`}
-                            </p>
-                        )}
-                        {product.credito && (
-                            <p className="mt-1.5 text-sm" style={{ color: 'var(--text-secondary)' }}>
-                                A crédito: <strong className="tabular-nums" style={{ color: 'var(--text-primary)' }}>{money(product.credito.inicial)}</strong> de inicial
-                                {' '}+ {product.credito.meses} cuotas de <strong className="tabular-nums" style={{ color: 'var(--text-primary)' }}>{money(product.credito.cuota)}</strong>
-                                {' '}(precio a crédito {money(product.credito.total)})
-                            </p>
-                        )}
-
-                        {/* Equivalente en USDT (al dólar paralelo, en vivo) — chip compacto que abraza su contenido */}
-                        {enUsdt(product.promo_price ?? product.price) && (
-                            <div
-                                className="mt-3 inline-flex w-fit max-w-full items-center gap-2.5 self-start rounded-2xl py-1.5 pl-1.5 pr-4"
-                                style={{ background: 'var(--surface-muted)' }}
-                            >
-                                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-[13px] font-black text-white" style={{ background: '#26A17B' }}>
-                                    ₮
-                                </span>
-                                <span className="leading-tight">
-                                    <span className="block text-[15px] font-bold tabular-nums" style={{ color: 'var(--text-primary)' }}>
-                                        ≈ {enUsdt(product.promo_price ?? product.price)}
-                                    </span>
-                                    <span className="block text-[9.5px] font-bold uppercase tracking-[0.1em]" style={{ color: 'var(--text-muted)' }}>
-                                        al dólar paralelo
-                                    </span>
-                                </span>
-                            </div>
+                            <FormasDePago precio={precio} costoFactura={costoFactura} factura={factura}
+                                credito={product.credito} usdt={enUsdt(precio)} />
                         )}
 
                         {/* Resumen */}

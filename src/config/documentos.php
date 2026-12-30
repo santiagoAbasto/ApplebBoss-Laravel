@@ -19,6 +19,20 @@ return [
             'equipo_seminuevo'   => 4,
             'cargador_original'  => 12,
             'cargador_certificado' => 3,
+            'alexa'              => 12,
+            'control'            => 12,
+            'teclado'            => 3,
+            'parlante'           => 3,
+        ],
+
+        // Accesorio (categoría de su ficha en accesorios.php) => plazo de 'meses'. Lo que no está (fundas, vidrios,
+        // cables…) no tiene garantía. Los cargadores van por grupo: «Originales de Apple» o «Certificados».
+        'accesorios' => [
+            'Parlante inteligente' => 'alexa',
+            'Alexa para el auto'   => 'alexa',
+            'Control'              => 'control',
+            'Teclado'              => 'teclado',
+            'Parlante'             => 'parlante',
         ],
 
         'intro' => 'Gracias por confiar en Apple Boss. Al realizar su compra, el cliente acepta los siguientes términos.',
@@ -32,6 +46,10 @@ return [
                     'Equipos seminuevos: 4 meses.',
                     'Cargadores originales Apple: 12 meses.',
                     'Cargadores certificados: 3 meses.',
+                    'Alexa (Amazon Echo) y controles de consola: 12 meses.',
+                    'Teclados y parlantes: 3 meses.',
+                    'Servicio técnico, cambio de batería o de pantalla: 3 meses.',
+                    'Fundas, vidrios templados y protectores: sin garantía.',
                 ],
                 'cierre' => 'El plazo corre desde la fecha de entrega que figura en esta boleta.',
             ],

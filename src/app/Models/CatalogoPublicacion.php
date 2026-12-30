@@ -101,11 +101,17 @@ class CatalogoPublicacion extends Model
     public function garantiaCobertura(): ?array
     {
         $meses = (array) config('documentos.garantia.meses', []);
-        $estandar = match ($this->condicion) {
-            'Nuevo'                                    => $meses['equipo_nuevo'] ?? null,
-            'Seminuevo', 'Open Box', 'Reacondicionado' => $meses['equipo_seminuevo'] ?? null,
-            default                                    => null,
-        };
+        if ($this->producto_tipo === 'producto_general') {
+            // Plazo de la hoja de garantía según la ficha (el mismo de la boleta); sin plazo, el cargado a mano o nada
+            $clave = \App\Support\GarantiaDeVenta::claveAccesorio($this->modeloReferencia);
+            $estandar = ($clave ? ($meses[$clave] ?? null) : null) ?? $this->garantia_meses;
+        } else {
+            $estandar = match ($this->condicion) {
+                'Nuevo'                                    => $meses['equipo_nuevo'] ?? null,
+                'Seminuevo', 'Open Box', 'Reacondicionado' => $meses['equipo_seminuevo'] ?? null,
+                default                                    => null,
+            };
+        }
         if ($estandar === null) {
             return null;
         }

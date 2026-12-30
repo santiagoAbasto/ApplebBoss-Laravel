@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\ModeloReferencia;
 use Carbon\CarbonInterface;
 
 /**
@@ -22,10 +23,7 @@ class GarantiaDeVenta
                 default     => null,
             };
         } else {
-            $texto = mb_strtolower(($producto->tipo ?? '') . ' ' . ($producto->nombre ?? ''));
-            $clave = preg_match('/cargador|cubo|adaptador de corriente/u', $texto)
-                ? (str_contains($texto, 'original') ? 'cargador_original' : 'cargador_certificado')
-                : null;
+            $clave = self::claveAccesorio(ModeloReferencia::deInventario('producto_general', $producto));
         }
 
         if (! $clave || empty($meses[$clave]) || ! $fechaVenta) {
@@ -34,9 +32,24 @@ class GarantiaDeVenta
 
         return [
             'etiqueta' => ['equipo_nuevo' => 'Equipo nuevo', 'equipo_seminuevo' => 'Equipo seminuevo',
-                'cargador_original' => 'Cargador original Apple', 'cargador_certificado' => 'Cargador certificado'][$clave],
+                'cargador_original' => 'Cargador original Apple', 'cargador_certificado' => 'Cargador certificado',
+                'alexa' => 'Alexa', 'control' => 'Control de consola', 'teclado' => 'Teclado', 'parlante' => 'Parlante'][$clave] ?? 'Accesorio',
             'meses'    => (int) $meses[$clave],
             'vence'    => $fechaVenta->copy()->addMonthsNoOverflow((int) $meses[$clave]),
         ];
+    }
+
+    /**
+     * El plazo de un accesorio según su ficha (categoría y grupo en accesorios.php): la misma regla en la web y en la
+     * boleta. Null = sin garantía (fundas, vidrios, cables…). Un cargador «calidad original» no es original de Apple.
+     */
+    public static function claveAccesorio(?ModeloReferencia $ficha): ?string
+    {
+        $sistema = $ficha?->datos['sistema'] ?? [];
+        if (($sistema['categoria'] ?? null) === 'Cargador') {
+            return ['Originales de Apple' => 'cargador_original', 'Certificados' => 'cargador_certificado'][$sistema['grupo'] ?? ''] ?? null;
+        }
+
+        return config('documentos.garantia.accesorios')[$sistema['categoria'] ?? ''] ?? null;
     }
 }

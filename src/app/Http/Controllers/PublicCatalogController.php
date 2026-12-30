@@ -489,7 +489,12 @@ class PublicCatalogController extends Controller
             'modelo_slug'    => $pub->modeloReferencia?->slug,   // filtro del catálogo por modelo
             'atributos'      => $pub->atributosDeTienda(),
             // Accesorio sin foto: la ilustración de su tipo (cargador, vidrio, funda…)
-            'visual'         => in_array($pub->producto_tipo, ['producto_general', 'producto_apple'], true) ? $pub->modeloReferencia?->visual() : null,
+            // Un accesorio se dibuja con el equipo que nombra: la funda del 15 Pro Max, con sus tres cámaras
+            'visual'         => match ($pub->producto_tipo) {
+                'producto_general' => ($v = $pub->modeloReferencia?->visual()) ? $v + ['modelo' => $pub->atributos['modelo_compatible'] ?? null] : null,
+                'producto_apple'   => $pub->modeloReferencia?->visual(),
+                default            => null,
+            },
             // Tipo de accesorio (Categorías → Accesorios): la familia de su ficha; sin ficha, «otros accesorios»
             'tipo_accesorio' => $pub->producto_tipo === 'producto_general' ? ($pub->modeloReferencia?->familia ?? 'accesorio') : null,
             // NUNCA incluir: precio_costo, imei, serial, procedencia, ganancia
