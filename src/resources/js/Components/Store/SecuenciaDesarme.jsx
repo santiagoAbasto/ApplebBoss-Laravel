@@ -104,13 +104,13 @@ function Portada({ titulo, bajada, waUrl }) {
 // `activa` es el renglón de la pieza que está saliendo; con `null` (equipo desarmado del todo) se leen todos.
 function ListaDePiezas({ piezas, activa }) {
   return (
-    <ol className="space-y-1">
+    <ol className="sm:space-y-1">
       {piezas.map((pieza, i) => {
         const encendida = activa === i || activa === null;
         return (
-          <li key={pieza.titulo} className="border-l-2 py-1.5 pl-4 transition-all duration-300"
+          <li key={pieza.titulo} className="border-l-2 py-0.5 pl-4 transition-all duration-300 sm:py-1.5"
             style={{ borderColor: activa === i ? 'var(--ab-lime)' : 'rgba(255,255,255,0.16)', opacity: encendida ? 1 : 0.38 }}>
-            <p className="text-lg font-extrabold text-white sm:text-xl">{pieza.titulo}</p>
+            <p className="text-base font-extrabold text-white sm:text-xl">{pieza.titulo}</p>
             <p className={`overflow-hidden text-sm leading-relaxed text-white/75 transition-all duration-300 ${activa === i ? 'max-h-24' : 'max-h-0'}`}>
               {pieza.texto}
             </p>
@@ -143,6 +143,7 @@ export default function SecuenciaDesarme({ titulo, bajada, piezas = [], tituloPi
   const seccion = useRef(null);
   const escena = useRef(null);
   const capas = useRef([]);
+  const portada = useRef(null);
   const [activa, setActiva] = useState(null);      // el paso en curso; null cuando no hay ninguno que señalar
   const [tramo, setTramo] = useState('portada');   // qué texto está a la vista: solo ese recibe los clics
 
@@ -170,10 +171,16 @@ export default function SecuenciaDesarme({ titulo, bajada, piezas = [], tituloPi
     const centro = entre(FILA.centro, (fila[0] + fila[1]) / 2, aleja);
     const x = lugares(avance, junta);
 
+    // En una sola columna (celular) el texto puede medir más que su lugar: el equipo armado empieza debajo de los botones
+    // y asoma por el borde de abajo; al abrirse sube a su sitio.
+    const [marco, texto] = [caja.getBoundingClientRect(), portada.current?.getBoundingClientRect()];
+    const arriba = marco.top + alto / 2 + (CARCASA.y - FILA.medio) * cerca;
+    const baja = texto && marco.left <= texto.left + 1 ? Math.max(0, texto.bottom + 20 - arriba) * (1 - aleja) : 0;
+
     PIEZAS_EQUIPO.forEach((pieza, i) => {
       const capa = capas.current[i];
       if (!capa) return;
-      capa.style.transform = `translate3d(${ancho / 2 + (x[i] - centro) * escala}px, ${alto / 2 + (pieza.y - FILA.medio) * escala}px, 0) scale(${escala})`;
+      capa.style.transform = `translate3d(${ancho / 2 + (x[i] - centro) * escala}px, ${alto / 2 + baja + (pieza.y - FILA.medio) * escala}px, 0) scale(${escala})`;
       // Armado solo se ve la pantalla: lo de adentro aparece recién cuando empieza a abrirse
       capa.style.opacity = pieza === PANTALLA ? 1 : Math.min(1, avance / 0.02);
     });
@@ -220,6 +227,7 @@ export default function SecuenciaDesarme({ titulo, bajada, piezas = [], tituloPi
 
     const alCambiarTamano = new ResizeObserver(() => colocar(estado.current.avance));
     if (escena.current) alCambiarTamano.observe(escena.current);
+    if (portada.current) alCambiarTamano.observe(portada.current);
 
     return () => {
       alCambiarTamano.disconnect();
@@ -268,7 +276,7 @@ export default function SecuenciaDesarme({ titulo, bajada, piezas = [], tituloPi
 
           {/* Los textos se turnan en el mismo lugar: la portada, las piezas y el cierre */}
           <div className="relative z-10 h-[46vh] pt-8 lg:h-[70vh] lg:pt-0">
-            <div style={turno('portada')} className="absolute inset-x-0 top-8 lg:top-[13vh] lg:w-[130%]">
+            <div ref={portada} style={turno('portada')} className="absolute inset-x-0 top-8 lg:top-[13vh] lg:w-[130%]">
               <Portada titulo={titulo} bajada={bajada} waUrl={waUrl} />
             </div>
 
@@ -288,7 +296,7 @@ export default function SecuenciaDesarme({ titulo, bajada, piezas = [], tituloPi
           </div>
         </div>
 
-        <p style={{ opacity: tramo === 'portada' ? 1 : 0, transition: 'opacity 300ms ease' }} aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-4 flex items-center justify-center gap-1.5 text-xs font-semibold text-white/60">
+        <p style={{ opacity: tramo === 'portada' ? 1 : 0, transition: 'opacity 300ms ease' }} aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center gap-1.5 bg-gradient-to-t from-black via-black/85 pb-4 pt-10 text-xs font-semibold text-white/75 lg:bg-none">
           Baja para desarmarlo <ChevronDown className="h-4 w-4" />
         </p>
       </div>
