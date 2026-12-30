@@ -386,6 +386,9 @@ export const Bluetooth = makeIcon('Bluetooth', <path d="M7 7.5l10 9-5 4.25V3.25l
 export const TagIcon = makeIcon('TagIcon', <>
     <path d="M3.75 12.1V4.75a1 1 0 0 1 1-1h7.35a1 1 0 0 1 .7.3l7.6 7.6a1 1 0 0 1 0 1.4l-7.35 7.35a1 1 0 0 1-1.4 0l-7.6-7.6a1 1 0 0 1-.3-.7z" /><circle cx="8.25" cy="8.25" r="1.25" />
 </>);
+export const Receipt = makeIcon('Receipt', <>
+    <path d="M6 3.25h12a.75.75 0 0 1 .75.75v16.3a.5.5 0 0 1-.76.43L16.5 19.8l-1.86 1.1a.75.75 0 0 1-.77 0L12 19.8l-1.87 1.1a.75.75 0 0 1-.77 0L7.5 19.8l-1.49.93a.5.5 0 0 1-.76-.43V4A.75.75 0 0 1 6 3.25z" /><path d="M8.75 8h6.5M8.75 11.5h6.5M8.75 15h4" />
+</>);
 export const Calendar = makeIcon('Calendar', <>
     <rect x="3.75" y="5.25" width="16.5" height="15" rx="2" /><path d="M3.75 9.75h16.5M8.25 3.25v4M15.75 3.25v4" />
 </>);

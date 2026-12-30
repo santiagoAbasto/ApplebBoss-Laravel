@@ -340,7 +340,9 @@ const util = (v) => v !== null && v !== undefined && String(v).trim() !== '' && 
 
 /** Porcentaje de batería (número) a partir de lo guardado. */
 export function porcentajeBateria(atributos = {}) {
-  const n = Number(String(atributos.salud_bateria ?? atributos.bateria ?? '').match(/\d{1,3}/)?.[0]);
+  const texto = String(atributos.salud_bateria ?? atributos.bateria ?? '');
+  if (/\d\s*(mah|wh)\b/i.test(texto)) return null; // la capacidad de un accesorio («20.000 mAh»), no la salud de una batería
+  const n = Number(texto.match(/\d{1,3}/)?.[0]);
   return n >= 1 && n <= 100 ? n : null;
 }
 

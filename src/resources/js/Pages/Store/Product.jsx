@@ -1,9 +1,9 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
-    ArrowRight, BadgeCheck, Battery, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Cpu, DeliveryTruck, Factory,
+    ArrowRight, BadgeCheck, Battery, Calendar, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Cpu, DeliveryTruck, Factory,
     GitCompare, HardDrive, Layers, Link as Enlace, MapPin, Memory, MessageCircle, Package, Palette, ScreenSize, SecureBox, ShieldCheck,
-    ShoppingBag, Signal, SmartHome, Smartphone, Speaker, Store, StorePickup, Truck, UsbC, Voice, WatchCase, X, Zap, ZoomIn,
+    Receipt, ShoppingBag, Signal, SmartHome, Smartphone, Speaker, Store, StorePickup, Truck, UsbC, Voice, WatchCase, X, Zap, ZoomIn,
 } from '@/Components/Store/Icons';
 import StoreLayout, { StoreContainer, recargoFactura, useStoreCart, useWhatsApp, useUsdt } from '@/Layouts/StoreLayout';
 import ProductCard from '@/Components/Store/ProductCard';
@@ -453,38 +453,87 @@ function DatosClave({ atributos = {} }) {
     );
 }
 
-/** Una forma de pago: qué es a la izquierda, cuánto a la derecha, el detalle chico debajo. */
-function FormaDePago({ etiqueta, detalle, monto, antes = null, primera = false }) {
+/** Una forma de pagar en su propia tarjeta: el ícono y qué es arriba, el monto grande y el detalle abajo. */
+function FormaDePago({ icono, tono, etiqueta, monto, detalle }) {
     return (
-        <div className="flex items-center justify-between gap-4 px-4 py-3"
-            style={primera ? undefined : { borderTop: '1px solid var(--border-light)' }}>
-            <dt className="min-w-0">
-                <span className="block text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>{etiqueta}</span>
-                <span className="block text-xs" style={{ color: 'var(--text-muted)' }}>{detalle}</span>
-            </dt>
-            <dd className="shrink-0 text-right leading-tight">
-                {antes && <span className="block text-xs" style={{ color: 'var(--text-muted)' }}>{antes}</span>}
-                <span className="block text-[15px] font-bold tabular-nums" style={{ color: 'var(--text-primary)' }}>{monto}</span>
-            </dd>
+        <div className="flex flex-col rounded-[1.25rem] border p-4 sm:p-5"
+            style={{
+                borderColor: 'var(--border-light)',
+                background: 'var(--surface-white)',
+                boxShadow: '0 1px 2px rgba(1,20,70,0.04), 0 14px 30px -20px rgba(1,20,70,0.22)',
+            }}>
+            <div className="flex items-center gap-2.5">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-[15px] font-black" style={tono} aria-hidden="true">
+                    {icono}
+                </span>
+                <span className="text-[13px] font-semibold leading-tight" style={{ color: 'var(--text-secondary)' }}>{etiqueta}</span>
+            </div>
+            <p className="mt-4 whitespace-nowrap text-[1.25rem] font-extrabold leading-none tracking-tight tabular-nums sm:text-[1.375rem]"
+                style={{ color: 'var(--text-primary)' }}>
+                {monto}
+            </p>
+            <p className="mt-2 text-pretty text-xs leading-snug" style={{ color: 'var(--text-muted)' }}>{detalle}</p>
         </div>
     );
 }
 
-/** Factura, crédito y USDT en una sola tarjeta, alineados como una tabla, para que el precio respire. */
+/** El crédito, a lo ancho y destacado: la cuota grande a la izquierda; la inicial y el total, a la derecha. */
+function CreditoDestacado({ credito }) {
+    return (
+        <div className="col-span-2 rounded-[1.25rem] border p-4 sm:p-5"
+            style={{
+                borderColor: 'var(--border-light)',
+                background: 'linear-gradient(135deg, var(--surface-white) 55%, color-mix(in srgb, var(--ab-lime) 14%, var(--surface-white)))',
+                boxShadow: '0 1px 2px rgba(1,20,70,0.04), 0 14px 30px -20px rgba(1,20,70,0.22)',
+            }}>
+            <div className="flex items-center gap-2.5">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl" style={{ background: 'var(--ab-lime)', color: 'var(--text-on-lime)' }} aria-hidden="true">
+                    <Calendar className="h-[18px] w-[18px]" strokeWidth={1.8} />
+                </span>
+                <span className="text-[13px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                    A crédito · {credito.meses} cuotas
+                </span>
+            </div>
+            <div className="mt-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+                <p className="whitespace-nowrap text-[1.625rem] font-extrabold leading-none tracking-tight tabular-nums" style={{ color: 'var(--text-primary)' }}>
+                    {money(credito.cuota)}
+                    <span className="ml-1.5 text-sm font-semibold tracking-normal" style={{ color: 'var(--text-muted)' }}>por cuota</span>
+                </p>
+                <dl className="flex gap-6">
+                    {[['Inicial', credito.inicial], ['Total', credito.total]].map(([dato, valor]) => (
+                        <div key={dato}>
+                            <dt className="text-[11px] font-semibold uppercase tracking-[0.1em]" style={{ color: 'var(--text-muted)' }}>{dato}</dt>
+                            <dd className="mt-1 text-[15px] font-bold tabular-nums" style={{ color: 'var(--text-primary)' }}>{money(valor)}</dd>
+                        </div>
+                    ))}
+                </dl>
+            </div>
+        </div>
+    );
+}
+
+/**
+ * Crédito, factura y USDT, cada uno en su tarjeta y con aire entre ellas: el crédito a lo ancho arriba; factura y USDT,
+ * lado a lado. Sin crédito (equipos a pedido del proveedor), solo las otras dos.
+ */
 function FormasDePago({ precio, costoFactura, factura, credito, usdt }) {
     return (
-        <dl className="mt-5 max-w-md overflow-hidden rounded-2xl border"
-            style={{ borderColor: 'var(--border-light)', background: 'var(--surface-white)' }}>
-            <FormaDePago primera etiqueta="Con factura"
-                detalle={costoFactura > 0 ? `Suma ${factura.recargo}% de IVA e IT` : `Sin costo extra hasta ${money(factura.incluida_hasta)}`}
-                monto={money(precio + costoFactura)} />
-            {credito && (
-                <FormaDePago etiqueta="A crédito"
-                    detalle={`Inicial ${money(credito.inicial)} · total ${money(credito.total)}`}
-                    antes={`${credito.meses} cuotas de`} monto={money(credito.cuota)} />
-            )}
-            {usdt && <FormaDePago etiqueta="En USDT" detalle="Al dólar paralelo" monto={`≈ ${usdt}`} />}
-        </dl>
+        <section className="mt-7" aria-label="Formas de pago">
+            <h2 className="mb-3 text-[11px] font-bold uppercase tracking-[0.14em]" style={{ color: 'var(--text-muted)' }}>
+                Más formas de pagar
+            </h2>
+            <div className="grid grid-cols-2 gap-3">
+                {credito && <CreditoDestacado credito={credito} />}
+                <FormaDePago etiqueta="Con factura" icono={<Receipt className="h-[18px] w-[18px]" strokeWidth={1.8} />}
+                    tono={{ background: 'var(--surface-muted)', color: 'var(--ab-navy)' }}
+                    monto={money(precio + costoFactura)}
+                    detalle={costoFactura > 0 ? `Incluye ${factura.recargo}% de IVA e IT` : `Sin costo extra hasta ${money(factura.incluida_hasta)}`} />
+                {usdt && (
+                    <FormaDePago etiqueta="En USDT" icono="₮" tono={{ background: '#26A17B', color: '#FFFFFF' }}
+                        monto={`≈ ${usdt.replace(/\s*USDT$/, '')}`} detalle="Al dólar paralelo, en vivo" />
+                )}
+            </div>
+        </section>
     );
 }
 
