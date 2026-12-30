@@ -38,11 +38,11 @@ class Seo
         'hub.airpods'           => ['title' => 'Precios de AirPods en Bolivia — Apple Boss Cochabamba', 'description' => 'Precios de AirPods en Bolivia en Apple Boss Cochabamba. Cada modelo con su ficha técnica y lo disponible hoy.'],
         'hub.myskin'            => ['title' => 'Fundas MYSKIN — Apple Boss Cochabamba', 'description' => 'Fundas MYSKIN para iPhone en Apple Boss. Protección con diseño. Encuentra la funda para tu modelo.'],
         'hub.seminuevos'        => ['title' => 'iPhone y Mac seminuevos (usados) en Cochabamba — Apple Boss', 'description' => 'iPhone y Mac seminuevos en Apple Boss. Equipos revisados, con condición y estado de batería informados. Cochabamba, Bolivia.'],
-        'trade-in.index'        => ['title' => 'Trade-In: cotiza tu equipo — Apple Boss Cochabamba', 'description' => 'Usa tu equipo actual como parte de pago en Apple Boss: iPhone, Mac y todo Apple, celulares Android, laptops, PC gamer, consolas y más. Cotiza en línea, sin costo y sin compromiso.'],
+        'trade-in.index'        => ['title' => 'Trade-In: cotiza tu equipo — Apple Boss Cochabamba', 'description' => 'Usa tu equipo como parte de pago en Apple Boss: iPhone, Mac, Android, laptops, PC gamer, consolas y más. Cotiza en línea, sin costo y sin compromiso.'],
         'servicio-tecnico.index' => ['title' => 'Servicio técnico de iPhone y Mac en Cochabamba — Apple Boss', 'description' => 'Diagnóstico sin costo y reparación de iPhone y Mac en Apple Boss, Cochabamba: pantalla, batería, puerto de carga, tapa trasera y cámara. Pide la revisión en línea.'],
         'novedades.index'       => ['title' => 'Novedades — Apple Boss Cochabamba', 'description' => 'Lo último que publicamos en Apple Boss, Cochabamba.'],
         'store.compare'         => ['title' => 'Comparar productos — Apple Boss'],
-        'store.compare.modelos' => ['title' => 'Comparar {titulo} — Apple Boss Cochabamba', 'description' => 'Compara hasta 4 modelos lado a lado: pantalla, chip, cámaras, batería y más, con los datos técnicos de Apple y el precio y stock de Apple Boss.'],
+        'store.compare.modelos' => ['title' => 'Comparar {titulo} — Apple Boss Cochabamba', 'description' => 'Compara {titulo} lado a lado, hasta 4 a la vez, con sus datos técnicos oficiales y el precio y stock de hoy en Apple Boss Cochabamba.'],
         'trade-in.confirmacion' => ['title' => 'Solicitud de Trade-In recibida — Apple Boss Cochabamba'],
         'newsletter.baja'       => ['title' => 'Darse de baja del newsletter — Apple Boss'],
         'store.product'         => ['title' => '{titulo} — Apple Boss Cochabamba', 'type' => 'product'],
@@ -99,7 +99,7 @@ class Seo
         $description = $ctx['seo_description']
             ?? $fill($row['description'] ?? null)
             ?? ($ctx['descripcion'] ?? null)
-            ?? ($default['description'] ?? null)
+            ?? $fill($default['description'] ?? null)
             ?? ConfiguracionTienda::get('seo_descripcion_default');
 
         $image = $ctx['imagen']
