@@ -146,6 +146,25 @@ class SeoTecnicoTest extends TestCase
         $this->assertSame('https://schema.org/NewCondition', $producto['itemCondition']);
     }
 
+    public function test_la_marca_sale_del_nombre_y_un_reacondicionado_se_declara_como_tal(): void
+    {
+        $marca = fn (string $t) => \App\Support\Seo\DescripcionProducto::marcaPorNombre($t);
+        $this->assertSame('Apple', $marca('iPhone 15 128 GB Azul'));
+        $this->assertSame('Realme', $marca('Realme C35 128 GB Negro · Chip físico'));
+        $this->assertSame('Lenovo', $marca('Lenovo Ideapad Gaming 3 Ryzen 7 512 GB Negro'));
+        $this->assertSame('K&F Concept', $marca('K&F Concept Monitor Portátil 5" M5 Negro'));
+        $this->assertSame('Sony', $marca('Playstation Ps5 Black Controller'));
+        $this->assertSame('Amazon', $marca('Alexa Echo Auto'));
+        $this->assertSame('Torras', $marca('Torras COOLiTE Ventilador Portátil de Cuello'));
+        $this->assertNull($marca('Vidrio templado 9H'), 'sin marca en el nombre no se inventa una');
+
+        $pub = $this->productoPublicado();
+        $pub->update(['condicion' => 'Reacondicionado']);
+        $producto = collect($this->jsonLd('/productos/' . $pub->slug))->firstWhere('@type', 'Product');
+        $this->assertSame('https://schema.org/RefurbishedCondition', $producto['itemCondition']);
+        $this->assertSame('https://schema.org/RefurbishedCondition', $producto['offers']['itemCondition']);
+    }
+
     public function test_el_producto_declara_su_identificador_y_el_envio_tal_como_lo_cobra_la_tienda(): void
     {
         $pub = $this->productoPublicado();

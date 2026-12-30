@@ -33,9 +33,30 @@ class DescripcionProducto
         return \Illuminate\Support\Str::limit(implode('. ', $frases) . '.', 300, '…');
     }
 
-    /** «Apple» cuando el nombre del producto ya lo dice; si no, no se inventa una marca. */
+    /** Con qué empieza el nombre → su marca o fabricante. Una línea conocida lleva a quien la fabrica (Alexa → Amazon). */
+    private const MARCAS = [
+        'iphone|ipad|mac\b|macbook|imac|airpods|apple\b|airtag|homepod|magic\s' => 'Apple',
+        'alexa|echo\b|kindle|fire tv' => 'Amazon',
+        'playstation|ps[45]\b|dualsense|dualshock|mando dualshock|mando dualsense' => 'Sony',
+        'pixel\b|google\b' => 'Google',
+        'galaxy|samsung' => 'Samsung',
+        'redmi|poco\b|xiaomi' => 'Xiaomi',
+        'k&f' => 'K&F Concept',
+        'realme' => 'Realme', 'torras' => 'Torras', 'lenovo' => 'Lenovo', 'huawei' => 'Huawei', 'honor\b' => 'Honor',
+        'motorola|moto\b' => 'Motorola', 'sony' => 'Sony', 'jbl' => 'JBL', 'anker' => 'Anker', 'ugreen' => 'Ugreen',
+        'baseus' => 'Baseus', 'belkin' => 'Belkin', 'logitech' => 'Logitech', 'asus' => 'Asus', 'acer' => 'Acer',
+        'hp\b' => 'HP', 'dell\b' => 'Dell',
+    ];
+
+    /** La marca o el fabricante que el nombre del producto deja claro; un nombre genérico queda sin marca: no se inventa. */
     public static function marcaPorNombre(?string $titulo): ?string
     {
-        return preg_match('/^\s*(iphone|ipad|mac\b|macbook|imac|airpods|apple\b|airtag|homepod|magic\s)/i', (string) $titulo) ? 'Apple' : null;
+        foreach (self::MARCAS as $patron => $marca) {
+            if (preg_match('/^\s*(' . $patron . ')/iu', (string) $titulo)) {
+                return $marca;
+            }
+        }
+
+        return null;
     }
 }

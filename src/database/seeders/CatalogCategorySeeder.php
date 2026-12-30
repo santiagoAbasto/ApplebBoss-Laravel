@@ -44,7 +44,7 @@ class CatalogCategorySeeder extends Seeder
                 'is_myskin'       => false,
                 'sort_order'      => 2,
                 'meta_title'      => 'Mac disponibles en Cochabamba — Apple Boss',
-                'meta_description' => 'MacBook Air, MacBook Pro, iMac y Mac mini en Cochabamba.',
+                'meta_description' => 'MacBook Air, MacBook Pro, iMac y Mac mini nuevas y seminuevas en Apple Boss Cochabamba, con garantía, precios en bolivianos y envíos a toda Bolivia.',
             ],
             [
                 'name'            => 'Apple',
@@ -56,7 +56,7 @@ class CatalogCategorySeeder extends Seeder
                 'is_myskin'       => false,
                 'sort_order'      => 3,
                 'meta_title'      => 'Productos Apple en Cochabamba — Apple Boss',
-                'meta_description' => 'iPad, Apple Watch, AirPods y accesorios Apple disponibles.',
+                'meta_description' => 'iPad, Apple Watch, AirPods y accesorios Apple nuevos y seminuevos en Apple Boss Cochabamba, con garantía, precios en bolivianos y envíos a toda Bolivia.',
             ],
             [
                 'name'            => 'Fundas MYSKIN',

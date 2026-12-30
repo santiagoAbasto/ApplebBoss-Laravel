@@ -232,6 +232,7 @@ class DatosEstructurados
             'itemCondition' => match (mb_strtolower((string) $pub->condicion)) {
                 'nuevo'      => 'https://schema.org/NewCondition',
                 'seminuevo'  => 'https://schema.org/UsedCondition',
+                'reacondicionado' => 'https://schema.org/RefurbishedCondition',
                 default      => null,
             },
         ];

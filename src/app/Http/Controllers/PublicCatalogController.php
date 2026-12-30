@@ -526,8 +526,30 @@ class PublicCatalogController extends Controller
             ->filter(fn ($par) => $par[2] > 0)
             ->sortByDesc(fn ($par) => $par[2]);
 
-        return ($par = $hallados->first()) ? "/{$par[0]}/{$par[1]->slug}" : null;
+        if ($par = $hallados->first()) {
+            return "/{$par[0]}/{$par[1]->slug}";
+        }
+
+        // Sin página de modelo (un modelo retirado, o un nombre que no encabeza ninguno): la página de su familia.
+        // Mejor que un «no encontrada» para un enlace que Google ya conocía (GSC 30-12-2026: 6 fichas así).
+        foreach (self::FAMILIA_POR_NOMBRE as $patron => $destino) {
+            if (preg_match('/^(' . $patron . ')-/', $slug)) {
+                return $destino;
+            }
+        }
+
+        return null;
     }
+
+    /** Con qué empieza el enlace de una ficha → la página de su familia. */
+    private const FAMILIA_POR_NOMBRE = [
+        'iphone'            => '/iphone',
+        'ipad'              => '/ipad',
+        'apple-watch'       => '/apple-watch',
+        'airpods'           => '/airpods',
+        'macbook|imac|mac'  => '/mac',
+        'google-pixel|samsung|xiaomi|realme' => '/catalogo?categoria=celulares-android',
+    ];
 
     private function compararModelo(CatalogoPublicacion $pub): ?array
     {

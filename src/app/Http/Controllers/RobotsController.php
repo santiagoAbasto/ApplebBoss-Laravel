@@ -95,7 +95,10 @@ class RobotsController extends Controller
             '- [Servicio técnico](' . $u('servicio-tecnico') . '): diagnóstico y reparación de iPhone, Mac y otros equipos en Cochabamba; la revisión se pide desde la página.',
         ]);
 
-        $publicaciones = \App\Models\CatalogoPublicacion::publicadoAhora()->orderByDesc('updated_at')->limit(200)->get();
+        // Primero los equipos y al final los accesorios: son cientos y, ordenados por fecha, dejaban a los iPhone fuera de la lista
+        $orden = ['celulares' => 0, 'computadoras' => 1, 'productos-apple' => 2, 'celulares-android' => 3];
+        $publicaciones = \App\Models\CatalogoPublicacion::publicadoAhora()->orderByDesc('updated_at')->limit(1000)->get()
+            ->sortBy(fn ($pub) => $orden[$pub->categoria] ?? 9)->values();
         \App\Models\CatalogoPublicacion::precargarInventario($publicaciones);
         $disponibles = $publicaciones->filter(fn ($pub) => $pub->productoDisponible());
 

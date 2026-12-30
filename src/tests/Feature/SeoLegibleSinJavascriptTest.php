@@ -110,6 +110,14 @@ class SeoLegibleSinJavascriptTest extends TestCase
         $this->assertStringStartsWith('# Apple Boss', $txt);
         $this->assertStringContainsString('- [iPhone 15 128 GB Azul](https://appleboss.com.bo/productos/iphone-15-128gb-azul): Bs 6.500, Seminuevo', $txt);
         $this->assertStringContainsString('(https://appleboss.com.bo/catalogo)', $txt);
+
+        // Un accesorio más nuevo no le quita el primer lugar al equipo
+        $otro = Celular::create(['modelo' => 'Funda', 'capacidad' => '-', 'color' => 'Negro', 'imei_1' => '356789012345679', 'estado_imei' => 'libre',
+            'procedencia' => 'EEUU', 'precio_costo' => 10, 'precio_venta' => 60, 'estado' => 'disponible', 'condicion' => 'Nuevo']);
+        CatalogoPublicacion::where('slug', 'iphone-15-128gb-azul')->first()->replicate()
+            ->fill(['producto_id' => $otro->id, 'slug' => 'funda-de-prueba', 'titulo' => 'Funda de prueba', 'categoria' => 'accesorios'])->save();
+        $txt = $this->get('/llms.txt')->getContent();
+        $this->assertLessThan(strpos($txt, 'Funda de prueba'), strpos($txt, '[iPhone 15 128 GB Azul]'));
         $this->assertStringNotContainsString('localhost', $txt);
     }
 
@@ -137,12 +145,14 @@ class SeoLegibleSinJavascriptTest extends TestCase
         $this->assertStringContainsString('<p>Los equipos nuevos tienen 12 meses de garantía y los seminuevos, 4 meses.</p>', $this->lectura($html));
     }
 
-    public function test_la_marca_solo_se_dice_cuando_el_nombre_la_trae(): void
+    /** Decisión del dueño (30-12-2026): una línea conocida declara a su fabricante (Alexa → Amazon). */
+    public function test_la_marca_sale_del_nombre_o_de_su_linea_y_nunca_se_inventa(): void
     {
         $this->assertSame('Apple', DescripcionProducto::marcaPorNombre('iPhone 14 Plus 128 GB Celeste'));
         $this->assertSame('Apple', DescripcionProducto::marcaPorNombre('MacBook Air 13"'));
-        $this->assertNull(DescripcionProducto::marcaPorNombre('Alexa Echo Dot Max'));
-        $this->assertNull(DescripcionProducto::marcaPorNombre('Mando Dualshock 4'));
+        $this->assertSame('Amazon', DescripcionProducto::marcaPorNombre('Alexa Echo Dot Max'));
+        $this->assertSame('Sony', DescripcionProducto::marcaPorNombre('Mando Dualshock 4'));
+        $this->assertNull(DescripcionProducto::marcaPorNombre('Cargador rápido 20 W'));
     }
 
     /** Las etiquetas del servidor tienen que ser las mismas que muestra la ficha de la tienda. */

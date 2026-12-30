@@ -139,6 +139,9 @@ class PaginaDeModeloTest extends TestCase
         // Sin publicación (el slug cambió): por el modelo que encabeza el slug, el más largo que calce
         $this->get('/productos/iphone-14-plus-256-gb-vino')->assertStatus(301)->assertRedirect('/iphone/iphone-14-plus');
         $this->get('/productos/mando-dualshock-4-dragon-ball')->assertNotFound();
+        // Sin modelo que calce: a la página de su familia, no un «no encontrada»
+        $this->get('/productos/apple-watch-se-3a-generacion-40-mm')->assertStatus(301)->assertRedirect('/apple-watch');
+        $this->get('/productos/google-pixel-11-pro-256-gb-rosado')->assertStatus(301)->assertRedirect('/catalogo?categoria=celulares-android');
         // «iPhone 17 Air» es un alias del iPhone Air: no se queda en el iPhone 17
         $this->get('/productos/iphone-17-air-256-gb-esim')->assertStatus(301)->assertRedirect('/iphone/iphone-air');
     }

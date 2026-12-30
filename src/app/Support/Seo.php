@@ -29,9 +29,9 @@ class Seo
 
     /** Valores por defecto (español de Bolivia, sin afirmaciones no verificadas). */
     public const DEFAULTS = [
-        'store.home'            => ['title' => 'Apple Boss — Tienda de productos Apple en Cochabamba', 'description' => 'Tienda de productos Apple en Cochabamba: iPhone, Mac, iPad, Apple Watch y accesorios, nuevos y seminuevos, con servicio técnico, garantía y asesoría en cada paso.'],
+        'store.home'            => ['title' => 'Apple Boss — Tienda de productos Apple en Cochabamba', 'description' => 'Tienda de productos Apple en Cochabamba: iPhone, Mac, iPad, Apple Watch y accesorios, nuevos y seminuevos, con servicio técnico, garantía y asesoría.'],
         'store.catalog'         => ['title' => 'Catálogo y precios de productos Apple en Bolivia — Apple Boss', 'description' => 'Precios en bolivianos de los equipos Apple disponibles hoy en Apple Boss Cochabamba: iPhone, Mac, iPad, Apple Watch, AirPods, accesorios y fundas MYSKIN.'],
-        'hub.iphone'            => ['title' => 'Precios de iPhone en Bolivia — Apple Boss Cochabamba', 'description' => 'Precios de iPhone en Bolivia, nuevos y seminuevos, en Apple Boss Cochabamba. Todos los modelos con su ficha técnica y lo disponible hoy, revisado antes de la entrega.'],
+        'hub.iphone'            => ['title' => 'Precios de iPhone en Bolivia — Apple Boss Cochabamba', 'description' => 'Precios de iPhone en Bolivia, nuevos y seminuevos, en Apple Boss Cochabamba. Cada modelo con su ficha técnica y lo disponible hoy.'],
         'hub.mac'               => ['title' => 'Precios de MacBook y Mac en Bolivia — Apple Boss Cochabamba', 'description' => 'Precios de MacBook Air, MacBook Pro y Mac en Bolivia, nuevas y seminuevas, en Apple Boss Cochabamba. Cada modelo con su ficha técnica y lo disponible hoy.'],
         'hub.ipad'              => ['title' => 'Precios de iPad en Bolivia — Apple Boss Cochabamba', 'description' => 'Precios de iPad en Bolivia, nuevos y seminuevos, en Apple Boss Cochabamba. Cada modelo con su ficha técnica y lo disponible hoy.'],
         'hub.apple-watch'       => ['title' => 'Precios de Apple Watch en Bolivia — Apple Boss Cochabamba', 'description' => 'Precios de Apple Watch en Bolivia, nuevos y seminuevos, en Apple Boss Cochabamba. Cada modelo con su ficha técnica y lo disponible hoy.'],
@@ -39,7 +39,7 @@ class Seo
         'hub.myskin'            => ['title' => 'Fundas MYSKIN — Apple Boss Cochabamba', 'description' => 'Fundas MYSKIN para iPhone en Apple Boss. Protección con diseño. Encuentra la funda para tu modelo.'],
         'hub.seminuevos'        => ['title' => 'iPhone y Mac seminuevos (usados) en Cochabamba — Apple Boss', 'description' => 'iPhone y Mac seminuevos en Apple Boss. Equipos revisados, con condición y estado de batería informados. Cochabamba, Bolivia.'],
         'trade-in.index'        => ['title' => 'Trade-In: cotiza tu equipo — Apple Boss Cochabamba', 'description' => 'Usa tu equipo como parte de pago en Apple Boss: iPhone, Mac, Android, laptops, PC gamer, consolas y más. Cotiza en línea, sin costo y sin compromiso.'],
-        'servicio-tecnico.index' => ['title' => 'Servicio técnico de iPhone y Mac en Cochabamba — Apple Boss', 'description' => 'Diagnóstico sin costo y reparación de iPhone y Mac en Apple Boss, Cochabamba: pantalla, batería, puerto de carga, tapa trasera y cámara. Pide la revisión en línea.'],
+        'servicio-tecnico.index' => ['title' => 'Servicio técnico de iPhone y Mac en Cochabamba — Apple Boss', 'description' => 'Diagnóstico sin costo y reparación de iPhone y Mac en Apple Boss, Cochabamba: pantalla, batería, puerto de carga y cámara. Pide la revisión en línea.'],
         'novedades.index'       => ['title' => 'Novedades — Apple Boss Cochabamba', 'description' => 'Lo último que publicamos en Apple Boss, Cochabamba.'],
         'store.compare'         => ['title' => 'Comparar productos — Apple Boss'],
         'store.compare.modelos' => ['title' => 'Comparar {titulo} — Apple Boss Cochabamba', 'description' => 'Compara {titulo} lado a lado, hasta 4 a la vez, con sus datos técnicos oficiales y el precio y stock de hoy en Apple Boss Cochabamba.'],

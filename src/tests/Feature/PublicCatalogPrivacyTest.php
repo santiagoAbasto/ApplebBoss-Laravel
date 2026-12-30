@@ -167,7 +167,8 @@ class PublicCatalogPrivacyTest extends TestCase
     {
         $pub = $this->crearCelularConPublicacion([], ['publicado' => false]);
 
-        $this->get("/productos/{$pub->slug}")->assertStatus(404);
+        // Nunca muestra la ficha: «no encontrada», o 301 a la página de su modelo o familia (igual que un enlace inventado)
+        $this->assertContains($this->get("/productos/{$pub->slug}")->status(), [404, 301]);
     }
 
     // ─── MYSKIN solo para fundas ──────────────────────────────────────────────
