@@ -29,7 +29,7 @@ function Placeholder({ product, compact }) {
     const Icon = cfg.Icon;
     return (
         <div className="relative grid h-full w-full place-items-center overflow-hidden" style={{ background: PH_BG }} aria-hidden="true">
-            <Icon strokeWidth={compact ? 1.4 : 1.1} className={compact ? 'h-14 w-14' : 'h-[36%] w-[36%]'} style={{ color: PH_INK }} />
+            <Icon strokeWidth={compact ? 1.4 : 1.1} className={compact ? 'h-[70%] w-[70%]' : 'h-[36%] w-[36%]'} style={{ color: PH_INK }} />
             {!compact && (
                 <span className="absolute bottom-4 left-4 text-[10px] font-bold uppercase tracking-[0.16em]" style={{ color: PH_INK }}>
                     {product.category_label}
