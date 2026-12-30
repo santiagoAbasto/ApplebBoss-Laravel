@@ -541,7 +541,8 @@ export default function HeroMac({ featured = [], totalAvailable = 0, cmsSettings
             {/* La MacBook entera: el ancho deja margen para el giro, así ningún borde se corta */}
             <motion.div className="relative mx-auto"
                 style={{ width: '100%', rotateY: giroY, rotateX: giroX, scale: escalaMac, transformStyle: 'preserve-3d', transformOrigin: '50% 60%' }}>
-                <motion.div {...entra(0.1, { y: 90, x: ancha ? 60 : 0, scale: 0.92, rotateX: 22 })} style={{ transformOrigin: '50% 100%' }} className="relative">
+                {/* Visible desde el primer cuadro (sin fundido): es la imagen más grande y Google no la cuenta mientras es transparente */}
+                <motion.div {...entra(0.1, { opacity: 1, y: 90, x: ancha ? 60 : 0, scale: 0.92, rotateX: 22 })} style={{ transformOrigin: '50% 100%' }} className="relative">
                     {/* Brillo debajo de la MacBook */}
                     <motion.div aria-hidden="true" className="absolute inset-x-[8%] bottom-[-6%] h-[22%] rounded-[50%] blur-3xl"
                         animate={{ background: lamina.glow, opacity: tema.oscuro ? 0.65 : 0.3 }} transition={{ duration: 1.2 }} />

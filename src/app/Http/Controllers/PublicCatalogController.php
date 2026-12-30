@@ -26,7 +26,7 @@ class PublicCatalogController extends Controller
 
     public function home(): Response
     {
-        $available = $this->publicaciones()->where('available', true);
+        $available = $this->disponibles();
 
         // Secciones del Home desde CMS (solo activas y en vigencia).
         // Las secciones de productos traen su propio listado ya filtrado por el backend.
@@ -165,7 +165,7 @@ class PublicCatalogController extends Controller
         $tipo      = is_string($request->query('tipo')) && isset(CatalogCategory::TIPOS_ACCESORIO[$request->query('tipo')]) ? $request->query('tipo') : '';
 
         // Solo publicaciones con producto disponible (no vendido/reservado)
-        $all = $this->publicaciones()->where('available', true);
+        $all = $this->disponibles();
 
         $products = $all
             ->when($query, fn (Collection $items) => $items->filter(
@@ -237,7 +237,7 @@ class PublicCatalogController extends Controller
     {
         abort_unless($collection->active, 404);
 
-        $disponibles = $this->publicaciones()->where('available', true);
+        $disponibles = $this->disponibles();
         $productos   = $this->productosDeColeccion($collection, $disponibles, 200);
 
         app(\App\Support\Seo::class)->context([
@@ -343,21 +343,20 @@ class PublicCatalogController extends Controller
             ])->values()->toArray())
             ->toArray();
 
+        // Se arman solo las tarjetas que se muestran: armar las ~300 publicaciones costaba ~190 ms por ficha
+        $publicadas = $this->publicadas();
+
         // Relacionados de la misma categoría
-        $related = $this->publicaciones()
-            ->where('category', $product['category'])
-            ->reject(fn ($item) => $item['slug'] === $slug)
-            ->take(4)
-            ->values();
+        $related = $this->serializar($publicadas
+            ->filter(fn (CatalogoPublicacion $p) => $p->categoriaPublica() === $product['category'] && $p->slug !== $slug)
+            ->take(4));
 
         // Cross-sell MYSKIN: si es iPhone/celular, mostrar fundas
         $crossSell = collect();
         if ($product['category'] === 'celulares') {
-            $crossSell = $this->publicaciones()
-                ->where('is_myskin', true)
-                ->where('available', true)
-                ->take(3)
-                ->values();
+            $crossSell = $this->serializar($publicadas
+                ->filter(fn (CatalogoPublicacion $p) => $p->esMyskin() && $p->productoDisponible())
+                ->take(3));
         }
 
         $faqs = Faq::deLugar('producto');
@@ -430,7 +429,14 @@ class PublicCatalogController extends Controller
     // ─── Colección unificada de publicaciones activas ──────────────────────────
     // Solo datos seguros para frontend público.
     // NUNCA incluir: precio_costo, ganancia, imei, serial, procedencia interna
-    private function publicaciones(): Collection
+    /** Las publicaciones disponibles, listas para el frontend (se descartan antes de armarlas: armar cuesta). */
+    private function disponibles(): Collection
+    {
+        return $this->serializar($this->publicadas()->filter(fn (CatalogoPublicacion $pub) => $pub->productoDisponible()));
+    }
+
+    /** Las publicaciones activas como modelos, en el orden de la tienda y con su inventario precargado. */
+    private function publicadas(): Collection
     {
         // Del modelo: el slug (filtro por modelo del catálogo) y, en los accesorios, la forma de su ilustración y su tipo
         // (la familia de su ficha: cargador, vidrio…), que filtra la portada de Accesorios
@@ -444,12 +450,12 @@ class PublicCatalogController extends Controller
         // Inventario, reservas y stock de accesorios en pocas consultas (no una por producto)
         CatalogoPublicacion::precargarInventario($pubs);
 
-        return $pubs
-            ->map(function (CatalogoPublicacion $pub) {
-                $price     = $pub->precioVigente();
-                $available = $pub->productoDisponible();
-                return $this->serialize($pub, $price, $available);
-            });
+        return $pubs;
+    }
+
+    private function serializar(Collection $pubs): Collection
+    {
+        return $pubs->map(fn (CatalogoPublicacion $pub) => $this->serialize($pub, $pub->precioVigente(), $pub->productoDisponible()))->values();
     }
 
     private function serialize(CatalogoPublicacion $pub, ?float $price, bool $available): array
@@ -490,11 +496,7 @@ class PublicCatalogController extends Controller
             'atributos'      => $pub->atributosDeTienda(),
             // Accesorio sin foto: la ilustración de su tipo (cargador, vidrio, funda…)
             // Un accesorio se dibuja con el equipo que nombra: la funda del 15 Pro Max, con sus tres cámaras
-            'visual'         => match ($pub->producto_tipo) {
-                'producto_general' => ($v = $pub->modeloReferencia?->visual()) ? $v + ['modelo' => $pub->atributos['modelo_compatible'] ?? null] : null,
-                'producto_apple'   => $pub->modeloReferencia?->visual(),
-                default            => null,
-            },
+            'visual'         => $pub->visual(),
             // Tipo de accesorio (Categorías → Accesorios): la familia de su ficha; sin ficha, «otros accesorios»
             'tipo_accesorio' => $pub->producto_tipo === 'producto_general' ? ($pub->modeloReferencia?->familia ?? 'accesorio') : null,
             // NUNCA incluir: precio_costo, imei, serial, procedencia, ganancia

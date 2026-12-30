@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { Link } from '@inertiajs/react';
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'framer-motion';
 import { Search, X, ArrowRight } from '@/Components/Store/Icons';
+import AccesorioVisual from '@/Components/Store/AccesorioVisual';
 import { medir } from '@/Components/Store/medicion';
 
 /**
@@ -157,6 +158,8 @@ function VistaPrevia({ item, reduce, onAbrir }) {
                                     animate={{ scale: 1, opacity: 1 }}
                                     transition={{ duration: 0.35, ease: suave }}
                                 />
+                            ) : item.visual ? (
+                                <div className="h-full w-full" aria-hidden="true"><AccesorioVisual visual={item.visual} /></div>
                             ) : (
                                 <Search className="h-8 w-8" style={{ color: 'var(--text-muted)' }} />
                             )}
@@ -541,6 +544,8 @@ export default function SearchOverlay({ open, onClose }) {
                                                         >
                                                             {r.image ? (
                                                                 <img src={r.image} alt="" className="h-[86%] w-[86%] object-contain" loading="lazy" />
+                                                            ) : r.visual ? (
+                                                                <div className="h-full w-full" aria-hidden="true"><AccesorioVisual visual={r.visual} /></div>
                                                             ) : (
                                                                 <Search className="h-4 w-4" style={{ color: 'var(--text-muted)' }} />
                                                             )}

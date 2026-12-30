@@ -36,7 +36,7 @@ class PublicSearchController extends Controller
             return response()->json(['results' => []]);
         }
 
-        $publicaciones = CatalogoPublicacion::with('imagenes')
+        $publicaciones = CatalogoPublicacion::with(['imagenes', 'modeloReferencia'])
             ->publicadoAhora()
             ->when($categoria && $categoria !== 'seminuevos', fn ($query) => $query->where('categoria', $categoria))
             ->when($categoria === 'seminuevos', fn ($query) => $query->whereIn('condicion', \App\Models\CatalogoPublicacion::USADAS))
@@ -84,6 +84,7 @@ class PublicSearchController extends Controller
             'price_before' => $anterior && $anterior > $precio ? (float) $anterior : null,
             'image'       => $img?->urlThumb(),
             'image_large' => $img?->urlCard() ?? $img?->urlThumb(),
+            'visual'      => $img ? null : $pub->visual(), // sin foto: el dibujo del accesorio, no una lupa
             'category'    => match ($pub->categoria) {
                 'celulares'       => 'iPhone',
                 'computadoras'    => 'Mac',

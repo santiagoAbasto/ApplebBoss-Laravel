@@ -98,6 +98,19 @@ class CatalogoPublicacion extends Model
      *
      * @return array{meses:int, estandar:int, extra:int, extendida:bool}|null
      */
+    /**
+     * Ilustración de un accesorio o producto Apple sin foto (cargador, vidrio, funda…). Un accesorio se dibuja con el
+     * equipo que nombra: la funda del 15 Pro Max, con sus tres cámaras. Equipos: null (tienen foto o portada).
+     */
+    public function visual(): ?array
+    {
+        return match ($this->producto_tipo) {
+            'producto_general' => ($v = $this->modeloReferencia?->visual()) ? $v + ['modelo' => $this->atributos['modelo_compatible'] ?? null] : null,
+            'producto_apple'   => $this->modeloReferencia?->visual(),
+            default            => null,
+        };
+    }
+
     public function garantiaCobertura(): ?array
     {
         $meses = (array) config('documentos.garantia.meses', []);

@@ -239,7 +239,8 @@ class HubController extends Controller
     /** Lo publicado hoy; con modelos (uno o una lista), solo lo de esos modelos: una lista vacía no trae nada. */
     private function publicaciones(int|array|null $modelos = null): Collection
     {
-        return CatalogoPublicacion::with('imagenes')
+        // La ficha del modelo, precargada: la garantía de cada accesorio sale de ella (sin esto, una consulta por tarjeta)
+        return CatalogoPublicacion::with(['imagenes', 'modeloReferencia:id,slug,tipo,familia,datos'])
             ->publicadoAhora()
             ->when($modelos !== null, fn ($q) => $q->whereIn('modelo_referencia_id', (array) $modelos))
             ->orderByDesc('destacado')
