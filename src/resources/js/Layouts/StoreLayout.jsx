@@ -9,7 +9,7 @@ import SeoHead from '@/Components/Store/SeoHead';
 import { CompareProvider } from '@/Components/Store/CompareContext';
 import CompareBar from '@/Components/Store/CompareBar';
 import { esExterno } from '@/Components/Store/enlaces';
-import WhatsAppFlotante from '@/Components/Store/WhatsAppFlotante';
+import WhatsAppFlotante, { useSubirFlotantes } from '@/Components/Store/WhatsAppFlotante';
 import AccesoModal from '@/Components/Store/AccesoModal';
 import AvisoCookies from '@/Components/Store/AvisoCookies';
 import CreditoBurrow from '@/Components/Store/CreditoBurrow';
@@ -1019,14 +1019,17 @@ export default function StoreLayout({ children }) {
     const [version, setVersion] = useState(0);   // sube cuando un enlace de carrito abandonado lo rearma
     const teniaItems = useRef(false);
     useTipoCambioEnVivo();
+    useSubirFlotantes();
 
-    // Con el menú del celular o el modal de acceso abiertos, el WhatsApp flotante se aparta: si no, tapa «Acceder»
+    // Con el menú del celular, el carrito o el modal de acceso abiertos, los botones que flotan abajo (WhatsApp y música)
+    // se apartan: si no, tapan «Acceder» y «Finalizar compra»
     useEffect(() => {
         const b = document.body.dataset;
         if (menuOpen) b.menuAbierto = ''; else delete b.menuAbierto;
+        if (cartOpen) b.carritoAbierto = ''; else delete b.carritoAbierto;
         if (accesoAbierto) b.acceso = ''; else delete b.acceso;
-        return () => { delete b.menuAbierto; delete b.acceso; };
-    }, [menuOpen, accesoAbierto]);
+        return () => { delete b.menuAbierto; delete b.carritoAbierto; delete b.acceso; };
+    }, [menuOpen, cartOpen, accesoAbierto]);
 
     useEffect(() => { setStored(loadStored()); setReady(true); }, []);
     useEffect(() => { if (ready) localStorage.setItem(CART_KEY, JSON.stringify(stored)); }, [stored, ready]);

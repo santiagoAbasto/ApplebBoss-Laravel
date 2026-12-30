@@ -35,12 +35,14 @@ function IconoWhatsApp({ size = 30 }) {
     );
 }
 
-/** Cuánto hay que subir el botón para no pisar la línea del copyright ni la barra de comparar. */
-function useTope() {
-    const [subir, setSubir] = useState(0);
-
+/**
+ * Deja en `--subir-flotante` cuánto suben los botones que flotan abajo (WhatsApp y la música de temporada) para no pisar
+ * una barra fija. Se llama una sola vez, en StoreLayout.
+ */
+export function useSubirFlotantes() {
     useEffect(() => {
         let pendiente = false;
+        const setSubir = (px) => document.documentElement.style.setProperty('--subir-flotante', `${px}px`);
 
         const medir = () => {
             pendiente = false;
@@ -55,7 +57,7 @@ function useTope() {
                 .filter((r) => r.height > 0)
                 .map((r) => r.top);
             if (topes.length === 0) { setSubir(0); return; }
-            // Mismo `bottom` que el CSS de .ab-wa (16 px en celular, 24 en escritorio) más un aire libre sobre el tope,
+            // Mismo `bottom` que el CSS de .ab-wa y .nv-musica (16 px en celular, 24 en escritorio) más un aire libre sobre el tope,
             // para que el botón nunca quede pegado a «Agregar» de la barra de compra.
             const celular = window.matchMedia('(max-width: 640px)').matches;
             const abajo = celular ? 16 : MARGEN;
@@ -84,10 +86,9 @@ function useTope() {
             window.removeEventListener('resize', alDesplazar);
             observador.disconnect();
             cambios.disconnect();
+            document.documentElement.style.removeProperty('--subir-flotante');
         };
     }, []);
-
-    return subir;
 }
 
 export default function WhatsAppFlotante({ url, titulo = '¿Te ayudamos a elegir?', bajada = 'Te respondemos por WhatsApp, sin bots.', saludar = true }) {
@@ -96,7 +97,6 @@ export default function WhatsAppFlotante({ url, titulo = '¿Te ayudamos a elegir
     const [saludo, setSaludo]     = useState(false);
     const [guino, setGuino]       = useState(false);
     const tocado = useRef(false);
-    const subir = useTope();
 
     // Entra sola, después de que el cliente ya vio la página
     useEffect(() => {
@@ -145,7 +145,6 @@ export default function WhatsAppFlotante({ url, titulo = '¿Te ayudamos a elegir
             className="ab-wa"
             data-entro={entro || undefined}
             data-guino={guino || undefined}
-            style={{ transform: `translate3d(0, -${subir}px, 0)` }}
         >
             {/* Saludo: se abre una vez por visita y también con el mouse encima */}
             <div className="ab-wa-saludo" data-abierto={(saludo || apuntado) || undefined} aria-hidden="true">

@@ -97,9 +97,12 @@
    La marca va en el JSX (Components/Store/WhatsAppFlotante.jsx); acá su movimiento.
    Se frena en la línea del copyright con una traslación que calcula el componente. */
 
-/* Mientras el buscador está abierto, el botón de WhatsApp se aparta para no tapar el panel. */
+/* Con el buscador, el menú, el carrito o el acceso abiertos, el botón de WhatsApp se aparta para no tapar el panel. Con el
+   menú se aparta también la barra fija de abajo (la de compra y la de comparar), que tapaba «Acceder a mi cuenta». */
+body[data-menu-abierto] .fixed[data-tope-flotante],
 body[data-buscando] .ab-wa,
 body[data-menu-abierto] .ab-wa,
+body[data-carrito-abierto] .ab-wa,
 body[data-acceso] .ab-wa {
   opacity: 0;
   pointer-events: none;
@@ -154,6 +157,7 @@ body[data-acceso] .ab-wa {
   gap: 12px;
   opacity: 0;
   pointer-events: none;
+  transform: translateY(calc(-1 * var(--subir-flotante, 0px)));
   transition: transform 220ms cubic-bezier(0.33, 1, 0.68, 1), opacity 320ms ease;
 }
 

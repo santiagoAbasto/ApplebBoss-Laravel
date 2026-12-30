@@ -527,15 +527,18 @@ html[data-season="christmas"]:not([data-season-still]) .nv-luces .nv-foco-4 { an
 @keyframes nv-parpadea { 0%, 38%, 100% { opacity: 1; } 50%, 88% { opacity: 0.28; } }
 @keyframes nv-halo-parpadea { 0%, 38%, 100% { opacity: 0.42; transform: scale(1.25); } 50%, 88% { opacity: 0; transform: scale(0.7); } }
 
-/* Botón de la música */
+/* Botón de la música. Se levanta y se aparta igual que el de WhatsApp (.ab-wa en app-vite.css). */
 .nv-musica {
   position: fixed; left: 16px; bottom: 16px; z-index: 190;
   display: inline-flex; align-items: center; gap: 0.45rem; min-height: 44px; padding: 0 0.95rem 0 0.8rem;
   border: 1px solid rgba(184, 138, 68, 0.7); border-radius: 9999px; cursor: pointer;
   background: var(--nv-pino, #143D2B); color: #fff; font-size: 13px; font-weight: 700;
   box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.5);
-  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms;
+  translate: 0 calc(-1 * var(--subir-flotante, 0px));
+  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms, translate 220ms cubic-bezier(0.33, 1, 0.68, 1), opacity 180ms ease;
 }
+@media (min-width: 641px) { .nv-musica { left: 24px; bottom: 24px; } }
+body:is([data-buscando], [data-menu-abierto], [data-carrito-abierto], [data-acceso], [data-aviso-cookies]) .nv-musica { opacity: 0; pointer-events: none; }
 .nv-musica[aria-pressed="false"] { background: #fff; color: #143D2B; }
 .nv-musica:active { transform: scale(0.97); }
 .nv-musica:focus-visible { outline: 3px solid var(--nv-oro-claro, #E2BC72); outline-offset: 2px; }
