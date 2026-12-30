@@ -113,6 +113,15 @@ Route::get('/documentos/{tipo}/{id}', [\App\Http\Controllers\DocumentoController
     ->middleware(['signed', 'throttle:30,1,documentos'])
     ->where(['tipo' => 'venta|servicio|reserva|diagnostico|cotizacion', 'id' => '[0-9]+']);
 
+// Ventas a crédito, sin sesión: la URL firmada es el control. Firma de un solo uso (tablet 2 h, celular del cliente 48 h)
+// y escaneo de documentos desde el celular por el QR del panel (30 min).
+Route::controller(\App\Http\Controllers\CreditoPublicoController::class)->prefix('credito/{credito}')->where(['credito' => '[0-9]+'])->group(function () {
+    Route::get('/firma/{nonce}', 'firma')->name('creditos.firma')->middleware(['signed', 'throttle:30,1,credito-firma']);
+    Route::post('/firma/{nonce}', 'firmar')->name('creditos.firmar')->middleware(['signed', 'throttle:10,1,credito-firma']);
+    Route::get('/documentos', 'documentos')->name('creditos.documentos')->middleware(['signed', 'throttle:30,1,credito-documentos']);
+    Route::post('/documentos', 'subirDocumento')->name('creditos.documentos.subir')->middleware(['signed', 'throttle:30,1,credito-documentos']);
+});
+
 // 🏠 Rutas públicas del catálogo
 Route::get('/', [PublicCatalogController::class, 'home'])->name('store.home');
 Route::get('/catalogo', [PublicCatalogController::class, 'index'])->name('store.catalog');
@@ -189,18 +198,23 @@ Route::controller(\App\Http\Controllers\CarritoController::class)->group(functio
 | Un `User` con rol 'cliente'. No entra al panel: `RolMiddleware` usa lista blanca.
 */
 Route::controller(\App\Http\Controllers\Tienda\CuentaController::class)->group(function () {
-    Route::middleware('guest')->group(function () {
+    Route::middleware('guest:cliente')->group(function () {
         Route::get('/crear-cuenta', 'crear')->name('cuenta.crear');
         // Contador propio (tercer dato) en todo límite bajo: sin él, Laravel suma aquí el carrito y las páginas vistas, y daba 429 al primer intento
         Route::post('/crear-cuenta', 'registrar')->name('cuenta.registrar')->middleware('throttle:5,1,crear-cuenta');
     });
 
-    Route::get('/mi-cuenta', 'index')->name('cuenta.index')->middleware(['auth', 'throttle:60,1']);
+    Route::get('/mi-cuenta', 'index')->name('cuenta.index')->middleware(['auth:cliente', 'throttle:60,1']);
 });
 
-// La puerta de quien compra, separada de la del equipo (/login). Las credenciales se
+// Cierra solo la sesión del cliente: si el dueño también está en el panel, sigue adentro
+Route::post('/mi-cuenta/salir', [\App\Http\Controllers\Auth\AuthenticatedSessionController::class, 'salirTienda'])
+    ->name('cuenta.salir');
+
+// La puerta de quien compra, separada de la del equipo (/admin/login). Las credenciales se
 // comprueban con el mismo controlador, así que el horario del vendedor se sigue aplicando.
-Route::middleware('guest')->group(function () {
+// Cada puerta tiene su propia sesión (guardias `cliente` y `web`): estar adentro de una no cierra la otra.
+Route::middleware('guest:cliente')->group(function () {
     Route::get('/ingresar', [\App\Http\Controllers\Auth\AuthenticatedSessionController::class, 'tienda'])
         ->name('cuenta.entrar');
     Route::post('/ingresar', [\App\Http\Controllers\Auth\AuthenticatedSessionController::class, 'store'])
@@ -209,7 +223,7 @@ Route::middleware('guest')->group(function () {
 
 // Entrar con Google. Solo clientes: el staff usa contraseña, que es donde se revisa el horario.
 Route::controller(\App\Http\Controllers\Tienda\GoogleLoginController::class)
-    ->middleware(['guest', 'throttle:20,1,google'])
+    ->middleware(['guest:cliente', 'throttle:20,1,google'])
     ->group(function () {
         Route::get('/auth/google', 'redirigir')->name('google.entrar');
         Route::get('/auth/google/callback', 'volver')->name('google.volver');
@@ -223,7 +237,8 @@ Route::controller(\App\Http\Controllers\SeguimientoController::class)->group(fun
 });
 
 // 🚀 Redirección al dashboard según el rol autenticado
-Route::middleware(['auth', 'verified'])->get('/dashboard', function () {
+// Mira las dos sesiones (equipo primero): si alguien llega acá solo con la de cliente, va a «Mi cuenta»
+Route::middleware(['auth:web,cliente', 'verified'])->get('/dashboard', function () {
     $user = auth()->user();
     // El cliente no tiene panel: su lugar es «Mi cuenta»
     if ($user->esCliente()) {
@@ -444,6 +459,36 @@ Route::middleware(['auth', 'verified', 'permiso'])
             ->parameters(['ventas' => 'venta']);
 
         // ========================
+        // 🤝 Ventas a crédito
+        // ========================
+        Route::controller(\App\Http\Controllers\Admin\CreditoController::class)->prefix('creditos')->name('creditos.')->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/nuevo', 'create')->name('create');
+            Route::get('/buscar-cliente', 'buscarCliente')->name('cliente');
+            Route::post('/', 'store')->name('store');
+            Route::get('/{credito}', 'show')->name('show');
+            Route::post('/{credito}/documentos', 'subirDocumento')->name('documentos.subir');
+            Route::get('/{credito}/documentos/{documento}', 'verDocumento')->name('documentos.ver');
+            Route::delete('/{credito}/documentos/{documento}', 'borrarDocumento')->name('documentos.borrar');
+            Route::post('/{credito}/enlace-documentos', 'enlaceDocumentos')->name('documentos.enlace');
+            Route::post('/{credito}/enlace-firma', 'enlaceFirma')->name('firma.enlace');
+            Route::post('/{credito}/pagos', 'pagar')->name('pagar');
+            Route::post('/{credito}/liquidar', 'liquidar')->name('liquidar');
+            Route::post('/{credito}/pagos/{pago}/anular', 'anularPago')->name('pagos.anular');
+            Route::post('/{credito}/eventos', 'evento')->name('evento');
+            Route::post('/{credito}/hecho', 'hecho')->name('hecho');
+            Route::post('/{credito}/traspasar-imei', 'traspasarImei')->name('traspasarImei');
+            Route::put('/{credito}/registros', 'registros')->name('registros');
+            Route::get('/{credito}/contrato', 'contrato')->name('contrato');
+            Route::get('/{credito}/papel', 'papel')->name('papel');
+            Route::get('/{credito}/pagares', 'pagare')->name('pagare');
+            Route::get('/{credito}/constancia', 'constancia')->name('constancia');
+            Route::post('/{credito}/reenviar-contrato', 'reenviarContrato')->name('reenviar');
+            Route::post('/{credito}/resolver', 'resolver')->name('resolver');
+            Route::post('/{credito}/anular', 'anular')->name('anular');
+        });
+
+        // ========================
         // 🧾 Pedidos de la tienda en línea
         // ========================
         // Carritos abandonados: ver, mandar el recordatorio a mano o escribir por WhatsApp
@@ -460,6 +505,14 @@ Route::middleware(['auth', 'verified', 'permiso'])
         // Usuarios de la tienda: las cuentas de los clientes y todo lo que compraron
         Route::get('/cuentas-tienda', [App\Http\Controllers\Admin\CuentaTiendaController::class, 'index'])->name('cuentas-tienda.index');
         Route::get('/cuentas-tienda/{cuenta}', [App\Http\Controllers\Admin\CuentaTiendaController::class, 'show'])->name('cuentas-tienda.show');
+
+        // Ofertas para clientes: lo que cada cuenta ve en «Mi cuenta» (módulo Marketing)
+        Route::controller(App\Http\Controllers\Admin\PromoClienteController::class)->prefix('ofertas-clientes')->name('promos-clientes.')->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->name('store');
+            Route::patch('/{promo}', 'update')->name('update');
+            Route::delete('/{promo}', 'destroy')->name('destroy');
+        });
 
         // ========================
         // 📌 Reservas
@@ -1133,6 +1186,11 @@ Route::middleware(['auth', 'verified', 'rol:admin|vendedor', 'throttle:120,1'])
 
         Route::post('buscar', [StockController::class, 'buscarPorCodigo'])
             ->name('buscar_codigo');
+
+        Route::get('{tipo}/{id}', [StockController::class, 'producto'])
+            ->whereIn('tipo', ['celular', 'computadora', 'producto_general', 'producto_apple'])
+            ->whereNumber('id')
+            ->name('producto');
     });
 
 
@@ -1145,13 +1203,6 @@ Route::middleware(['auth', 'verified', 'rol:admin'])->group(function () {
         ->name('google.callback');
 });
 
-
-// API Permuta Store (solo el equipo)
-Route::middleware(['auth', 'verified', 'rol:admin|vendedor', 'throttle:60,1'])->group(function () {
-    Route::post('/api/permuta/celular', [CelularController::class, 'apiStore']);
-    Route::post('/api/permuta/computadora', [ComputadoraController::class, 'apiStore']);
-    Route::post('/api/permuta/producto_general', [ProductoGeneralController::class, 'apiStore']);
-});
 
 require __DIR__ . '/auth.php';
 

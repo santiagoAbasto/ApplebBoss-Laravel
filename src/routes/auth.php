@@ -63,8 +63,8 @@ Route::middleware('guest')->group(function () {
         ->middleware('throttle:5,1,clave-nueva');
 });
 
-// ── Rutas para usuarios autenticados ────────────────────────────────────
-Route::middleware('auth')->group(function () {
+// ── Confirmar el correo: lo usan los clientes (sesión `cliente`) y el equipo (sesión `web`) ──
+Route::middleware('auth:cliente,web')->group(function () {
 
     Route::get('verify-email', EmailVerificationPromptController::class)
         ->name('verification.notice');
@@ -76,6 +76,10 @@ Route::middleware('auth')->group(function () {
     Route::post('email/verification-notification', [EmailVerificationNotificationController::class, 'store'])
         ->middleware('throttle:6,1,verificar-correo')
         ->name('verification.send');
+});
+
+// ── Rutas para usuarios autenticados ────────────────────────────────────
+Route::middleware('auth')->group(function () {
 
     Route::get('confirm-password', [ConfirmablePasswordController::class, 'show'])
         ->name('password.confirm');

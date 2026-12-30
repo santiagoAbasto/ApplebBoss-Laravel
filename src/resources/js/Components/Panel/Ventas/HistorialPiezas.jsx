@@ -85,9 +85,11 @@ export function EncabezadoMes({ clave, t }) {
       </td>
       <CeldaMes bs={t.bs.costo} usd={t.usd?.costo} aprox={t.aprox} tone="text-slate-500" />
       <CeldaMes bs={t.bs.cobrado} usd={t.usd?.cobrado} aprox={t.aprox} tone="text-slate-900" />
-      <CeldaMes bs={t.bs.ganancia} usd={t.usd?.ganancia} aprox={t.aprox} signo="+" tone="text-emerald-700">
+      {/* Ganancia neta del mes: lo vendido bajo el costo ya está restado y se avisa debajo */}
+      <CeldaMes bs={Math.abs(t.bs.ganancia)} usd={t.usd && Math.abs(t.usd.ganancia)} aprox={t.aprox} signo={t.bs.ganancia < 0 ? '−' : '+'}
+        tone={t.bs.ganancia < 0 ? 'text-rose-600' : 'text-emerald-700'}>
         {t.bs.perdidas > 0 && (
-          <p className="mt-1 text-[11px] font-semibold text-rose-600" title="Ventas por debajo del costo">Bajo el costo −{bsFmt(t.bs.perdidas)}</p>
+          <p className="mt-1 text-[11px] font-semibold text-rose-600" title="Ventas que dejaron menos que su costo">Incluye −{bsFmt(t.bs.perdidas)} bajo el costo</p>
         )}
       </CeldaMes>
       <td />

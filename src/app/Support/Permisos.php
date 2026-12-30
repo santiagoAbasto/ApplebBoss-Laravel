@@ -25,6 +25,7 @@ class Permisos
         'resumen'      => ['Resumen',              'Inicio',              ['admin.dashboard', 'admin.notifications']],
 
         'ventas'       => ['Ventas',               'Ventas y operación',  ['admin.ventas']],
+        'creditos'     => ['Ventas a crédito',     'Ventas y operación',  ['admin.creditos']],
         'pedidos'      => ['Pedidos de la tienda', 'Ventas y operación',  ['admin.pedidos', 'admin.cuentas-tienda']],
         'carritos'     => ['Carritos abandonados', 'Ventas y operación',  ['admin.carritos']],
         'reservas'     => ['Reservas',             'Ventas y operación',  ['admin.reservas']],
@@ -45,7 +46,7 @@ class Permisos
             'admin.trade-in', 'admin.solicitudes-servicio', 'admin.configuracion',
         ]],
 
-        'marketing'    => ['Marketing y Google',   'Marketing y Google',  ['admin.newsletter', 'admin.seo']],
+        'marketing'    => ['Marketing y Google',   'Marketing y Google',  ['admin.newsletter', 'admin.seo', 'admin.promos-clientes']],
 
         'exportar'     => ['Exportar datos',       'Exportar datos',      ['admin.exportaciones', 'admin.exportar']],
 

@@ -56,11 +56,18 @@ class LoginRequest extends FormRequest
     /** Lo que se responde ante cualquier rechazo de credenciales, sea cual sea la causa. */
     public const CREDENCIALES_MALAS = 'Las credenciales no son correctas.';
 
+    /** Cada puerta abre su propia sesión: la de la tienda la del cliente, las del equipo la del panel. */
+    public function guardia(): string
+    {
+        return $this->routeIs('cuenta.entrar.enviar') ? 'cliente' : 'web';
+    }
+
     public function authenticate(): void
     {
         $this->ensureIsNotRateLimited();
+        $auth = Auth::guard($this->guardia());
 
-        if (! Auth::attempt($this->only('email', 'password'), $this->boolean('remember'))) {
+        if (! $auth->attempt($this->only('email', 'password'), $this->boolean('remember'))) {
             RateLimiter::hit($this->throttleKey(), 300); // 5 minutos de decaimiento
 
             throw ValidationException::withMessages([
@@ -71,8 +78,8 @@ class LoginRequest extends FormRequest
         // Cada puerta, para los suyos: por la de la tienda (/ingresar y el modal «Acceder») solo entra quien compra, y
         // por las del equipo (/admin/login, /vendedor/login) solo el equipo. Va antes del horario: si no, un vendedor
         // que probara la puerta de la tienda fuera de hora vería el aviso del horario y quedaría expuesto como equipo.
-        if ($this->routeIs('cuenta.entrar.enviar') !== Auth::user()->esCliente()) {
-            Auth::logout();
+        if ($this->routeIs('cuenta.entrar.enviar') !== $auth->user()->esCliente()) {
+            $auth->logout();
             RateLimiter::hit($this->throttleKey(), 300);
 
             throw ValidationException::withMessages([
@@ -82,8 +89,8 @@ class LoginRequest extends FormRequest
 
         // El vendedor solo puede entrar dentro del horario laboral; el admin no tiene restricción.
         // Se valida DESPUÉS de las credenciales (para saber el rol) y se cierra la sesión recién abierta.
-        if ((Auth::user()->rol ?? null) === 'vendedor' && ! Auth::user()->demo && ! \App\Support\HorarioLaboral::permitido()) {
-            Auth::logout();
+        if (($auth->user()->rol ?? null) === 'vendedor' && ! $auth->user()->demo && ! \App\Support\HorarioLaboral::permitido()) {
+            $auth->logout();
             RateLimiter::clear($this->throttleKey());
 
             throw ValidationException::withMessages([

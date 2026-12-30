@@ -1,11 +1,12 @@
 import { useRef, useState } from 'react';
-import { AlertTriangle, Check, CheckCircle2, ChevronDown, Fingerprint, Search, Smartphone, Wallet } from 'lucide-react';
+import { AlertTriangle, Check, CheckCircle2, ChevronDown, Fingerprint, Search, Smartphone } from 'lucide-react';
 import { Badge, Field, Input, Segmented, StepCard } from '@/Components/Admin/ui';
 import { MENSAJE_CONDICION } from '@/Components/Admin/condicion';
 import {
-  CajaPrecio, CampoCondicion, CampoEstado, CampoProcedencia, CamposPrecio, EstadoBadge, Linea, Nota, SelectorRapido, Sugerencias,
+  BloquePrecio, CajaPrecio, CampoCondicion, EstadoBadge, Linea, Nota, SelectorRapido, Sugerencias,
   bonito, checkCls, montoInicial, r2, useFormularioInventario, util, validarPrecios,
 } from '@/Components/Admin/inventario';
+import { monedaDesde, payloadMoneda } from '@/Components/Admin/moneda';
 
 // Piezas propias de las pantallas de celulares (lo común a todo el inventario está en inventario.jsx).
 
@@ -91,11 +92,15 @@ export function datosDesde(c) {
     precio_costo: montoInicial(c?.precio_costo),
     precio_venta: montoInicial(c?.precio_venta),
     estado: c?.estado ?? 'disponible',
+    ...monedaDesde(c),
   };
 }
 
-/** `original`: datos guardados del equipo. Los IMEI repetidos de registros antiguos solo se marcan si se cambian. */
-export function validarCelular(d, original = null) {
+/**
+ * `original`: datos guardados del equipo. Los IMEI repetidos de registros antiguos solo se marcan si se cambian.
+ * `completo`: un equipo que entra en permuta o una unidad del proveedor que se vende trae también SIM, serie y batería.
+ */
+export function validarCelular(d, original = null, { completo = false } = {}) {
   const e = {};
   const cambianImeis = !original || d.imei_1 !== original.imei_1 || d.imei_2 !== original.imei_2;
   if (!d.modelo.trim()) e.modelo = 'Escribe el modelo.';
@@ -111,9 +116,21 @@ export function validarCelular(d, original = null) {
   else if (d.imei_1.length !== 15) e.imei_1 = 'El IMEI tiene 15 dígitos.';
   if (d.imei_2 && d.imei_2.length !== 15) e.imei_2 = 'El IMEI tiene 15 dígitos.';
   else if (d.imei_2 && d.imei_2 === d.imei_1 && cambianImeis) e.imei_2 = 'El IMEI 2 no puede ser igual al IMEI 1.';
+  if (completo) {
+    if (!d.sim) e.sim = 'Elige si es chip físico o eSIM.';
+    if (!d.sellado && d.bateria_pct === '' && !e.bateria) e.bateria = 'Escribe la salud de la batería o marca «Sellado».';
+    if (!d.numero_serie.trim()) e.numero_serie = 'Escribe el número de serie (en iPhone: Ajustes › General › Información).';
+    if (!d.estado_imei) e.estado_imei = 'Elige el estado del IMEI.';
+  }
   if (!d.procedencia.trim()) e.procedencia = 'Escribe de dónde llegó el equipo.';
   return validarPrecios(d, e);
 }
+
+/** Lo que se carga de una unidad del proveedor al venderla (modelo, capacidad y precio vienen de su lista). */
+export const CAMPOS_UNIDAD = ['condicion', 'color', 'sim', 'bateria', 'imei_1', 'imei_2', 'numero_serie', 'estado_imei'];
+export const validarUnidadProveedor = (d) => Object.fromEntries(
+  Object.entries(validarCelular(d, null, { completo: true })).filter(([campo]) => CAMPOS_UNIDAD.includes(campo)),
+);
 
 export const payloadDe = (d) => ({
   modelo: d.modelo.trim(),
@@ -131,6 +148,7 @@ export const payloadDe = (d) => ({
   precio_costo: r2(d.precio_costo),
   precio_venta: r2(d.precio_venta),
   estado: d.estado,
+  ...payloadMoneda(d),
 });
 
 // El porcentaje y "sellado" se muestran en el mismo error de batería
@@ -219,15 +237,21 @@ function MarcaSelector({ marcas = {}, valor, error, onChange }) {
 }
 
 /** Los tres bloques del formulario. `refs` permite enfocar un campo desde la página (por ejemplo, el color). */
-export function CamposCelular({ form, sugerencias = {}, marcas = {}, pasos = false, refs = {}, avisoEstado = null }) {
+/**
+ * `completo`: SIM, batería y serie obligatorios (siempre en permuta). `unidadProveedor`: la unidad del proveedor que se
+ * vende: sin modelo, marca, capacidad ni precio, que vienen de su lista.
+ */
+export function CamposCelular({ form, sugerencias = {}, marcas = {}, pasos = false, refs = {}, avisoEstado = null, permuta = false, completo = permuta, unidadProveedor = false }) {
   const { data, errores, cambiar } = form;
   const imei2Ref = useRef(null);
   const serieRef = useRef(null);
 
   return (
     <>
-      <StepCard step={pasos ? 1 : undefined} icon={Smartphone} title="Equipo" subtitle="Modelo, condición, capacidad, color y batería.">
+      <StepCard step={pasos ? 1 : undefined} icon={Smartphone} title="Equipo"
+        subtitle={unidadProveedor ? 'Condición, color, SIM y batería del equipo que entregas.' : 'Modelo, condición, capacidad, color y batería.'}>
         <div className="grid gap-4 md:grid-cols-2">
+          {!unidadProveedor && (<>
           <div className="md:col-span-2">
             <Field label="Modelo" error={errores.modelo}>
               <Input ref={refs.modelo} list="celulares-modelos" value={data.modelo} maxLength={255} autoComplete="off" placeholder="Ej.: iPhone 15 Pro Max"
@@ -239,15 +263,18 @@ export function CamposCelular({ form, sugerencias = {}, marcas = {}, pasos = fal
           <div className="md:col-span-2">
             <MarcaSelector marcas={marcas} valor={data.marca} error={errores.marca} onChange={(v) => cambiar('marca', v)} />
           </div>
+          </>)}
 
           <div className="md:col-span-2">
             <CampoCondicion valor={data.condicion} error={errores.condicion} onChange={(v) => cambiar('condicion', v)} />
           </div>
 
-          <div className="md:col-span-2">
-            <SelectorRapido label="Capacidad" opciones={CAPACIDADES} valor={data.capacidad} error={errores.capacidad} igual={mismaCapacidad}
-              onChange={(v) => cambiar('capacidad', v)} />
-          </div>
+          {!unidadProveedor && (
+            <div className="md:col-span-2">
+              <SelectorRapido label="Capacidad" opciones={CAPACIDADES} valor={data.capacidad} error={errores.capacidad} igual={mismaCapacidad}
+                onChange={(v) => cambiar('capacidad', v)} />
+            </div>
+          )}
 
           <Field label="Color" error={errores.color}>
             <Input ref={refs.color} list="celulares-colores" value={data.color} maxLength={100} autoComplete="off" placeholder="Ej.: Negro"
@@ -255,13 +282,13 @@ export function CamposCelular({ form, sugerencias = {}, marcas = {}, pasos = fal
           </Field>
 
           <Field label="Tipo de SIM" error={errores.sim}
-            hint="Chip físico o eSIM (chip virtual). Cambia el precio y la tarjeta en la tienda. Opcional.">
+            hint={`Chip físico o eSIM (chip virtual). Cambia el precio y la tarjeta en la tienda.${completo ? '' : ' Opcional.'}`}>
             <Segmented cols="grid-cols-2" options={TIPOS_SIM} value={data.sim} ariaLabel="Tipo de SIM"
               onChange={(v) => cambiar('sim', data.sim === v ? '' : v)} />
           </Field>
 
           <Field label="Salud de la batería" error={errores.bateria}
-            hint={data.sellado ? 'Equipo nuevo en su caja sellada.' : 'En iPhone: Ajustes › Batería. Déjalo vacío si no se sabe.'}>
+            hint={data.sellado ? 'Equipo nuevo en su caja sellada.' : `En iPhone: Ajustes › Batería.${completo ? ' Si está en su caja sin abrir, marca «Sellado».' : ' Déjalo vacío si no se sabe.'}`}>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <div className="relative w-28">
                 <Input value={data.sellado ? '100' : data.bateria_pct} disabled={data.sellado} inputMode="numeric" maxLength={3} placeholder="—" aria-label="Porcentaje de batería"
@@ -291,7 +318,7 @@ export function CamposCelular({ form, sugerencias = {}, marcas = {}, pasos = fal
             onEnter={alPresionarEnter(imei2Ref)} onChange={(v) => cambiar('imei_1', v)} />
           <CampoImei label="IMEI 2 (opcional)" valor={data.imei_2} error={errores.imei_2} inputRef={imei2Ref}
             onEnter={alPresionarEnter(serieRef)} onChange={(v) => cambiar('imei_2', v)} />
-          <Field label="Número de serie (opcional)" error={errores.numero_serie}
+          <Field label={completo ? 'Número de serie' : 'Número de serie (opcional)'} error={errores.numero_serie}
             hint="Se muestra en la ficha de la tienda. No escribas aquí el IMEI.">
             <Input ref={serieRef} value={data.numero_serie} maxLength={100} autoComplete="off" className="font-mono uppercase"
               onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
@@ -307,16 +334,10 @@ export function CamposCelular({ form, sugerencias = {}, marcas = {}, pasos = fal
         <Nota>Marca *#06# en el equipo para ver sus IMEI. Con un lector de códigos, al escanear pasa solo al siguiente campo.</Nota>
       </StepCard>
 
-      <StepCard step={pasos ? 3 : undefined} icon={Wallet} title="Precio y estado" subtitle="El precio de venta se usa al vender y al cotizar, y en la tienda si está publicado.">
-        <CamposPrecio data={data} errores={errores} cambiar={cambiar} />
-        <div className="mt-4">
-          <CampoProcedencia valor={data.procedencia} error={errores.procedencia} sugerencias={sugerencias.procedencias}
-            lista="celulares-procedencias" onChange={(v) => cambiar('procedencia', v)} />
-        </div>
-        <div className="mt-4">
-          <CampoEstado valor={data.estado} error={errores.estado} onChange={(v) => cambiar('estado', v)} aviso={avisoEstado} />
-        </div>
-      </StepCard>
+      {!unidadProveedor && (
+        <BloquePrecio form={form} step={pasos ? 3 : undefined} lista="celulares-procedencias" sugerencias={sugerencias.procedencias}
+          avisoEstado={avisoEstado} permuta={permuta} />
+      )}
     </>
   );
 }
@@ -354,7 +375,7 @@ export function ResumenCelular({ data, titulo = 'Resumen', children }) {
           <Linea label="Procedencia" valor={data.procedencia.trim()} />
         </dl>
 
-        <CajaPrecio costo={data.precio_costo} venta={data.precio_venta} />
+        <CajaPrecio costo={data.precio_costo} venta={data.precio_venta} dolares={data} />
 
         {children}
       </div>

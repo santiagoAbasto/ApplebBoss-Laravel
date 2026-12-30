@@ -90,7 +90,7 @@ class IndexNowTest extends TestCase
     public function test_esta_programado_cada_15_minutos(): void
     {
         $evento = collect(app(\Illuminate\Console\Scheduling\Schedule::class)->events())
-            ->first(fn ($e) => str_contains($e->command, 'seo:indexnow'));
+            ->first(fn ($e) => str_contains((string) $e->command, 'seo:indexnow'));
         $this->assertSame('*/15 * * * *', $evento?->expression);
     }
 }

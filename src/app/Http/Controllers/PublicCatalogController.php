@@ -377,7 +377,7 @@ class PublicCatalogController extends Controller
         $items = is_array($entrada) ? collect($entrada)->take(50) : collect();
 
         if ($items->isEmpty()) {
-            if ($usuario = $request->user()) {
+            if ($usuario = $request->user('cliente')) {
                 \App\Support\Carritos\Recuperacion::guardar($usuario, []); // lo vació: el servidor también lo olvida
             }
 
@@ -420,7 +420,7 @@ class PublicCatalogController extends Controller
         })->filter()->values();
 
         // Con sesión, el carrito queda guardado para recordárselo si lo abandona (Ventas y operación → Carritos abandonados)
-        if ($usuario = $request->user()) {
+        if ($usuario = $request->user('cliente')) {
             \App\Support\Carritos\Recuperacion::guardar($usuario, $result->all());
         }
 
@@ -467,6 +467,8 @@ class PublicCatalogController extends Controller
             'promo_price'    => $pub->precioPromocionalActivo(),
             // «Precio de aniversario» en lugar de «Oferta» cuando la rebaja es la de la promo de aniversario
             'promo_aniversario' => $pub->esPrecioDeAniversario(),
+            // Crédito propio (la lista publicada): debajo del precio al contado, en tarjetas y ficha. Solo equipos de la tienda
+            'credito'        => \App\Support\Creditos\Plan::paraFicha($pub, $price, $available),
             // Etiqueta «Oferta · hasta agotar stock» sin precio tachado: se activa con la etiqueta (tag) «oferta» de la ficha
             'oferta'         => collect($pub->tags ?? [])->contains(fn ($t) => \Illuminate\Support\Str::slug((string) $t) === 'oferta'),
             'category'       => $pub->categoriaPublica(),

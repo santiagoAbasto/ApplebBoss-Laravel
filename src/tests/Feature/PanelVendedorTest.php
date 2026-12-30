@@ -254,9 +254,9 @@ class PanelVendedorTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Vendedor/Ventas/Create')
-                ->missing('celulares.0.precio_costo')
-                ->missing('celulares.0.procedencia')
-                ->where('celulares.0.precio_venta', fn ($v) => (float) $v === 9000.0));
+                // El stock no viaja con la página: lo pide a api.stock.*, que ya va sin costo ni procedencia (prueba de arriba)
+                ->missing('celulares')
+                ->missing('productosGenerales'));
     }
 
     public function test_editar_venta_no_le_manda_el_costo_al_vendedor(): void

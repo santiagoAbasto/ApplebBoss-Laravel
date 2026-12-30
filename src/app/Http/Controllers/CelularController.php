@@ -15,7 +15,7 @@ class CelularController extends Controller
 {
     use EquipoDeInventario;
 
-    private const ESTADOS_IMEI = [
+    public const ESTADOS_IMEI = [
         Celular::ESTADO_IMEI_LIBRE,
         Celular::ESTADO_IMEI_REGISTRADO,
         Celular::ESTADO_IMEI1_LIBRE_IMEI2_REGISTRADO,
@@ -87,14 +87,16 @@ class CelularController extends Controller
         // ¿Es un equipo que VOLVIÓ? Mismo IMEI, pero el registro que existe está vendido (ya no estaba en stock).
         // En vez de bloquear por IMEI repetido, reactivamos ese mismo registro con los datos nuevos (lo recompramos):
         // así su historial de venta se conserva y vuelve a estar disponible.
-        if ($volvio = $this->celularQueVolvio($request->input('imei_1'), $request->input('imei_2'))) {
-            $volvio->update($this->validar($request, $volvio));
+        $volvio = $this->celularQueVolvio($request->input('imei_1'), $request->input('imei_2'));
+        $moneda = $this->preciosEnMoneda($request, $volvio ?? new Celular());
+        if ($volvio) {
+            $volvio->update($this->validar($request, $volvio) + $moneda);
 
             return redirect($this->destinoSeguro($request->input('return_to'), route('admin.celulares.index')))
                 ->with('success', 'Este equipo figuraba como vendido y volvió al stock. Lo reactivamos con los datos nuevos; su historial se conserva.');
         }
 
-        $datos = $this->validar($request);
+        $datos = $this->validar($request) + $moneda;
         // El equipo que se registra puede ser una unidad suelta del proveedor que ya está en la web: esa unidad sale
         // del inventario (vendida) y su ficha se despublica sola. Sin este enlace seguía publicada después de venderla.
         $reemplaza = $request->validate([
@@ -139,6 +141,23 @@ class CelularController extends Controller
             ->first();
     }
 
+    /** En una permuta también: el cliente devuelve un equipo que le vendimos y se reactiva como permuta. */
+    public function datosCompletos(): array
+    {
+        return [
+            'sim' => 'Elige si es chip físico o eSIM.',
+            'numero_serie' => 'Escribe el número de serie (en iPhone: Ajustes › General › Información).',
+            'bateria' => 'Escribe la salud de la batería o marca «Sellado».',
+        ];
+    }
+
+    protected function equipoQueVuelve(array $datos): ?Celular
+    {
+        $imei = fn (string $campo) => is_scalar($datos[$campo] ?? null) ? (string) $datos[$campo] : null; // basura → lo rechaza validar()
+
+        return $this->celularQueVolvio($imei('imei_1'), $imei('imei_2'));
+    }
+
     public function show(Celular $celular)
     {
         return redirect()->route('admin.celulares.edit', $celular);
@@ -158,7 +177,8 @@ class CelularController extends Controller
 
     public function update(Request $request, Celular $celular)
     {
-        $celular->update($this->validar($request, $celular));
+        $moneda = $this->preciosEnMoneda($request, $celular);
+        $celular->update($this->validar($request, $celular) + $moneda);
 
         return redirect()->route('admin.celulares.index')->with('success', 'Celular actualizado correctamente.');
     }
@@ -180,32 +200,6 @@ class CelularController extends Controller
         return redirect()->route('admin.celulares.index')->with('success', 'Celular eliminado correctamente.');
     }
 
-    public function apiStore(Request $request)
-    {
-        $data = $request->validate([
-            'modelo' => 'required|string|max:255',
-            'imei_1' => 'required|digits:15|unique:celulares,imei_1',
-            'precio_costo' => 'required|numeric',
-            'precio_venta' => 'required|numeric',
-            'condicion' => CondicionInventario::regla(false),
-        ], CondicionInventario::MENSAJES);
-
-        $celular = new Celular();
-        $celular->modelo = $data['modelo'];
-        $celular->marca = Marcas::detectar($data['modelo']);
-        $celular->imei_1 = $data['imei_1'];
-        $celular->precio_costo = $data['precio_costo'];
-        $celular->precio_venta = $data['precio_venta'];
-        $celular->estado = 'disponible';
-        $celular->condicion = $data['condicion'] ?? null;
-        $celular->capacidad = 'permuta';
-        $celular->color = 'permuta';
-        $celular->estado_imei = 'libre';
-        $celular->procedencia = 'permuta';
-        $celular->save();
-
-        return response()->json($celular);
-    }
 
     public function habilitar(Celular $celular)
     {

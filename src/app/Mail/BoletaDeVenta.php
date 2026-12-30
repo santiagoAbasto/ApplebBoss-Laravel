@@ -72,7 +72,8 @@ class BoletaDeVenta extends Mailable implements ShouldQueue
         $suma = array_sum(array_column($items, 'subtotal'));
         $lineas = [['etiqueta' => 'Subtotal', 'monto' => 'Bs ' . number_format($suma, 2, ',', '.')]];
         // Igual que el PDF: el descuento de cada producto ya está en su renglón; solo se restan permuta y abono
-        foreach ([['valor_permuta', 'Equipo entregado en parte de pago'], ['monto_reserva_aplicado', 'Abono de la reserva']] as [$campo, $etiqueta]) {
+        $recibidos = $venta->permutas()->count();
+        foreach ([['valor_permuta', $recibidos > 1 ? "{$recibidos} equipos entregados en parte de pago" : 'Equipo entregado en parte de pago'], ['monto_reserva_aplicado', 'Abono de la reserva']] as [$campo, $etiqueta]) {
             if ((float) $venta->{$campo} > 0) {
                 $lineas[] = ['etiqueta' => $etiqueta, 'monto' => '− Bs ' . number_format((float) $venta->{$campo}, 2, ',', '.')];
             }

@@ -33,21 +33,24 @@ Artisan::command('tipo-cambio:actualizar', function () {
     $tasa ? $this->info("Bs {$tasa} por USDT.") : $this->warn('La fuente no respondió: queda el último valor bueno.');
 })->purpose('Lee el dólar paralelo con el que se cobra en USDT');
 
-\Illuminate\Support\Facades\Schedule::command('tipo-cambio:actualizar')->everyThirtySeconds()->withoutOverlapping(1);
+// Las tareas de cada minuto (o cada 30 s) corren dentro del programador con Artisan::call, no en un proceso nuevo: cada
+// proceso arranca Laravel entero y, con 6 por minuto, el programador se llevaba un tercio del procesador del VPS (29-12-2026)
+$enProceso = fn (string $tarea) => \Illuminate\Support\Facades\Schedule::call(fn () => Artisan::call($tarea))->name($tarea);
+$enProceso('tipo-cambio:actualizar')->everyThirtySeconds()->withoutOverlapping(1);
 
 // Pagos con QR: el cliente puede haber cerrado la página, así que el servidor le pregunta al banco por su cuenta
 Artisan::command('pagos:revisar-qr', function () {
     $this->info(\App\Support\Pagos\CobroQr::revisarPendientes() . ' QR cerrados.');
 })->purpose('Pregunta al banco por los QR sin pagar: confirma los pagados y anula los de pedidos vencidos o cancelados');
 
-\Illuminate\Support\Facades\Schedule::command('pagos:revisar-qr')->everyMinute()->withoutOverlapping(5);
+$enProceso('pagos:revisar-qr')->everyMinute()->withoutOverlapping(5);
 
 // Lo mismo con los USDT que llegan al Binance ID de la tienda (necesita la llave de solo lectura; sin ella no hace nada)
 Artisan::command('pagos:revisar-binance', function () {
     $this->info(\App\Support\Pagos\CobroBinance::revisarPendientes() . ' pagos aplicados.');
 })->purpose('Busca en Binance los pagos de los pedidos en USDT y los confirma');
 
-\Illuminate\Support\Facades\Schedule::command('pagos:revisar-binance')->everyMinute()->withoutOverlapping(5);
+$enProceso('pagos:revisar-binance')->everyMinute()->withoutOverlapping(5);
 
 // Pruebas de los cobros con las claves reales, sin tocar ningún pedido. Las usan los guiones de scripts-servidor.
 Artisan::command('pagos:probar-qr {accion : generar (Bs 1), estado o anular} {qr?}', function () {
@@ -72,7 +75,7 @@ Artisan::command('pedidos:liberar-vencidos', function () {
     $this->info(\App\Support\Checkout\StockDePedidos::liberarVencidos() . ' pedidos vencidos liberados.');
 })->purpose('Cancela los pedidos que vencieron sin pago y devuelve los equipos a la tienda');
 
-\Illuminate\Support\Facades\Schedule::command('pedidos:liberar-vencidos')->everyMinute()->withoutOverlapping(5);
+$enProceso('pedidos:liberar-vencidos')->everyMinute()->withoutOverlapping(5);
 
 // Un solo producto a la vista: de las fichas repetidas (mismo nombre y condición) queda la de menor precio y las demás esperan
 Artisan::command('tienda:unificar-repetidos {--revisar : Solo muestra lo que cambiaría}', function () {
@@ -172,3 +175,11 @@ Artisan::command('resenas:pedir-historico {--limite=200}', function () {
     }
     $this->info("Pedidos de reseña a clientes anteriores: {$n} (límite {$limite})");
 })->purpose('Pide reseña a los clientes con correo a los que aún no se les pidió (una vez por correo)');
+
+// Ventas a crédito: avisos por correo 3 días antes, el día y a los 1, 3 y 7 días de atraso (nunca el mismo dos veces).
+// Sin recargos: solo avisa. A las 09:00 de La Paz (zona horaria de la aplicación).
+Artisan::command('creditos:recordar', function () {
+    $n = \App\Support\Creditos\Recordatorios::enviar();
+    $this->info("Recordatorios de crédito encolados: {$n}");
+})->purpose('Manda los recordatorios de cuotas de las ventas a crédito');
+\Illuminate\Support\Facades\Schedule::command('creditos:recordar')->dailyAt('09:00')->withoutOverlapping();

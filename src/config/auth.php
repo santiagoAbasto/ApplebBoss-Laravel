@@ -36,7 +36,15 @@ return [
     */
 
     'guards' => [
+        // El equipo (admin y vendedores): el panel.
         'web' => [
+            'driver' => 'session',
+            'provider' => 'users',
+        ],
+
+        // Quien compra: «Mi cuenta», el carrito y el checkout. Es otra guardia sobre la misma tabla `users`, así que
+        // las dos sesiones viven juntas sin pisarse: el dueño puede estar como cliente en la tienda y como admin en el panel.
+        'cliente' => [
             'driver' => 'session',
             'provider' => 'users',
         ],

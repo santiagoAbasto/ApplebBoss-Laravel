@@ -264,6 +264,7 @@ class HubController extends Controller
             'url'         => route('store.product', $pub->slug),
             'price'       => (float) ($price ?? 0),
             'promo_price' => $pub->precioPromocionalActivo(),
+            'credito'     => \App\Support\Creditos\Plan::paraFicha($pub, $price, $available),
             'promo_aniversario' => $pub->esPrecioDeAniversario(),
             'badge'       => $pub->badge,
             'category'    => $pub->categoriaPublica(),

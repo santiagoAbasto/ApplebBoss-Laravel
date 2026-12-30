@@ -73,7 +73,8 @@ class ComputadoraController extends Controller
 
     public function store(Request $request)
     {
-        Computadora::create($this->validar($request));
+        $moneda = $this->preciosEnMoneda($request, new Computadora());
+        Computadora::create($this->validar($request) + $moneda);
 
         return redirect($this->destinoSeguro($request->input('return_to'), route('admin.computadoras.index')))
             ->with('success', 'Computadora registrada correctamente.');
@@ -97,7 +98,8 @@ class ComputadoraController extends Controller
 
     public function update(Request $request, Computadora $computadora)
     {
-        $computadora->update($this->validar($request, $computadora));
+        $moneda = $this->preciosEnMoneda($request, $computadora);
+        $computadora->update($this->validar($request, $computadora) + $moneda);
 
         return redirect()->route('admin.computadoras.index')->with('success', 'Computadora actualizada correctamente.');
     }
@@ -119,37 +121,6 @@ class ComputadoraController extends Controller
         return redirect()->route('admin.computadoras.index')->with('success', 'Computadora eliminada correctamente.');
     }
 
-    public function apiStore(Request $request)
-    {
-        $data = $request->validate([
-            'nombre' => 'required|string|max:255',
-            'procesador' => 'nullable|string|max:100',
-            'numero_serie' => 'required|string|unique:computadoras,numero_serie',
-            'precio_costo' => 'required|numeric',
-            'precio_venta' => 'required|numeric',
-            'condicion' => CondicionInventario::regla(false),
-        ], CondicionInventario::MENSAJES);
-
-        $computadora = new Computadora();
-        $computadora->nombre = $data['nombre'];
-        $computadora->procesador = $data['procesador'] ?? 'permuta';
-        $computadora->numero_serie = $data['numero_serie'];
-        $computadora->precio_costo = $data['precio_costo'];
-        $computadora->precio_venta = $data['precio_venta'];
-        $computadora->estado = 'disponible';
-        $computadora->condicion = $data['condicion'] ?? null;
-
-        // Campos opcionales
-        $computadora->color = 'permuta';
-        $computadora->bateria = null;
-        $computadora->ram = 'permuta';
-        $computadora->almacenamiento = 'permuta';
-        $computadora->procedencia = 'permuta';
-
-        $computadora->save();
-
-        return response()->json($computadora);
-    }
 
     public function habilitar(Computadora $computadora)
     {

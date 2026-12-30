@@ -65,6 +65,17 @@ class HandleInertiaRequests extends Middleware
         ];
     }
 
+    /** Lo justo del cliente para la tienda: el saludo y cuántas ofertas lo esperan en «Mi cuenta». */
+    protected static function clienteDeLaTienda(Request $request): ?array
+    {
+        $c = $request->user('cliente');
+
+        return $c ? [
+            'name'   => $c->name,
+            'promos' => \App\Models\PromoCliente::paraCliente($c)->count(),
+        ] : null;
+    }
+
     public function share(Request $request): array
     {
         return [
@@ -72,14 +83,19 @@ class HandleInertiaRequests extends Middleware
             // El botón de «entrar con Google» solo se dibuja si hay credenciales cargadas
             'googleLogin' => \App\Http\Controllers\Tienda\GoogleLoginController::configurado(),
             'auth' => [
-                'user' => $request->user(),
+                // Dos sesiones que no se pisan: `user` es el equipo (panel) y `cliente` quien compra (tienda)
+                'user' => $request->user('web'),
+                'cliente' => fn () => static::clienteDeLaTienda($request),
                 // Qué módulos del panel abre su rol: el menú esconde lo que el servidor va a rechazar igual
-                'permisos' => fn () => $request->user()
-                    ? \App\Models\Role::mapa()[$request->user()->rol ?? ''] ?? ($request->user()->rol === 'admin' ? ['*'] : [])
+                'permisos' => fn () => $request->user('web')
+                    ? \App\Models\Role::mapa()[$request->user('web')->rol ?? ''] ?? ($request->user('web')->rol === 'admin' ? ['*'] : [])
                     : [],
             ],
             // Para mostrar cada precio en Bs y en USDT. Null si no se pudo saber la tasa:
             // en ese caso la tienda muestra solo bolivianos, nunca una conversión inventada.
+            // Para invitar a crear cuenta: el título de la oferta que verá al entrar (la de bienvenida primero), sin el código
+            'ofertaNueva' => fn () => $request->user('cliente') || $request->user('web') ? null
+                : \App\Models\PromoCliente::vigentes()->orderByDesc('solo_nuevos')->latest('id')->value('titulo'),
             'tipoCambio' => fn () => \App\Support\Pagos\TipoDeCambio::paraLaVista(),
             'tienda'  => fn () => static::publicStoreSettings(),
             // Campaña de Navidad: null si está apagada o no corresponde a esta superficie (App\Support\Temporada)
@@ -88,7 +104,7 @@ class HandleInertiaRequests extends Middleware
             'aniversario' => fn () => \App\Support\Aniversario::paraLaVista($request),
             'navMenu' => fn () => static::navMenuData(),
             // Contadores del menú del panel (solo para administradores): solicitudes de Trade-In y de servicio técnico sin responder
-            'avisosAdmin' => fn () => $request->user()?->rol === 'admin' ? static::avisosAdmin() : null,
+            'avisosAdmin' => fn () => $request->user('web')?->rol === 'admin' ? static::avisosAdmin() : null,
             // Páginas informativas activas (Nosotros, Garantía…) para el pie de página: solo título y dirección
             'paginas' => fn () => static::paginasData(),
             // Metaetiquetas de la página pública actual (null en admin). Se evalúa después del controlador.

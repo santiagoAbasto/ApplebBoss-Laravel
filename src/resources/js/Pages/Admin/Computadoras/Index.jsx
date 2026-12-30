@@ -10,6 +10,7 @@ import {
   AccionesFila, Aviso, BarraSeleccion, ChipsEstado, CondicionFila, EstadoBadge, ModalEliminar, PrecioConGanancia, Stat, TiendaBadge,
   checkCls, motivoEnListado, paginar, useSeleccion,
 } from '@/Components/Admin/inventario';
+import { gananciaUsd } from '@/Components/Admin/moneda';
 import { BateriaMac, chipTexto, detalleEquipo, nombreEquipo } from '@/Components/Admin/computadoras';
 
 const normalizar = (v) => String(v ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -39,6 +40,7 @@ export default function Index({ computadoras = [], enTienda = {}, conHistorial =
     detalle: detalleEquipo(c),
     costo: Number(c.precio_costo) || 0,
     venta: Number(c.precio_venta) || 0,
+    usd: gananciaUsd(c),
     chipClave: normalizar(chipTexto(c.procesador)),
     busqueda: normalizar([c.nombre, c.procesador, c.numero_serie, c.ram, c.almacenamiento, c.color, c.procedencia, c.bateria, c.condicion].join(' ')),
   })), [computadoras]);
@@ -301,7 +303,7 @@ export default function Index({ computadoras = [], enTienda = {}, conHistorial =
                             <p className="max-w-[170px] truncate text-slate-600" title={c.procedencia}>{c.procedencia || '—'}</p>
                           </td>
                           <td className="px-3 py-3 text-right tabular-nums text-slate-500">{bsFmt(c.costo)}</td>
-                          <td className="px-3 py-3"><PrecioConGanancia costo={c.costo} venta={c.venta} /></td>
+                          <td className="px-3 py-3"><PrecioConGanancia costo={c.costo} venta={c.venta} usd={c.usd} /></td>
                           <td className="px-3 py-3"><EstadoBadge estado={c.estado} /></td>
                           <td className="py-3 pl-3 pr-5">
                             <AccionesFila editarUrl={route('admin.computadoras.edit', c.id)} nombre={c.nombre} estado={c.estado}
@@ -333,7 +335,7 @@ export default function Index({ computadoras = [], enTienda = {}, conHistorial =
                               <Link href={route('admin.computadoras.edit', c.id)} className="mt-1.5 block truncate text-[15px] font-bold text-slate-900">{c.nombre}</Link>
                               <p className="truncate text-xs text-slate-500">{c.detalle || 'Sin chip ni memoria'}</p>
                             </div>
-                            <PrecioConGanancia costo={c.costo} venta={c.venta} />
+                            <PrecioConGanancia costo={c.costo} venta={c.venta} usd={c.usd} />
                           </div>
                           <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-slate-500">
                             <span className="font-mono text-slate-700">{c.numero_serie}</span>

@@ -14,6 +14,7 @@ use App\Models\ProductoApple;
 use App\Models\VentaItem;
 use App\Models\ServicioTecnico;
 use App\Models\Reserva;
+use App\Models\VentaPermuta;
 
 class Venta extends Model
 {
@@ -153,6 +154,36 @@ class Venta extends Model
             'producto_apple' => $this->entregadoProductoApple,
             default => null,
         };
+    }
+
+    /** Todos los equipos recibidos en permuta (desde que se aceptan varios por venta). */
+    public function permutas()
+    {
+        return $this->hasMany(VentaPermuta::class)->orderBy('id');
+    }
+
+    /**
+     * Los equipos recibidos, cada uno con su tipo y lo que se le reconoció al cliente: [tipo, equipo, valor].
+     * Las ventas anteriores a venta_permutas tienen uno solo, en sus columnas entregado_*.
+     */
+    public function equiposEntregados(): \Illuminate\Support\Collection
+    {
+        if ($this->permutas->isNotEmpty()) {
+            return $this->permutas
+                ->map(fn (VentaPermuta $p) => ['tipo' => $p->tipo, 'equipo' => $p->equipo(), 'valor' => (float) $p->valor])
+                ->values();
+        }
+
+        return collect(['celular' => 'entregadoCelular', 'computadora' => 'entregadoComputadora', 'producto_apple' => 'entregadoProductoApple', 'producto_general' => 'entregadoProductoGeneral'])
+            ->filter(fn ($relacion) => $this->{$relacion})
+            ->map(fn ($relacion, $tipo) => ['tipo' => $tipo, 'equipo' => $this->{$relacion}, 'valor' => (float) $this->{$relacion}->precio_costo])
+            ->values();
+    }
+
+    /** Lo que costó todo lo recibido en permuta (para la ganancia de los reportes). */
+    public function costoDePermuta(): float
+    {
+        return (float) $this->equiposEntregados()->sum('valor');
     }
 
     /* =========================

@@ -1,11 +1,12 @@
 import { useRef } from 'react';
-import { Apple, Fingerprint, Wallet } from 'lucide-react';
+import { Apple, Fingerprint } from 'lucide-react';
 import { Badge, Field, Input, Segmented, StepCard, Switch } from '@/Components/Admin/ui';
 import { MENSAJE_CONDICION } from '@/Components/Admin/condicion';
 import {
-  CajaPrecio, CampoCondicion, CampoEstado, CampoProcedencia, CamposPrecio, EstadoBadge, Linea, Nota, SelectorRapido, Sugerencias,
+  BloquePrecio, CajaPrecio, CampoCondicion, EstadoBadge, Linea, Nota, SelectorRapido, Sugerencias,
   bonito, checkCls, montoInicial, r2, useFormularioInventario, util, validarPrecios,
 } from '@/Components/Admin/inventario';
+import { monedaDesde, payloadMoneda } from '@/Components/Admin/moneda';
 import { imeiValido, leerBateria } from '@/Components/Admin/celulares';
 
 // Piezas de las pantallas de productos Apple: iPad, AirPods, Apple Watch, Pencil y accesorios.
@@ -61,11 +62,14 @@ export function datosDesde(p) {
     precio_costo: montoInicial(p?.precio_costo),
     precio_venta: montoInicial(p?.precio_venta),
     estado: p?.estado ?? 'disponible',
+    ...monedaDesde(p),
   };
 }
 
-export function validarProductoApple(d) {
+/** `completo`: un producto que entra en permuta trae su número de serie. */
+export function validarProductoApple(d, _original = null, { completo = false } = {}) {
   const e = {};
+  if (completo && !d.numero_serie.trim()) e.numero_serie = 'Escribe el número de serie (está en la caja o en Ajustes › General › Información).';
   if (!d.modelo.trim()) e.modelo = 'Escribe el modelo.';
   if (!d.condicion) e.condicion = MENSAJE_CONDICION;
   if (!d.color.trim()) e.color = 'Escribe el color.';
@@ -98,6 +102,7 @@ export const payloadDe = (d) => ({
   precio_costo: r2(d.precio_costo),
   precio_venta: r2(d.precio_venta),
   estado: d.estado,
+  ...payloadMoneda(d),
 });
 
 export const useFormularioProductoApple = (inicial) => useFormularioInventario(inicial, { bateria_pct: 'bateria', sellado: 'bateria' });
@@ -126,7 +131,7 @@ function CampoImei({ label, valor, error, onChange, inputRef, onEnter }) {
 }
 
 /** Los tres bloques del formulario. `refs` permite enfocar un campo desde la página. */
-export function CamposProductoApple({ form, sugerencias = {}, pasos = false, refs = {}, avisoEstado = null }) {
+export function CamposProductoApple({ form, sugerencias = {}, pasos = false, refs = {}, avisoEstado = null, permuta = false }) {
   const { data, errores, cambiar } = form;
   const imei2Ref = useRef(null);
 
@@ -182,7 +187,7 @@ export function CamposProductoApple({ form, sugerencias = {}, pasos = false, ref
       </StepCard>
 
       <StepCard step={pasos ? 2 : undefined} icon={Fingerprint} title="Identificación" subtitle="El número de serie se muestra en la ficha de la tienda; los IMEI no.">
-        <Field label="Número de serie (opcional)" error={errores.numero_serie} hint="Está en la caja o en Ajustes › General › Información. No se puede repetir.">
+        <Field label={permuta ? 'Número de serie' : 'Número de serie (opcional)'} error={errores.numero_serie} hint="Está en la caja o en Ajustes › General › Información. No se puede repetir.">
           <Input ref={refs.serie} value={data.numero_serie} maxLength={100} autoComplete="off" placeholder="Ej.: LQ9FHJ7X42" className="font-mono uppercase tracking-wider"
             onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
             onChange={(e) => cambiar('numero_serie', e.target.value.trimStart().toUpperCase())} />
@@ -215,16 +220,8 @@ export function CamposProductoApple({ form, sugerencias = {}, pasos = false, ref
         )}
       </StepCard>
 
-      <StepCard step={pasos ? 3 : undefined} icon={Wallet} title="Precio y estado" subtitle="El precio de venta se usa al vender y al cotizar, y en la tienda si está publicado.">
-        <CamposPrecio data={data} errores={errores} cambiar={cambiar} />
-        <div className="mt-4">
-          <CampoProcedencia valor={data.procedencia} error={errores.procedencia} sugerencias={sugerencias.procedencias}
-            lista="apple-procedencias" onChange={(v) => cambiar('procedencia', v)} />
-        </div>
-        <div className="mt-4">
-          <CampoEstado valor={data.estado} error={errores.estado} onChange={(v) => cambiar('estado', v)} aviso={avisoEstado} />
-        </div>
-      </StepCard>
+      <BloquePrecio form={form} step={pasos ? 3 : undefined} lista="apple-procedencias" sugerencias={sugerencias.procedencias}
+        avisoEstado={avisoEstado} permuta={permuta} />
     </>
   );
 }
@@ -261,7 +258,7 @@ export function ResumenProductoApple({ data, children }) {
           <Linea label="Procedencia" valor={data.procedencia.trim()} />
         </dl>
 
-        <CajaPrecio costo={data.precio_costo} venta={data.precio_venta} />
+        <CajaPrecio costo={data.precio_costo} venta={data.precio_venta} dolares={data} />
 
         {children}
       </div>

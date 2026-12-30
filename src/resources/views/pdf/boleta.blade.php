@@ -16,6 +16,7 @@
       'IMEI 1'      => $p->imei_1 ?? null,
       'IMEI 2'      => $p->imei_2 ?? null,
       'Estado IMEI' => filled($p->estado_imei ?? null) ? ucfirst($p->estado_imei) : null,
+      'N.º de serie' => $p->numero_serie ?? null,
   ];
 
   // Cada producto, del tipo que sea, se imprime igual: icono, nombre, propiedades [icono, rótulo, valor] e identificadores
@@ -45,9 +46,9 @@
   }
 
   $permutas = [];
-  foreach (['celular' => 'entregadoCelular', 'computadora' => 'entregadoComputadora', 'producto_apple' => 'entregadoProductoApple', 'producto_general' => 'entregadoProductoGeneral'] as $tipo => $rel) {
-      if ($venta->{$rel}) {
-          $permutas[] = [...$ficha($tipo, $venta->{$rel}), $venta->{$rel}];
+  foreach ($venta->equiposEntregados() as ['tipo' => $tipo, 'equipo' => $recibido, 'valor' => $valorRecibido]) {
+      if ($recibido) {
+          $permutas[] = [...$ficha($tipo, $recibido), $valorRecibido];
       }
   }
 
@@ -110,10 +111,10 @@
   @endforeach
 
   @if ($permutas)
-  <div class="pildora">EQUIPO RECIBIDO EN PERMUTA</div>
-  @foreach ($permutas as [$ic, $nombre, $propiedades, $identificadores, $equipoRecibido])
+  <div class="pildora">{{ count($permutas) > 1 ? 'EQUIPOS RECIBIDOS EN PERMUTA' : 'EQUIPO RECIBIDO EN PERMUTA' }}</div>
+  @foreach ($permutas as [$ic, $nombre, $propiedades, $identificadores, $valorRecibido])
   @include('pdf.partials.ficha_producto', ['ic' => 'permuta', 'nombre' => $nombre, 'propiedades' => $conValor($propiedades),
-      'identificadores' => $conDato($identificadores), 'cobertura' => null, 'importe' => $bs($equipoRecibido->precio_costo), 'detalle' => 'Valor reconocido'])
+      'identificadores' => $conDato($identificadores), 'cobertura' => null, 'importe' => $bs($valorRecibido), 'detalle' => 'Valor reconocido'])
   @endforeach
   @endif
 
@@ -136,7 +137,7 @@
           </tr>
           @if ($valorPermuta > 0)
           <tr>
-            <td class="gris">Equipo en permuta</td>
+            <td class="gris">{{ count($permutas) > 1 ? 'Equipos en permuta' : 'Equipo en permuta' }}</td>
             <td class="der nowrap">- {{ $bs($valorPermuta) }}</td>
           </tr>
           @endif

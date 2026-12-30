@@ -57,7 +57,7 @@ class AuthenticatedSessionController extends Controller
         // Quien compra va a su cuenta, no al panel. Y no pasa por /dashboard a propósito:
         // esa ruta exige el correo verificado, y a un cliente recién registrado eso lo
         // dejaría trabado en vez de dejarlo comprar.
-        $destino = $request->user()->esCliente()
+        $destino = $request->user($request->guardia())->esCliente()
             ? route('cuenta.index')
             : route('dashboard');
 
@@ -79,10 +79,21 @@ class AuthenticatedSessionController extends Controller
      */
     public function destroy(Request $request): SymfonyResponse
     {
-        Auth::guard('web')->logout();
+        return $this->salir($request, 'web');
+    }
 
-        $request->session()->invalidate();
+    /** «Cerrar sesión» de Mi cuenta: cierra la del cliente y deja intacta la del panel, si la hay. */
+    public function salirTienda(Request $request): SymfonyResponse
+    {
+        return $this->salir($request, 'cliente');
+    }
 
+    private function salir(Request $request, string $guardia): SymfonyResponse
+    {
+        Auth::guard($guardia)->logout();
+
+        // Sesión nueva sin borrar sus datos: la otra guardia (cliente o equipo) sigue adentro
+        $request->session()->migrate(true);
         $request->session()->regenerateToken();
 
         // Igual que al entrar: cambió la identidad, se reconstruye todo

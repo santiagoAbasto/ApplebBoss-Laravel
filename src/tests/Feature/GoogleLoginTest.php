@@ -56,7 +56,7 @@ class GoogleLoginTest extends TestCase
         $this->assertSame('cliente', $user->rol);
         $this->assertSame('sub-123', $user->google_id);
         $this->assertNotNull($user->email_verified_at, 'Google ya confirmó que el correo es suyo');
-        $this->assertAuthenticatedAs($user);
+        $this->assertAuthenticatedAs($user, 'cliente');
     }
 
     public function test_un_admin_no_entra_por_google(): void
@@ -103,6 +103,6 @@ class GoogleLoginTest extends TestCase
 
         $this->assertSame(1, User::where('email', 'ana@gmail.com')->count(), 'no debe duplicar la cuenta');
         $this->assertSame('sub-123', $cliente->fresh()->google_id);
-        $this->assertAuthenticatedAs($cliente);
+        $this->assertAuthenticatedAs($cliente, 'cliente');
     }
 }

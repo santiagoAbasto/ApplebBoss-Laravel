@@ -126,32 +126,6 @@ class ProductoGeneralController extends Controller
             ->with('success', 'Producto eliminado correctamente.');
     }
 
-    public function apiStore(Request $request)
-    {
-        $data = $request->validate([
-            'codigo' => 'required|string|unique:productos_generales,codigo',
-            'nombre' => 'required|string|max:255',
-            'precio_costo' => 'required|numeric',
-            'precio_venta' => 'required|numeric',
-            'condicion' => CondicionInventario::regla(false),
-        ], CondicionInventario::MENSAJES);
-
-        $producto = new ProductoGeneral();
-        $producto->codigo = $data['codigo'];
-        $producto->nombre = $data['nombre'];
-        $producto->precio_costo = $data['precio_costo'];
-        $producto->precio_venta = $data['precio_venta'];
-        $producto->estado = 'disponible';
-        $producto->condicion = $data['condicion'] ?? null;
-
-        // Campos por defecto para permutas
-        $producto->tipo = 'permuta';
-        $producto->procedencia = 'permuta';
-
-        $producto->save();
-
-        return response()->json($producto);
-    }
 
     public function habilitar(ProductoGeneral $producto)
     {

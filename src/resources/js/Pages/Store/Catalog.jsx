@@ -1,9 +1,10 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { Ilustracion } from '@/Components/Temporada';
 import { Search, SlidersHorizontal, X } from '@/Components/Store/Icons';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import StoreLayout, { StoreContainer, useStoreCart } from '@/Layouts/StoreLayout';
 import ProductCard from '@/Components/Store/ProductCard';
+import InvitacionCuenta from '@/Components/Store/InvitacionCuenta';
 
 // ─── Helpers ───────────────────────────────────────────────────────────────
 function push(params) {
@@ -365,7 +366,11 @@ function CatalogInner({ products, categories, categoria, filters, pagination }) 
                         {products.length > 0 ? (
                             <div className="grid grid-cols-2 gap-x-4 gap-y-10 sm:grid-cols-3 xl:grid-cols-4">
                                 {products.map((p, i) => (
-                                    <ProductCard key={p.key} product={p} onAdd={add} priority={i === 0} />
+                                    <Fragment key={p.key}>
+                                        <ProductCard product={p} onAdd={add} priority={i === 0} />
+                                        {/* Tras la segunda fila de escritorio (o al final si hay menos) */}
+                                        {i === Math.min(products.length, 8) - 1 && <InvitacionCuenta className="col-span-full" />}
+                                    </Fragment>
                                 ))}
                             </div>
                         ) : (

@@ -58,12 +58,47 @@ class PuertaDelEquipoTest extends TestCase
         $this->assertGuest();
         $this->flushSession();
 
-        // Y cada uno entra por la suya
+        // Y cada uno entra por la suya, cada uno en su propia sesión
         $this->post(route('cuenta.entrar.enviar'), ['email' => 'ana@gmail.com', 'password' => 'password']);
-        $this->assertAuthenticated();
-        $this->post('/logout');
+        $this->assertAuthenticated('cliente');
+        $this->assertGuest('web');
         $this->post(route('login.enviar'), ['email' => 'jefe@appleboss.com.bo', 'password' => 'password']);
-        $this->assertAuthenticated();
+        $this->assertAuthenticated('web');
+        $this->assertAuthenticated('cliente');   // entrar al panel no cerró la de la tienda
+    }
+
+    public function test_la_sesion_de_cliente_no_tapa_la_puerta_del_panel_y_cada_salida_cierra_solo_la_suya(): void
+    {
+        $jefe = User::factory()->create(['rol' => 'admin', 'email' => 'jefe@appleboss.com.bo']);
+        $ana  = User::factory()->create(['rol' => 'cliente', 'email' => 'ana@gmail.com']);
+
+        // Con la cuenta de cliente abierta, /admin/login muestra el formulario (antes mandaba a «Mi cuenta»)
+        $this->post(route('cuenta.entrar.enviar'), ['email' => 'ana@gmail.com', 'password' => 'password']);
+        $this->get('/admin/login')->assertOk();
+        $this->post(route('login.enviar'), ['email' => 'jefe@appleboss.com.bo', 'password' => 'password']);
+        $this->assertAuthenticatedAs($jefe, 'web');
+        $this->assertAuthenticatedAs($ana, 'cliente');
+
+        // «Cerrar sesión» de Mi cuenta deja al admin en el panel
+        $this->post(route('cuenta.salir'));
+        $this->assertGuest('cliente');
+        $this->assertAuthenticatedAs($jefe, 'web');
+
+        // Y salir del panel deja al cliente en la tienda
+        $this->post(route('cuenta.entrar.enviar'), ['email' => 'ana@gmail.com', 'password' => 'password']);
+        $this->post('/logout');
+        $this->assertGuest('web');
+        $this->assertAuthenticatedAs($ana, 'cliente');
+    }
+
+    public function test_una_sesion_vieja_de_cliente_en_la_guardia_del_equipo_pasa_sola_a_la_suya(): void
+    {
+        $ana = User::factory()->create(['rol' => 'cliente']);
+
+        // Así quedaron las sesiones abiertas antes de separar: el cliente en `web`
+        $this->actingAs($ana, 'web')->get('/mi-cuenta')->assertOk();
+        $this->assertAuthenticatedAs($ana, 'cliente');
+        $this->assertGuest('web');
     }
 
     public function test_la_tienda_no_publica_la_puerta_ni_las_rutas_del_equipo(): void
@@ -91,9 +126,11 @@ class PuertaDelEquipoTest extends TestCase
                 ->assertInertia(fn ($p) => $p->component('Errores/AccesoRestringido'));
         }
 
-        // Un cliente con sesión: 403, la misma página
+        // Un cliente con su sesión de la tienda no está en la del panel: el mismo 404, la misma página
         $cliente = User::factory()->create(['rol' => 'cliente']);
-        $this->actingAs($cliente)->get('/admin/ventas')->assertForbidden()
+        $this->post(route('cuenta.entrar.enviar'), ['email' => $cliente->email, 'password' => 'password']);
+        $this->assertAuthenticated('cliente');
+        $this->get('/admin/ventas')->assertNotFound()
             ->assertInertia(fn ($p) => $p->component('Errores/AccesoRestringido'));
 
         // Alguien del equipo que pide algo que no existe no ve «restringido»

@@ -60,6 +60,7 @@ class DashboardController extends Controller
             'entregadoComputadora',
             'entregadoProductoGeneral',
             'entregadoProductoApple',
+            'permutas',
         ])
             ->when($vendedorId, fn($q) => $q->where('user_id', $vendedorId))
             ->whereBetween('fecha', [$fechaInicio, $fechaFin])
@@ -88,11 +89,7 @@ class DashboardController extends Controller
          * PROCESAR VENTAS (IGUAL QUE ANTES)
          * ========================= */
         foreach ($ventas as $venta) {
-            $permutaCosto = optional($venta->entregadoCelular)->precio_costo
-                ?? optional($venta->entregadoComputadora)->precio_costo
-                ?? optional($venta->entregadoProductoGeneral)->precio_costo
-                ?? optional($venta->entregadoProductoApple)->precio_costo
-                ?? 0;
+            $permutaCosto = $venta->costoDePermuta(); // todos los equipos recibidos, no solo el primero
 
             $permutaAplicada = false;
 
@@ -101,7 +98,8 @@ class DashboardController extends Controller
                 $permuta = $aplicaPermuta ? $permutaCosto : 0;
                 $permutaAplicada = $aplicaPermuta;
 
-                $ganancia = $item->precio_venta - $item->descuento - $permuta - $item->precio_invertido;
+                // La permuta es parte del pago: el equipo recibido entra al inventario y su costo se resta cuando se vende
+                $ganancia = $item->precio_venta - $item->descuento - $item->precio_invertido;
                 $inversionTotal += $item->precio_invertido;
 
                 match ($item->tipo) {
@@ -506,7 +504,9 @@ class DashboardController extends Controller
                 'total_descuento' => $items->sum('descuento'),
                 'total_costo' => $items->sum('capital'),
                 'total_permuta' => $items->sum('permuta'),
-                'total_inversion' => $items->sum('capital') + $items->sum('permuta'),
+                'total_inversion' => $items->sum('capital'),
+                // Lo que valen las ventas: efectivo + equipos recibidos. Menos la inversión da la ganancia neta.
+                'total_vendido' => $items->sum('subtotal') + $items->sum('permuta'),
                 'ganancia_neta' => $gananciaNeta,
                 'egresos_total' => $totalEgresos,
                 'utilidad_disponible' => $utilidadDisponible,

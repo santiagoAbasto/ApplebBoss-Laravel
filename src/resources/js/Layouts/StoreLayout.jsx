@@ -282,8 +282,11 @@ const ACCESOS_BARRA = [
 // ─── Header ──────────────────────────────────────────────────────────────────
 function StoreHeader({ cart, cartOpen, setCartOpen, menuOpen, setMenuOpen, abrirAcceso }) {
     const { auth, navMenu, tienda } = usePage().props;
-    // Con sesión: quien compra va a «Mi cuenta» y el equipo a su panel. Sin sesión, «Acceder» abre la cuenta de cliente.
-    const cuenta = auth?.user ? (auth.user.rol === 'cliente' ? { href: '/mi-cuenta', label: 'Mi cuenta' } : { href: '/dashboard', label: 'Mi panel' }) : null;
+    // Son dos sesiones aparte: la del cliente manda en la tienda; el equipo sin cuenta de cliente ve el atajo a su panel.
+    // Sin ninguna, «Acceder» abre la cuenta de cliente.
+    const cuenta = auth?.cliente
+        ? { href: '/mi-cuenta', label: 'Mi cuenta', promos: auth.cliente.promos }
+        : (auth?.user ? { href: '/dashboard', label: 'Mi panel' } : null);
     const nombre  = nombreTienda(tienda);
     const anuncio = (tienda?.anuncio_barra ?? '').trim();
     const headerItems = (navMenu?.header?.length > 0) ? navMenu.header : MEGA_MENU_STATIC;
@@ -375,8 +378,15 @@ function StoreHeader({ cart, cartOpen, setCartOpen, menuOpen, setMenuOpen, abrir
                     <div className="ml-auto flex items-center gap-1 md:ml-2">
                         {/* Acceder — escritorio */}
                         {cuenta ? (
-                            <Link href={cuenta.href} className="mr-2 hidden text-sm font-semibold transition-opacity hover:opacity-70 lg:block" style={{ color: 'var(--text-secondary)' }}>
+                            <Link href={cuenta.href} className="mr-2 hidden items-center gap-1.5 text-sm font-semibold transition-opacity hover:opacity-70 lg:inline-flex" style={{ color: 'var(--text-secondary)' }}>
                                 {cuenta.label}
+                                {/* Ofertas que lo esperan en «Mi cuenta» */}
+                                {cuenta.promos > 0 && (
+                                    <span className="rounded-full px-1.5 text-[11px] font-black leading-[18px]" style={{ background: 'var(--ab-lime)', color: 'var(--text-on-lime)' }}
+                                        aria-label={`${cuenta.promos} ${cuenta.promos === 1 ? 'oferta' : 'ofertas'} para ti`}>
+                                        {cuenta.promos}
+                                    </span>
+                                )}
                             </Link>
                         ) : (
                             <button type="button" onClick={abrirAcceso}
@@ -518,7 +528,7 @@ function StoreHeader({ cart, cartOpen, setCartOpen, menuOpen, setMenuOpen, abrir
 
                         {cuenta ? (
                             <Link href={cuenta.href} onClick={() => setMenuOpen(false)} className="mt-4 block text-center text-sm font-semibold" style={{ color: 'var(--text-secondary)' }}>
-                                {cuenta.label === 'Mi panel' ? 'Ir a mi panel' : 'Ir a mi cuenta'}
+                                {cuenta.label === 'Mi panel' ? 'Ir a mi panel' : (cuenta.promos > 0 ? `Ir a mi cuenta · ${cuenta.promos} ${cuenta.promos === 1 ? 'oferta' : 'ofertas'} para ti` : 'Ir a mi cuenta')}
                             </Link>
                         ) : (
                             <button type="button" onClick={() => { setMenuOpen(false); abrirAcceso(); }}
@@ -888,9 +898,9 @@ function StoreFooter({ abrirAcceso }) {
                             <p className="mb-4 text-xs font-bold uppercase tracking-widest" style={{ color: 'rgba(255,255,255,1)' }}>{group}</p>
                             {links.map(item => esPuerta(item.href) ? (
                                 // «Acceder» cargado en el menú del pie: abre el modal (o «Mi cuenta» si ya entró)
-                                auth?.user?.rol === 'cliente'
+                                auth?.cliente
                                     ? <Link key={item.id} href="/mi-cuenta" className="mt-3 block text-sm transition-opacity hover:opacity-80" style={{ color: 'rgba(255,255,255,0.88)' }}>Mi cuenta</Link>
-                                    : !auth?.user && <button key={item.id} type="button" onClick={abrirAcceso} className="mt-3 block text-left text-sm transition-opacity hover:opacity-80" style={{ color: 'rgba(255,255,255,0.88)' }}>{item.label}</button>
+                                    : <button key={item.id} type="button" onClick={abrirAcceso} className="mt-3 block text-left text-sm transition-opacity hover:opacity-80" style={{ color: 'rgba(255,255,255,0.88)' }}>{item.label}</button>
                             ) : (
                                 <EnlaceMenu
                                     key={item.id}
@@ -923,9 +933,9 @@ function StoreFooter({ abrirAcceso }) {
                             <div>
                                 <p className="mb-4 text-xs font-bold uppercase tracking-widest" style={{ color: 'rgba(255,255,255,1)' }}>{nombre}</p>
                                 <Link href="/" className="mt-3 block text-sm transition-opacity hover:opacity-80" style={{ color: 'rgba(255,255,255,0.88)' }}>Nuestra tienda</Link>
-                                {auth?.user?.rol === 'cliente'
+                                {auth?.cliente
                                     ? <Link href="/mi-cuenta" className="mt-3 block text-sm transition-opacity hover:opacity-80" style={{ color: 'rgba(255,255,255,0.88)' }}>Mi cuenta</Link>
-                                    : !auth?.user && <button type="button" onClick={abrirAcceso} className="mt-3 block text-left text-sm transition-opacity hover:opacity-80" style={{ color: 'rgba(255,255,255,0.88)' }}>Acceder</button>}
+                                    : <button type="button" onClick={abrirAcceso} className="mt-3 block text-left text-sm transition-opacity hover:opacity-80" style={{ color: 'rgba(255,255,255,0.88)' }}>Acceder</button>}
                             </div>
                         </>
                     )}

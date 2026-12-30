@@ -139,7 +139,7 @@ final class Documento
     private static function pdfDeVenta(Venta $venta): \Barryvdh\DomPDF\PDF
     {
         $venta->load(['items', 'items.celular', 'items.computadora', 'items.productoGeneral', 'items.productoApple', 'vendedor',
-            'entregadoCelular', 'entregadoComputadora', 'entregadoProductoGeneral', 'entregadoProductoApple', 'reserva']);
+            'entregadoCelular', 'entregadoComputadora', 'entregadoProductoGeneral', 'entregadoProductoApple', 'reserva', 'permutas']);
 
         $sumaSubtotalItems = $venta->items->sum('subtotal');
         $valorPermuta = $venta->valor_permuta ?? 0;

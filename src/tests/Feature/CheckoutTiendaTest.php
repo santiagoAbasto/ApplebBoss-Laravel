@@ -327,7 +327,7 @@ class CheckoutTiendaTest extends TestCase
         $this->assertSame(Pedido::PAGO_EN_REVISION, $reportado->fresh()->estado, 'el cliente dice que pagó: lo decide el equipo');
         $this->assertSame(Pedido::PENDIENTE_PAGO, $enTienda->fresh()->estado, 'se paga al retirarlo');
         $this->assertTrue(collect(app(\Illuminate\Console\Scheduling\Schedule::class)->events())
-            ->contains(fn ($e) => str_contains($e->command, 'pedidos:liberar-vencidos') && $e->expression === '* * * * *'));
+            ->contains(fn ($e) => str_contains($e->command ?? $e->description, 'pedidos:liberar-vencidos') && $e->expression === '* * * * *'));
     }
 
     public function test_cancelado_no_se_puede_confirmar(): void

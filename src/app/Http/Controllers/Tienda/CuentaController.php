@@ -63,7 +63,7 @@ class CuentaController extends Controller
         $user->save();
 
         event(new Registered($user));   // la bienvenida la manda UserObserver (no hay verificación de correo)
-        Auth::login($user);
+        Auth::guard('cliente')->login($user);
         $request->session()->regenerate();
 
         // Recarga completa: acaba de nacer una sesión y la lista de rutas del navegador
@@ -91,13 +91,22 @@ class CuentaController extends Controller
                 'por_calificar' => $p->estado === \App\Models\Pedido::ENTREGADO && ! $p->resena_exists,
             ]);
 
+        $cliente = $request->user();
+
         return Inertia::render('Store/Cuenta/Index', [
             'pedidos' => $pedidos,
             'perfil'  => [
-                'nombre'    => $request->user()->name,
-                'email'     => $request->user()->email,
-                'verificado' => $request->user()->hasVerifiedEmail(),
+                'nombre'    => $cliente->name,
+                'email'     => $cliente->email,
+                'verificado' => $cliente->hasVerifiedEmail(),
+                'desde'     => $cliente->created_at?->toIso8601String(),
             ],
+            // Las ofertas que carga la tienda en Marketing → Ofertas para clientes
+            'promos' => \App\Models\PromoCliente::paraCliente($cliente)->latest('id')->get()
+                ->map(fn ($p) => [
+                    ...$p->only('id', 'titulo', 'descripcion', 'codigo', 'enlace', 'boton', 'solo_nuevos'),
+                    'vence_en' => $p->vence_en?->toDateString(),
+                ]),
         ]);
     }
 }

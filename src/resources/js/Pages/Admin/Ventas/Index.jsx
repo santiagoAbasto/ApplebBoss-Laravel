@@ -9,6 +9,9 @@ import {
 import { useAutoRefresh } from '@/Hooks/useAutoRefresh';
 import { useDolar } from '@/Hooks/useDolar';
 import { Badge, EmptyState, PageHeader, bsFmt, buttonCls, inputCls } from '@/Components/Admin/ui';
+
+// Los equipos que entregó el cliente en permuta (pueden ser varios por venta)
+const equiposPermuta = (venta) => (venta.equipos_recibidos ?? []).map((e) => e.equipo?.modelo || e.equipo?.nombre).filter(Boolean).join(', ');
 import Compartir from '@/Components/Panel/Compartir';
 import DolarEnVivo from '@/Components/Panel/DolarEnVivo';
 import { DetalleVendido, EncabezadoMes, Usd } from '@/Components/Panel/Ventas/HistorialPiezas';
@@ -135,7 +138,8 @@ export default function Index({ ventas }) {
       const capital = parseFloat(item.precio_invertido || 0);
       const permuta = itemIndex === 0 ? parseFloat(venta.valor_permuta || 0) : 0;
       const reserva = itemIndex === 0 ? parseFloat(venta.monto_reserva_aplicado || 0) : 0;
-      const ganancia = precioVenta - descuento - permuta - capital;
+      // La permuta es parte del pago: el equipo recibido entra al inventario y su costo se resta cuando se vende
+      const ganancia = precioVenta - descuento - capital;
 
       const nombre =
         item.tipo === 'celular'
@@ -161,6 +165,7 @@ export default function Index({ ventas }) {
         reserva,
         capital,
         precioFinal: precioVenta - descuento - permuta - reserva,
+        equiposPermuta: itemIndex === 0 ? equiposPermuta(venta) : '',
         ganancia,
         fecha: venta.created_at,
       };
@@ -223,11 +228,12 @@ export default function Index({ ventas }) {
           <Stat icon={Wallet} label="Total cobrado" value={bsFmt(resumen.bs.cobrado)} tone="lila"
             usd={resumen.usd && <Usd valor={resumen.usd.cobrado} aprox={resumen.aprox} />}
             hint={<>Costo {bsFmt(resumen.bs.costo)}{resumen.usd && <> · <Usd valor={resumen.usd.costo} aprox={resumen.aprox} /></>}</>} />
-          <Stat icon={TrendingUp} label="Ganancia" value={bsFmt(resumen.bs.ganancia)} hint="Suma de las ventas con ganancia" tone="emerald"
+          <Stat icon={TrendingUp} label="Ganancia neta" value={bsFmt(resumen.bs.ganancia)} tone={resumen.bs.ganancia < 0 ? 'rose' : 'emerald'}
+            hint="Ya restado lo vendido bajo el costo. El servicio técnico se suma en el Resumen."
             usd={resumen.usd && <Usd valor={resumen.usd.ganancia} aprox={resumen.aprox} />} />
-          <Stat icon={TrendingDown} label="Invertido de más" value={bsFmt(resumen.bs.perdidas)} tone="rose"
+          <Stat icon={TrendingDown} label="Bajo el costo" value={bsFmt(resumen.bs.perdidas)} tone="rose"
             usd={resumen.usd && resumen.bs.perdidas > 0 && <Usd valor={resumen.usd.perdidas} aprox={resumen.aprox} />}
-            hint={resumen.bs.perdidas > 0 ? 'Ventas por debajo del costo' : 'Ninguna venta bajo el costo'} />
+            hint={resumen.bs.perdidas > 0 ? 'Ventas que dejaron menos que su costo (ya restadas de la ganancia)' : 'Ninguna venta bajo el costo'} />
         </div>
 
         {/* Búsqueda y filtros */}
@@ -393,6 +399,7 @@ export default function Index({ ventas }) {
                                   <p className="mt-0.5 text-[11px] text-slate-400">Desc. {bsFmt(i.descuento)} · Permuta {bsFmt(i.permuta)}</p>
                                 )}
                                 {i.permuta > 0 && !(i.descuento > 0) && <p className="mt-0.5 text-[11px] text-slate-400">Permuta</p>}
+                                {i.equiposPermuta && <p className="mt-0.5 max-w-[220px] truncate text-[11px] text-slate-500" title={i.equiposPermuta}>Recibió: {i.equiposPermuta}</p>}
                               </>
                             ) : <span className="text-slate-300">—</span>}
                           </td>
@@ -403,6 +410,7 @@ export default function Index({ ventas }) {
                           <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
                             <p className="font-bold text-slate-900">{bsFmt(i.precioFinal)}</p>
                             <p className="mt-0.5 text-[11px] text-slate-400"><Usd {...enUsd(i.precioFinal, i, dolarHoy)} /></p>
+                            {i.permuta > 0 && <p className="mt-0.5 text-[11px] font-semibold text-slate-600">+ equipo recibido {bsFmt(i.permuta)}</p>}
                             {i.reserva > 0 && <p className="mt-0.5 text-[11px] text-slate-400">Abono previo {bsFmt(i.reserva)}</p>}
                             {i.moneda === 'USD' && <Badge tone="blue" className="mt-1">Pagó en USD</Badge>}
                           </td>
@@ -411,7 +419,7 @@ export default function Index({ ventas }) {
                               <span className="inline-flex flex-col items-end">
                                 <span className="font-bold text-rose-600">−{bsFmt(Math.abs(i.ganancia))}</span>
                                 <span className="text-[11px] text-slate-400"><Usd {...ganancia} signo="−" /></span>
-                                <span className="text-[11px] text-slate-400">Se invirtió</span>
+                                <span className="text-[11px] text-slate-400">Bajo el costo</span>
                               </span>
                             ) : (
                               <>
@@ -451,9 +459,9 @@ export default function Index({ ventas }) {
                         <p>{bsFmt(resumen.bs.cobrado)}</p>
                         <p className="mt-0.5 text-[11px] font-semibold text-slate-400"><Usd valor={resumen.usd?.cobrado} aprox={resumen.aprox} /></p>
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right font-extrabold tabular-nums text-emerald-700">
-                        <p>+{bsFmt(resumen.bs.ganancia)}</p>
-                        <p className="mt-0.5 text-[11px] font-semibold text-slate-400"><Usd valor={resumen.usd?.ganancia} aprox={resumen.aprox} signo="+" /></p>
+                      <td className={`whitespace-nowrap px-4 py-3 text-right font-extrabold tabular-nums ${resumen.bs.ganancia < 0 ? 'text-rose-600' : 'text-emerald-700'}`}>
+                        <p>{resumen.bs.ganancia < 0 ? '−' : '+'}{bsFmt(Math.abs(resumen.bs.ganancia))}</p>
+                        <p className="mt-0.5 text-[11px] font-semibold text-slate-400"><Usd valor={Math.abs(resumen.usd?.ganancia ?? 0)} aprox={resumen.aprox} signo={resumen.bs.ganancia < 0 ? '−' : '+'} /></p>
                       </td>
                       <td />
                     </tr>

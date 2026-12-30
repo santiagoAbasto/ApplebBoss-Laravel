@@ -1,10 +1,11 @@
-import { Fingerprint, Laptop, Wallet } from 'lucide-react';
+import { Fingerprint, Laptop } from 'lucide-react';
 import { Badge, Field, Input, StepCard } from '@/Components/Admin/ui';
 import { MENSAJE_CONDICION } from '@/Components/Admin/condicion';
 import {
-  CajaPrecio, CampoCondicion, CampoEstado, CampoProcedencia, CamposPrecio, EstadoBadge, Linea, Nota, SelectorRapido, Sugerencias,
+  BloquePrecio, CajaPrecio, CampoCondicion, EstadoBadge, Linea, Nota, SelectorRapido, Sugerencias,
   bonito, montoInicial, r2, util, validarPrecios,
 } from '@/Components/Admin/inventario';
+import { monedaDesde, payloadMoneda } from '@/Components/Admin/moneda';
 
 // Piezas de las pantallas de computadoras (listado, registro y edición).
 
@@ -97,6 +98,7 @@ export function datosDesde(c) {
     precio_costo: montoInicial(c?.precio_costo),
     precio_venta: montoInicial(c?.precio_venta),
     estado: c?.estado ?? 'disponible',
+    ...monedaDesde(c),
   };
 }
 
@@ -130,12 +132,13 @@ export const payloadDe = (d) => ({
   precio_costo: r2(d.precio_costo),
   precio_venta: r2(d.precio_venta),
   estado: d.estado,
+  ...payloadMoneda(d),
 });
 
 const soloDigitos = (v, max) => v.replace(/\D/g, '').slice(0, max);
 
 /** Los tres bloques del formulario. `refs` permite enfocar un campo desde la página (por ejemplo, la serie). */
-export function CamposComputadora({ form, sugerencias = {}, pasos = false, refs = {}, avisoEstado = null }) {
+export function CamposComputadora({ form, sugerencias = {}, pasos = false, refs = {}, avisoEstado = null, permuta = false }) {
   const { data, errores, cambiar } = form;
 
   return (
@@ -208,16 +211,8 @@ export function CamposComputadora({ form, sugerencias = {}, pasos = false, refs 
         )}
       </StepCard>
 
-      <StepCard step={pasos ? 3 : undefined} icon={Wallet} title="Precio y estado" subtitle="El precio de venta se usa al vender y al cotizar, y en la tienda si está publicado.">
-        <CamposPrecio data={data} errores={errores} cambiar={cambiar} />
-        <div className="mt-4">
-          <CampoProcedencia valor={data.procedencia} error={errores.procedencia} sugerencias={sugerencias.procedencias}
-            lista="computadoras-procedencias" onChange={(v) => cambiar('procedencia', v)} />
-        </div>
-        <div className="mt-4">
-          <CampoEstado valor={data.estado} error={errores.estado} onChange={(v) => cambiar('estado', v)} aviso={avisoEstado} />
-        </div>
-      </StepCard>
+      <BloquePrecio form={form} step={pasos ? 3 : undefined} lista="computadoras-procedencias" sugerencias={sugerencias.procedencias}
+        avisoEstado={avisoEstado} permuta={permuta} />
     </>
   );
 }
@@ -257,7 +252,7 @@ export function ResumenComputadora({ data, children }) {
           </div>
         )}
 
-        <CajaPrecio costo={data.precio_costo} venta={data.precio_venta} />
+        <CajaPrecio costo={data.precio_costo} venta={data.precio_venta} dolares={data} />
 
         {children}
       </div>

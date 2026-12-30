@@ -221,7 +221,7 @@ export function TiraDeTemporada() {
 /** Resumen del panel: un saludo chico de temporada arriba de las métricas, sin desplazarlas de su grilla. */
 export function BienvenidaDelPanel() {
     const temporada = useTemporada();
-    const nombre = usePage().props.auth?.user?.name?.split(' ')[0];
+    const nombre = usePage().props.auth?.cliente?.name?.split(' ')[0];
     if (!temporada) return null;
 
     return (

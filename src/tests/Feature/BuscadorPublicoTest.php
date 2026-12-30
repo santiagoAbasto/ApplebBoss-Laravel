@@ -44,6 +44,21 @@ class BuscadorPublicoTest extends TestCase
         ], $publicacion));
     }
 
+    public function test_la_ficha_publica_el_credito_solo_en_equipos_de_la_tienda(): void
+    {
+        $propio = $this->publicar(['precio_venta' => 16000]);
+        $proveedor = $this->publicar(['es_proveedor' => true], ['titulo' => 'iPhone 15 Pro a pedido']);
+        $ficha = fn ($pub) => $this->withHeader('X-Inertia', 'true')->get("/productos/{$pub->slug}")->assertOk()->json('props.product.credito');
+
+        // La mitad de inicial y 2 cuotas con el 20 % por mes de la lista
+        $this->assertSame(['inicial' => 8000, 'meses' => 2, 'cuota' => 5600, 'total' => 19200], $ficha($propio));
+        $this->assertNull($ficha($proveedor));
+        // Y en las tarjetas del catálogo, debajo del precio al contado
+        $tarjetas = collect($this->withHeader('X-Inertia', 'true')->get('/catalogo')->assertOk()->json('props.products'))->keyBy('slug');
+        $this->assertSame(19200, $tarjetas[$propio->slug]['credito']['total']);
+        $this->assertNull($tarjetas[$proveedor->slug]['credito']);
+    }
+
     public function test_con_una_sola_letra_no_busca(): void
     {
         $this->publicar();

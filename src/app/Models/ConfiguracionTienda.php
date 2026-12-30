@@ -38,7 +38,9 @@ class ConfiguracionTienda extends Model
     {
         // Lo que no está guardado se recuerda como false: un null en caché cuenta como «no está» y cada lectura volvía
         // a escribir la fila. El 23-12, con los ajustes del aniversario sin guardar, eso dejó la base sin conexiones.
-        $valor = Cache::remember("cfg_{$clave}", 300, fn () => static::where('clave', $clave)->value('valor') ?? false);
+        // Cache::memo(): la tienda arma 128 fichas y cada una pregunta los ajustes del aniversario; sin memoria eran 1.536
+        // lecturas a la caché (que vive en la base) por visita y casi un segundo de espera (29-12-2026).
+        $valor = Cache::memo()->remember("cfg_{$clave}", 300, fn () => static::where('clave', $clave)->value('valor') ?? false);
 
         return $valor === false ? $default : $valor;
     }
@@ -46,12 +48,12 @@ class ConfiguracionTienda extends Model
     public static function set(string $clave, mixed $valor): void
     {
         static::updateOrCreate(['clave' => $clave], ['valor' => $valor]);
-        Cache::forget("cfg_{$clave}");
+        Cache::memo()->forget("cfg_{$clave}");
     }
 
     public static function grupo(string $grupo): array
     {
-        return Cache::remember("cfg_grupo_{$grupo}", 300, fn () =>
+        return Cache::memo()->remember("cfg_grupo_{$grupo}", 300, fn () =>
             static::where('grupo', $grupo)->pluck('valor', 'clave')->toArray()
         );
     }
@@ -65,9 +67,9 @@ class ConfiguracionTienda extends Model
     {
         $claves = static::where('grupo', $grupo)->pluck('clave');
         foreach ($claves as $clave) {
-            Cache::forget("cfg_{$clave}");
+            Cache::memo()->forget("cfg_{$clave}");
         }
-        Cache::forget("cfg_grupo_{$grupo}");
+        Cache::memo()->forget("cfg_grupo_{$grupo}");
     }
 
     /** Invalida todo el cache de configuración pública (usar después de cualquier guardado). */
@@ -75,10 +77,10 @@ class ConfiguracionTienda extends Model
     {
         $claves = static::pluck('clave');
         foreach ($claves as $clave) {
-            Cache::forget("cfg_{$clave}");
+            Cache::memo()->forget("cfg_{$clave}");
         }
         foreach (static::distinct()->pluck('grupo') as $grupo) {
-            Cache::forget("cfg_grupo_{$grupo}");
+            Cache::memo()->forget("cfg_grupo_{$grupo}");
         }
     }
 

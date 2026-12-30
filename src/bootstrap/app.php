@@ -66,6 +66,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Middlewares WEB
         $middleware->web(append: [
+            \App\Http\Middleware\PasarClienteASuPuerta::class,   // antes que Inertia: lo que comparte ya ve la guardia correcta
             \App\Http\Middleware\GuardarAtribucion::class,
             \App\Http\Middleware\HandleInertiaRequests::class,
             \Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets::class,
@@ -74,6 +75,13 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         // Alias de middlewares (Laravel 12)
+        // Laravel adelanta la revisión de sesión («auth») por encima de lo que se agrega al grupo web: sin esto, una sesión
+        // vieja de cliente se revisaba antes de pasarla a su guardia y «Mi cuenta» lo mandaba a volver a entrar.
+        $middleware->prependToPriorityList(
+            before: \Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests::class,
+            prepend: \App\Http\Middleware\PasarClienteASuPuerta::class,
+        );
+
         $middleware->alias([
             'rol' => \App\Http\Middleware\RolMiddleware::class,
             // Qué parte del panel puede abrir ese rol (Usuarios y roles)

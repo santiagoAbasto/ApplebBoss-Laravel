@@ -87,7 +87,7 @@ class GoogleLoginController extends Controller
         $user->email_verified_at ??= now();   // Google ya confirmó que el correo es suyo
         $user->save();
 
-        Auth::login($user, remember: true);
+        Auth::guard('cliente')->login($user, remember: true);
         $request->session()->regenerate();
 
         return redirect()->intended(route('cuenta.index'));

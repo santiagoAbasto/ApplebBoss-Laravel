@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { route } from 'ziggy-js';
-import { Barcode, CheckCircle2, Loader2, Package, Wallet, XCircle } from 'lucide-react';
+import { Barcode, CheckCircle2, Loader2, Package, XCircle } from 'lucide-react';
 import { Field, Input, Segmented, StepCard } from '@/Components/Admin/ui';
 import { MENSAJE_CONDICION } from '@/Components/Admin/condicion';
 import {
-  CajaPrecio, CampoCondicion, CampoEstado, CampoProcedencia, CamposPrecio, EstadoBadge, Linea, Sugerencias,
+  BloquePrecio, CajaPrecio, CampoCondicion, EstadoBadge, Linea, Sugerencias,
   bonito, montoInicial, r2, useFormularioInventario, validarPrecios,
 } from '@/Components/Admin/inventario';
 
@@ -104,7 +104,7 @@ function EstadoCodigo({ estado }) {
 }
 
 /** Los tres bloques del formulario. `refs` permite enfocar el código desde la página. */
-export function CamposProductoGeneral({ form, sugerencias = {}, pasos = false, refs = {}, estadoCodigo = 'vacio', avisoEstado = null }) {
+export function CamposProductoGeneral({ form, sugerencias = {}, pasos = false, refs = {}, estadoCodigo = 'vacio', avisoEstado = null, permuta = false }) {
   const { data, errores, cambiar } = form;
 
   return (
@@ -138,16 +138,8 @@ export function CamposProductoGeneral({ form, sugerencias = {}, pasos = false, r
         {!errores.codigo && <div className="mt-2"><EstadoCodigo estado={estadoCodigo} /></div>}
       </StepCard>
 
-      <StepCard step={pasos ? 3 : undefined} icon={Wallet} title="Precio y estado" subtitle="El precio de venta se usa al vender y al cotizar, y en la tienda si está publicado.">
-        <CamposPrecio data={data} errores={errores} cambiar={cambiar} />
-        <div className="mt-4">
-          <CampoProcedencia valor={data.procedencia} error={errores.procedencia} sugerencias={sugerencias.procedencias}
-            lista="generales-procedencias" onChange={(v) => cambiar('procedencia', v)} />
-        </div>
-        <div className="mt-4">
-          <CampoEstado valor={data.estado} error={errores.estado} onChange={(v) => cambiar('estado', v)} aviso={avisoEstado} />
-        </div>
-      </StepCard>
+      <BloquePrecio form={form} step={pasos ? 3 : undefined} lista="generales-procedencias" sugerencias={sugerencias.procedencias}
+        avisoEstado={avisoEstado} permuta={permuta} />
     </>
   );
 }

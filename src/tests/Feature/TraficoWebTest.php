@@ -87,7 +87,7 @@ class TraficoWebTest extends TestCase
         $this->assertNull($vieja->fresh());
         $this->assertNotNull($nueva->fresh());
         $this->assertTrue(collect(app(\Illuminate\Console\Scheduling\Schedule::class)->events())
-            ->contains(fn ($e) => str_contains($e->command, 'model:prune') && str_contains($e->command, 'EventoWeb')));
+            ->contains(fn ($e) => str_contains((string) $e->command, 'model:prune') && str_contains((string) $e->command, 'EventoWeb')));
     }
 
     public function test_el_panel_cuenta_visitas_visitantes_y_el_embudo(): void

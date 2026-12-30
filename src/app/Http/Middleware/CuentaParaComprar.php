@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use Closure;
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -17,9 +18,11 @@ class CuentaParaComprar
     public function handle(Request $request, Closure $next): Response
     {
         if (config('envios.compra_invitado')) {
+            Auth::shouldUse('cliente');   // si trae cuenta, el pedido queda en la del cliente, nunca en la del equipo
+
             return $next($request);
         }
 
-        return app(Authenticate::class)->handle($request, $next);
+        return app(Authenticate::class)->handle($request, $next, 'cliente');
     }
 }

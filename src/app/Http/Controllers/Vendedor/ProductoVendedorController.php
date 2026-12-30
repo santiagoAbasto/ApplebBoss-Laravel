@@ -56,6 +56,9 @@ class ProductoVendedorController extends Controller
         ],
     ];
 
+    /** Con estas columnas el precio de lo que va en dólares sale al día (ProductoDeProveedor); no viajan al vendedor. */
+    private const PARA_EL_PRECIO = ['es_proveedor', 'costo_usd', 'margen_usd'];
+
     public function index(Request $request): Response
     {
         $tipo = (string) $request->string('tipo', 'celulares');
@@ -67,9 +70,10 @@ class ProductoVendedorController extends Controller
         $config = self::TIPOS[$tipo];
 
         $productos = $this->consulta($config, $q)
-            ->select($config['campos'])
+            ->select([...$config['campos'], ...self::PARA_EL_PRECIO])
             ->paginate(24)
-            ->withQueryString();
+            ->withQueryString()
+            ->through(fn ($m) => $m->makeHidden(self::PARA_EL_PRECIO));
 
         return Inertia::render('Vendedor/Productos/Index', [
             'tipo'      => $tipo,

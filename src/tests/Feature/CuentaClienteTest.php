@@ -61,7 +61,8 @@ class CuentaClienteTest extends TestCase
         $user = User::where('email', 'ana@gmail.com')->firstOrFail();
         $this->assertSame('cliente', $user->rol);
         $this->assertSame('70011223', $user->telefono);
-        $this->assertAuthenticatedAs($user);
+        $this->assertAuthenticatedAs($user, 'cliente');
+        $this->assertGuest('web');
     }
 
     public function test_el_rol_no_se_puede_mandar_desde_el_formulario(): void
@@ -86,8 +87,18 @@ class CuentaClienteTest extends TestCase
     {
         $cliente = User::factory()->create(['rol' => 'cliente']);
 
+        // Su sesión es la de la tienda: para el panel no existe (404, el panel no se anuncia). Ni siquiera si quedó
+        // en la guardia del equipo, como las sesiones abiertas antes de separarlas.
+        // Entra como entra un cliente de verdad: por la puerta de la tienda
+        $this->post('/ingresar', ['email' => $cliente->email, 'password' => 'password']);
         foreach (['/admin/dashboard', '/admin/usuarios', '/admin/pedidos', '/vendedor/dashboard'] as $privada) {
-            $this->actingAs($cliente)->get($privada)->assertForbidden();
+            $this->get($privada)->assertNotFound();
+        }
+        $this->post(route('cuenta.salir'));
+
+        foreach (['/admin/dashboard', '/admin/usuarios', '/admin/pedidos', '/vendedor/dashboard'] as $privada) {
+            $this->actingAs($cliente, 'web')->get($privada)->assertNotFound();
+            $this->app['auth']->forgetGuards();
         }
     }
 
@@ -95,7 +106,7 @@ class CuentaClienteTest extends TestCase
     {
         $cliente = User::factory()->create(['rol' => 'cliente', 'email_verified_at' => now()]);
 
-        $this->actingAs($cliente)->get('/dashboard')->assertRedirect(route('cuenta.index'));
+        $this->actingAs($cliente, 'cliente')->get('/dashboard')->assertRedirect(route('cuenta.index'));
     }
 
     /* ─── El checkout exige cuenta ────────────────────────────────────────── */
@@ -199,14 +210,14 @@ class CuentaClienteTest extends TestCase
         $this->post('/ingresar', ['email' => 'ana@gmail.com', 'password' => 'password'])
             ->assertRedirect(route('cuenta.index'));
 
-        $this->assertAuthenticatedAs($cliente);
+        $this->assertAuthenticatedAs($cliente, 'cliente');
     }
 
     public function test_con_cuenta_el_checkout_llega_con_los_datos_puestos(): void
     {
         $cliente = User::factory()->create(['rol' => 'cliente', 'name' => 'Ana Quispe', 'telefono' => '70011223']);
 
-        $this->actingAs($cliente)->get('/checkout')
+        $this->actingAs($cliente, 'cliente')->get('/checkout')
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->where('cliente.nombre', 'Ana Quispe')
@@ -218,7 +229,7 @@ class CuentaClienteTest extends TestCase
         $cliente = User::factory()->create(['rol' => 'cliente']);
         $celular = $this->celularPublicado();
 
-        $this->actingAs($cliente);
+        $this->actingAs($cliente, 'cliente');
         $pedido = CreadorDePedido::crear(["celular:{$celular->id}"], [
             'nombre_cliente' => 'Ana Quispe', 'email_cliente' => 'ana@example.com',
             'telefono_cliente' => '70011223', 'tipo_entrega' => 'retiro', 'metodo_pago' => 'transferencia',
@@ -235,14 +246,14 @@ class CuentaClienteTest extends TestCase
         $celular = $this->celularPublicado();
         $ana = User::factory()->create(['rol' => 'cliente']);
 
-        $this->actingAs($ana);
+        $this->actingAs($ana, 'cliente');
         CreadorDePedido::crear(["celular:{$celular->id}"], [
             'nombre_cliente' => 'Ana', 'email_cliente' => 'ana@example.com',
             'telefono_cliente' => '70011223', 'tipo_entrega' => 'retiro', 'metodo_pago' => 'transferencia',
         ]);
 
         $otro = User::factory()->create(['rol' => 'cliente']);
-        $this->actingAs($otro)->get('/mi-cuenta')->assertOk()
+        $this->actingAs($otro, 'cliente')->get('/mi-cuenta')->assertOk()
             ->assertInertia(fn ($page) => $page->count('pedidos.data', 0));
     }
 
@@ -255,7 +266,7 @@ class CuentaClienteTest extends TestCase
         $cliente = User::factory()->create(['rol' => 'cliente']);
         $celular = $this->celularPublicado();
 
-        $this->actingAs($cliente);
+        $this->actingAs($cliente, 'cliente');
         $pedido = CreadorDePedido::crear(["celular:{$celular->id}"], [
             'nombre_cliente' => 'Ana', 'email_cliente' => 'ana@example.com',
             'telefono_cliente' => '70011223', 'tipo_entrega' => 'retiro', 'metodo_pago' => 'transferencia',
@@ -275,7 +286,7 @@ class CuentaClienteTest extends TestCase
         $cliente = User::factory()->create(['rol' => 'cliente']);
         $celular = $this->celularPublicado();
 
-        $this->actingAs($cliente);
+        $this->actingAs($cliente, 'cliente');
         $pedido = CreadorDePedido::crear(["celular:{$celular->id}"], [
             'nombre_cliente' => 'Ana', 'email_cliente' => 'ana@example.com',
             'telefono_cliente' => '70011223', 'tipo_entrega' => 'retiro', 'metodo_pago' => 'transferencia',

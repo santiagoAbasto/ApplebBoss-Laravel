@@ -137,6 +137,7 @@ class TopProductsController extends Controller
             'entregadoComputadora',
             'entregadoProductoGeneral',
             'entregadoProductoApple',
+            'permutas',
         ])
         ->whereBetween('fecha', [$startCurrent, $endCurrent])
         ->get();
@@ -152,12 +153,7 @@ class TopProductsController extends Controller
         */
         foreach ($ventas as $venta) {
 
-            $permutaCosto =
-                optional($venta->entregadoCelular)->precio_costo ??
-                optional($venta->entregadoComputadora)->precio_costo ??
-                optional($venta->entregadoProductoGeneral)->precio_costo ??
-                optional($venta->entregadoProductoApple)->precio_costo ??
-                0;
+            $permutaCosto = $venta->costoDePermuta(); // todos los equipos recibidos, no solo el primero
 
             $permutaAplicada = false;
 
@@ -168,7 +164,8 @@ class TopProductsController extends Controller
                 $permutaAplicada = $aplicaPermuta;
 
                 $subtotal = $item->precio_venta - $item->descuento - $permuta;
-                $ganancia = $subtotal - $item->precio_invertido;
+                // La permuta es parte del pago: el equipo recibido entra al inventario y su costo se resta cuando se vende
+                $ganancia = $item->precio_venta - $item->descuento - $item->precio_invertido;
                 $categoriaBase = match ($item->tipo) {
                     'celular' => 'celular',
                     'computadora' => 'computadora',
@@ -264,7 +261,7 @@ class TopProductsController extends Controller
         $facturacionTotal = $items->sum('subtotal');
         $capitalTotal     = $items->sum('capital');
         $permutaTotal     = $items->sum('permuta');
-        $inversionTotal   = $capitalTotal + $permutaTotal;
+        $inversionTotal   = $capitalTotal;
         $utilidadBruta    = $items->sum('ganancia');
 
         /*

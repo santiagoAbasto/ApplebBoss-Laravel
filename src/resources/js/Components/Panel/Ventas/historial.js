@@ -74,7 +74,8 @@ export const enUsd = (bs, fila, dolarHoy) => {
 };
 
 /**
- * Totales en Bs y en USD. Cada fila pasa a USD con su propia tasa (enUsd); usd es null si a alguna le falta
+ * Totales en Bs y en USD. ganancia: la neta de todas las filas (lo vendido bajo el costo ya está restado);
+ * perdidas: cuánto restaron esas ventas bajo el costo, para avisarlo aparte. Cada fila pasa a USD con su propia tasa (enUsd); usd es null si a alguna le falta
  * tasa (el dólar de hoy todavía no llegó) y aprox indica que al menos una usó el dólar de hoy.
  */
 export function totales(filas, dolarHoy) {
@@ -89,8 +90,8 @@ export function totales(filas, dolarHoy) {
     const sumar = (k, v) => { bs[k] += v; if (tasa) usd[k] += v / tasa; };
     sumar('cobrado', f.precioFinal);
     sumar('costo', f.capital);
-    if (f.ganancia > 0) sumar('ganancia', f.ganancia);
-    else if (f.ganancia < 0) sumar('perdidas', -f.ganancia);
+    sumar('ganancia', f.ganancia);
+    if (f.ganancia < 0) sumar('perdidas', -f.ganancia);
   }
   return { ventas: new Set(filas.map((f) => f.id_venta)).size, productos: filas.length, bs, usd: sinTasa ? null : usd, aprox };
 }

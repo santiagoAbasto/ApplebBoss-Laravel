@@ -10,6 +10,7 @@ import {
   AccionesFila, Aviso, BarraSeleccion, ChipsEstado, CondicionFila, EstadoBadge, ModalEliminar, PrecioConGanancia, Stat, TiendaBadge,
   bonito, checkCls, motivoEnListado, paginar, useSeleccion,
 } from '@/Components/Admin/inventario';
+import { gananciaUsd } from '@/Components/Admin/moneda';
 import { BateriaBadge, ESTADOS_IMEI, detalleEquipo, nombreEquipo } from '@/Components/Admin/productos-apple';
 
 const normalizar = (v) => String(v ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -40,6 +41,7 @@ export default function Index({ productos = [], enTienda = {}, conHistorial = []
     detalle: detalleEquipo(c),
     costo: Number(c.precio_costo) || 0,
     venta: Number(c.precio_venta) || 0,
+    usd: gananciaUsd(c),
     modeloClave: normalizar(c.modelo).replace(/\s+/g, ' ').trim(),
     busqueda: normalizar([c.modelo, c.capacidad, c.color, c.procedencia, c.numero_serie, c.bateria, c.condicion].join(' ')),
     imeis: `${c.imei_1 ?? ''} ${c.imei_2 ?? ''}`,
@@ -309,7 +311,7 @@ export default function Index({ productos = [], enTienda = {}, conHistorial = []
                             <p className="max-w-[170px] truncate text-slate-600" title={c.procedencia}>{c.procedencia || '—'}</p>
                           </td>
                           <td className="px-3 py-3 text-right tabular-nums text-slate-500">{bsFmt(c.costo)}</td>
-                          <td className="px-3 py-3"><PrecioConGanancia costo={c.costo} venta={c.venta} /></td>
+                          <td className="px-3 py-3"><PrecioConGanancia costo={c.costo} venta={c.venta} usd={c.usd} /></td>
                           <td className="px-3 py-3"><EstadoBadge estado={c.estado} /></td>
                           <td className="py-3 pl-3 pr-5">
                             <AccionesFila editarUrl={route('admin.productos-apple.edit', c.id)} nombre={c.nombre} estado={c.estado}
@@ -341,7 +343,7 @@ export default function Index({ productos = [], enTienda = {}, conHistorial = []
                               <Link href={route('admin.productos-apple.edit', c.id)} className="mt-1.5 block truncate text-[15px] font-bold text-slate-900">{c.nombre}</Link>
                               <p className="truncate text-xs text-slate-500">{c.detalle || 'Sin color'}</p>
                             </div>
-                            <PrecioConGanancia costo={c.costo} venta={c.venta} />
+                            <PrecioConGanancia costo={c.costo} venta={c.venta} usd={c.usd} />
                           </div>
                           <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-slate-500">
                             {c.numero_serie && <span className="font-mono text-slate-700">{c.numero_serie}</span>}

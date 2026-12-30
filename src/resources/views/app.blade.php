@@ -78,7 +78,7 @@
     </noscript>
 
     <!-- Ziggy: al visitante anónimo no se le publica el mapa del panel (config/ziggy.php) -->
-    @routes(auth()->check() ? null : 'publico')
+    @routes(auth('web')->check() ? null : 'publico')
 
     <!-- Vite + React -->
     @viteReactRefresh

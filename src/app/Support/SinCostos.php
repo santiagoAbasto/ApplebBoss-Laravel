@@ -16,7 +16,7 @@ class SinCostos
 {
     /** Campos que nunca viajan al panel del vendedor (el costo, y de un servicio técnico, quién y cuándo lo cargó). */
     public const OCULTOS = [
-        'precio_costo', 'precio_invertido', 'ganancia_neta', 'procedencia',
+        'precio_costo', 'precio_invertido', 'ganancia_neta', 'procedencia', 'costo_usd', 'margen_usd',
         'costo_pendiente', 'costo_cargado_por', 'costo_cargado_en', 'quien_cargo_el_costo',
     ];
 

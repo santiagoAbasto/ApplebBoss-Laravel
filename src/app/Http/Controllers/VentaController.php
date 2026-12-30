@@ -12,6 +12,8 @@ use App\Models\ProductoGeneral;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use App\Models\VentaItem;
+use App\Models\VentaPermuta;
+use App\Support\Ventas\PermutasRecibidas;
 use App\Models\ProductoApple;
 use App\Models\Cliente;
 use Illuminate\Support\Str;
@@ -26,6 +28,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Validator;
+use App\Support\CondicionInventario;
 use App\Support\Busqueda;
 use App\Support\SinCostos;
 use App\Support\Pagos\TipoDeCambio;
@@ -290,6 +293,11 @@ class VentaController extends Controller
 
             $precioVenta = (float) $producto->precio_venta;
             $precioCosto = (float) ($producto->precio_costo ?? 0);
+            // Lo del proveedor viene al dólar del momento; si el equipo se consiguió de otro lado, el admin pone lo que
+            // de verdad costó. El vendedor no ve costos: lo que mande aquí no cuenta.
+            if ($producto->es_proveedor && filled($item['costo'] ?? null) && ! SinCostos::aplica(request()->user())) {
+                $precioCosto = round((float) $item['costo'], 2);
+            }
 
             if ($descuento > $precioVenta) {
                 throw ValidationException::withMessages([
@@ -313,44 +321,71 @@ class VentaController extends Controller
     }
 
     /**
-     * Un celular del proveedor llega sin IMEI: se carga al venderlo. Si el proveedor tiene más iguales, se vende una
-     * copia con ese IMEI y la ficha sigue publicada; si era la última, se vende esa misma unidad y su ficha sale de la web.
+     * Una unidad del proveedor llega sin sus datos de unidad: se cargan al venderla, completos (el modal «Datos del
+     * equipo» de Nueva venta). Celular: IMEI, serie, color, SIM, batería, condición y estado del IMEI; computadora y
+     * producto Apple: número de serie. Si el proveedor tiene más iguales, se vende una copia con esos datos y la ficha
+     * sigue publicada; si era la última, se vende esa misma unidad y su ficha sale de la web.
      */
     private function unidadesDeProveedor(array $validados, array $items): array
     {
         foreach ($validados as $i => $v) {
             $producto = $v['producto'];
+            $tabla = ['celular' => 'celulares', 'computadora' => 'computadoras', 'producto_apple' => 'productos_apple'][$v['tipo']] ?? null;
             // Sin la respuesta (p. ej. una reserva que se convierte en venta) se vende como antes: la unidad y su ficha salen
-            if ($v['tipo'] !== 'celular' || ! $producto->es_proveedor || ! array_key_exists('hay_mas', $items[$i] ?? [])) {
+            if (! $tabla || ! $producto->es_proveedor || ! array_key_exists('hay_mas', $items[$i] ?? [])) {
                 continue;
             }
 
-            $unico = fn (string $campo) => Rule::unique('celulares', $campo)->ignore($producto->id);
-            $val = Validator::make($items[$i] ?? [], [
-                'imei'         => ['required', 'digits:15', $unico('imei_1'), $unico('imei_2')],
-                'imei_2'       => ['nullable', 'digits:15', 'different:imei', $unico('imei_1'), $unico('imei_2')],
-                'numero_serie' => ['nullable', 'string', 'max:100', $unico('numero_serie')],
+            $unico = fn (string $campo) => Rule::unique($tabla, $campo)->ignore($producto->id);
+            $reglas = [
+                'numero_serie' => ['required', 'string', 'max:100', $unico('numero_serie')],
                 'hay_mas'      => ['required', 'boolean'],
-            ], [
+            ];
+            if ($v['tipo'] === 'celular') {
+                $reglas += [
+                    'imei'        => ['required', 'digits:15', $unico('imei_1'), $unico('imei_2')],
+                    'imei_2'      => ['nullable', 'digits:15', 'different:imei', $unico('imei_1'), $unico('imei_2')],
+                    'color'       => ['required', 'string', 'max:100'],
+                    'sim'         => ['required', Rule::in(['fisico', 'esim'])],
+                    'bateria'     => ['required', 'string', 'max:100'],
+                    'condicion'   => CondicionInventario::regla(),
+                    'estado_imei' => ['required', Rule::in(CelularController::ESTADOS_IMEI)],
+                ];
+            }
+            $val = Validator::make($items[$i] ?? [], $reglas, [
                 'imei.required'   => 'Este celular es del proveedor y no tiene IMEI: escríbelo antes de vender.',
                 'imei.digits'     => 'El IMEI tiene 15 números.',
                 'imei.unique'     => 'Ya hay un celular registrado con este IMEI.',
                 'imei_2.digits'   => 'El IMEI 2 tiene 15 números.',
                 'imei_2.unique'   => 'Ya hay un celular registrado con este IMEI 2.',
                 'imei_2.different'=> 'El IMEI 2 no puede ser igual al IMEI 1.',
-                'numero_serie.unique' => 'Ya hay un celular con este número de serie.',
+                'numero_serie.required' => 'Escribe el número de serie del equipo que entregas.',
+                'numero_serie.unique' => 'Ya hay un equipo con este número de serie.',
+                'color.required'  => 'Escribe el color del equipo que entregas.',
+                'color.max'       => 'El color puede tener hasta 100 caracteres.',
+                'sim.required'    => 'Elige si es chip físico o eSIM.',
+                'sim.in'          => 'Elige si es chip físico o eSIM.',
+                'bateria.required' => 'Escribe la salud de la batería o marca «Sellado».',
+                'estado_imei.required' => 'Elige el estado del IMEI.',
                 'hay_mas.required' => 'Indica si el proveedor tiene más unidades de este equipo.',
-            ]);
+            ] + CondicionInventario::MENSAJES);
             if ($val->fails()) {
                 throw ValidationException::withMessages(collect($val->errors()->messages())
                     ->mapWithKeys(fn ($m, $campo) => ["items.$i.$campo" => $m])->all());
             }
             $d = $val->validated();
-            $campos = [
-                'imei_1'       => $d['imei'],
-                'imei_2'       => $d['imei_2'] ?? null,
-                'numero_serie' => filled($d['numero_serie'] ?? null) ? mb_strtoupper($d['numero_serie']) : null,
-            ];
+            $campos = ['numero_serie' => mb_strtoupper(trim($d['numero_serie']))];
+            if ($v['tipo'] === 'celular') {
+                $campos += [
+                    'imei_1'      => $d['imei'],
+                    'imei_2'      => $d['imei_2'] ?? null,
+                    'color'       => trim($d['color']),
+                    'sim'         => $d['sim'],
+                    'bateria'     => trim($d['bateria']),
+                    'condicion'   => $d['condicion'],
+                    'estado_imei' => $d['estado_imei'],
+                ];
+            }
 
             if (filter_var($d['hay_mas'], FILTER_VALIDATE_BOOLEAN)) {
                 $unidad = $producto->replicate();
@@ -561,6 +596,7 @@ class VentaController extends Controller
             'servicioTecnico', // ✅ Añade esta relación
             'reserva',
             'pedido:id,codigo',
+            'permutas',
         ])
             ->when(auth()->user()->rol === 'vendedor', function ($q) {
                 $q->where('user_id', auth()->id());
@@ -569,7 +605,8 @@ class VentaController extends Controller
             ->get();
 
         Documento::prepararEnlaces($ventas);
-        $ventas->each(fn (Venta $v) => $v->setAttribute('compartir', Documento::compartir($v)));
+        $ventas->each(fn (Venta $v) => $v->setAttribute('compartir', Documento::compartir($v))
+            ->setAttribute('equipos_recibidos', $v->equiposEntregados()));
 
         if (auth()->user()->rol === 'admin') {
             return Inertia::render('Admin/Ventas/Index', [
@@ -578,23 +615,17 @@ class VentaController extends Controller
         }
 
         // El vendedor ve el precio, su descuento y lo que cobró; el costo y la ganancia no salen del servidor
+        // (tampoco el costo de los equipos anidados: el de la permuta o el de cada producto)
         return Inertia::render('Vendedor/Ventas/Index', [
-            'ventas' => SinCostos::deColeccion($ventas),
+            'ventas' => SinCostos::purgar($ventas),
         ]);
     }
 
     public function create()
     {
-        $celulares = Celular::where('estado', 'disponible')->get();
-        $computadoras = Computadora::where('estado', 'disponible')->get();
-        $productosGenerales = ProductoGeneral::where('estado', 'disponible')->get();
-        $productosApple = ProductoApple::where('estado', 'disponible')->get();
-
+        // El stock no viaja con la página: VentaForm lo pide a api.stock.* (y lo refresca al dólar del día). Mandarlo
+        // también aquí duplicaba más de medio mega en cada «Nueva venta» sin que nadie lo usara.
         $data = [
-            'celulares' => $celulares,
-            'computadoras' => $computadoras,
-            'productosGenerales' => $productosGenerales,
-            'productosApple' => $productosApple,
             'reservasActivas' => Reserva::with([
                 'items',
                 'items.celular',
@@ -607,6 +638,8 @@ class VentaController extends Controller
                 ->latest()
                 ->get(),
             'opcionesOrigen' => \App\Support\Ventas\OrigenDeVenta::opciones(),
+            // Lo que necesitan los formularios del inventario para cargar los equipos que entrega el cliente
+            'formularioPermuta' => PermutasRecibidas::formulario(),
         ];
 
         if (auth()->user()->rol === 'admin') {
@@ -661,6 +694,7 @@ class VentaController extends Controller
             'items.*.producto_id' => 'required|integer',
             'items.*.cantidad' => 'required|integer|min:1',
             'items.*.descuento' => 'nullable|numeric|min:0',
+            'items.*.costo' => 'nullable|numeric|gt:0|max:999999.99',
             'equipo' => 'required_if:tipo_venta,servicio_tecnico|string',
             'detalle_servicio' => 'required_if:tipo_venta,servicio_tecnico|string',
             'tecnico' => 'required_if:tipo_venta,servicio_tecnico|string',
@@ -700,92 +734,12 @@ class VentaController extends Controller
             }
 
             /* ======================================================
-         * 1) PERMUTA (MISMAS VALIDACIONES COMPLETAS)
+         * 1) PERMUTA: uno o varios equipos, con las mismas reglas de su inventario
          * ====================================================== */
-            if ($request->es_permuta && $request->has('producto_entregado')) {
-                $permutaData = $request->producto_entregado;
-
-                switch ($request->tipo_permuta) {
-                    case 'celular':
-                        $request->validate([
-                            'producto_entregado.modelo' => 'required|string',
-                            'producto_entregado.capacidad' => 'required|string',
-                            'producto_entregado.color' => 'required|string',
-                            'producto_entregado.bateria' => 'required|string',
-                            'producto_entregado.imei_1' => 'required|string|max:15|unique:celulares,imei_1',
-                            'producto_entregado.imei_2' => 'nullable|string|max:15|unique:celulares,imei_2',
-                            'producto_entregado.procedencia' => 'required|string',
-                            'producto_entregado.estado_imei' => 'required|string',
-                            'producto_entregado.precio_costo' => 'required|numeric',
-                            'producto_entregado.precio_venta' => 'required|numeric',
-                        ]);
-
-                        $entregado = Celular::create(array_merge($permutaData, ['estado' => 'permuta']));
-                        $entregado->refresh();
-                        $permutaCosto = floatval($entregado->precio_costo);
-                        break;
-
-                    case 'computadora':
-                        $request->validate([
-                            'producto_entregado.nombre' => 'required|string',
-                            'producto_entregado.procesador' => 'nullable|string',
-                            'producto_entregado.numero_serie' => 'required|string|unique:computadoras,numero_serie',
-                            'producto_entregado.bateria' => 'required|string',
-                            'producto_entregado.ram' => 'required|string',
-                            'producto_entregado.almacenamiento' => 'required|string',
-                            'producto_entregado.color' => 'required|string',
-                            'producto_entregado.procedencia' => 'required|string',
-                            'producto_entregado.precio_costo' => 'required|numeric',
-                            'producto_entregado.precio_venta' => 'required|numeric',
-                        ]);
-
-                        $entregado = Computadora::create(array_merge($permutaData, ['estado' => 'permuta']));
-                        $entregado->refresh();
-                        $permutaCosto = floatval($entregado->precio_costo);
-                        break;
-
-                    case 'producto_general':
-                        $request->validate([
-                            'producto_entregado.tipo' => 'required|string',
-                            'producto_entregado.nombre' => 'required|string',
-                            'producto_entregado.codigo' => 'required|string|unique:producto_generals,codigo',
-                            'producto_entregado.procedencia' => 'required|string',
-                            'producto_entregado.precio_costo' => 'required|numeric',
-                            'producto_entregado.precio_venta' => 'required|numeric',
-                        ]);
-
-                        $entregado = ProductoGeneral::create(array_merge($permutaData, ['estado' => 'permuta']));
-                        $entregado->refresh();
-                        $permutaCosto = floatval($entregado->precio_costo);
-                        break;
-
-                    case 'producto_apple':
-                        // Serie en mayúsculas antes de validar, como en inventario: así se detecta una repetida escrita distinto
-                        $serie = trim((string) ($permutaData['numero_serie'] ?? ''));
-                        $request->merge(['producto_entregado' => array_merge($permutaData, ['numero_serie' => $serie !== '' ? mb_strtoupper($serie) : null])]);
-
-                        $datos = $request->validate([
-                            'producto_entregado.modelo' => 'required|string|max:255',
-                            'producto_entregado.capacidad' => 'nullable|string|max:100',
-                            'producto_entregado.color' => 'required|string|max:100',
-                            'producto_entregado.bateria' => 'nullable|string|max:100',
-                            'producto_entregado.numero_serie' => 'nullable|string|max:100|unique:productos_apple,numero_serie',
-                            'producto_entregado.procedencia' => 'required|string|max:100',
-                            'producto_entregado.precio_costo' => 'required|numeric|min:0',
-                            'producto_entregado.precio_venta' => 'required|numeric|min:0',
-                        ])['producto_entregado'];
-
-                        // Solo lo validado (no es_proveedor ni costo_usd del navegador); sin capacidad o batería va "-", como en inventario
-                        $entregado = ProductoApple::create(array_merge($datos, [
-                            'capacidad' => filled($datos['capacidad'] ?? null) ? $datos['capacidad'] : '-',
-                            'bateria' => filled($datos['bateria'] ?? null) ? $datos['bateria'] : '-',
-                            'estado' => 'permuta',
-                        ]));
-                        $entregado->refresh();
-                        $permutaCosto = floatval($entregado->precio_costo);
-                        break;
-                }
-            }
+            $permutas = PermutasRecibidas::registrar($this->permutasValidadas($request));
+            $permutaCosto = array_sum(array_map(fn ($p) => (float) $p['equipo']->precio_costo, $permutas));
+            // Las columnas viejas guardan el primer equipo: así no se rompen pantallas, reportes ni notas anteriores
+            $entregado = $permutas[0] ?? null;
 
             /* ======================================================
          * 2) CÁLCULOS (IGUAL QUE TU CÓDIGO)
@@ -827,6 +781,8 @@ class VentaController extends Controller
          * 3) CÓDIGO CORRELATIVO VENTA (AT-V###)
          * ====================================================== */
             $venta = GeneradorCodigos::crearVentaConCodigo(function (string $codigoVenta) use ($request, $subtotal, $aplicaPermuta, $permutaCosto, $entregado, $precioInvertidoTotal, $reserva, $montoReservaAplicado, $moneda, $tipoCambio) {
+                $idEntregado = fn (string $tipo) => ($entregado['tipo'] ?? null) === $tipo ? $entregado['equipo']->id : null;
+
                 return Venta::create([
                     'codigo_nota' => $codigoVenta,
                     'reserva_id' => $reserva?->id,
@@ -835,16 +791,14 @@ class VentaController extends Controller
                     'telefono_cliente' => $request->telefono_cliente,
                     'correo_cliente' => Str::lower(trim((string) $request->correo_cliente)) ?: null,
                     'tipo_venta' => $request->tipo_venta,
-                    'es_permuta' => $request->es_permuta,
-                    'tipo_permuta' => $request->tipo_permuta,
+                    'es_permuta' => $entregado !== null,
+                    'tipo_permuta' => $entregado['tipo'] ?? null,
                     'precio_invertido' => $precioInvertidoTotal,
                     'precio_venta' => $subtotal,
                     'descuento' => $request->descuento ?? 0,
                     'subtotal' => $subtotal,
-                    'ganancia_neta' => $subtotal
-                        - ($request->descuento ?? 0)
-                        - ($aplicaPermuta ? $permutaCosto : 0)
-                        - $precioInvertidoTotal,
+                    // La permuta es parte del pago: no se resta de la ganancia (su costo se resta cuando se vende ese equipo)
+                    'ganancia_neta' => $subtotal - ($request->descuento ?? 0) - $precioInvertidoTotal,
                     'valor_permuta' => $permutaCosto,
                     'monto_reserva_aplicado' => $montoReservaAplicado,
                     'metodo_pago' => $request->metodo_pago,
@@ -856,15 +810,19 @@ class VentaController extends Controller
                     'celular_id' => $request->celular_id,
                     'computadora_id' => $request->computadora_id,
                     'producto_general_id' => $request->producto_general_id,
-                    'entregado_celular_id' => $request->tipo_permuta === 'celular' ? $entregado?->id : null,
-                    'entregado_computadora_id' => $request->tipo_permuta === 'computadora' ? $entregado?->id : null,
-                    'entregado_producto_general_id' => $request->tipo_permuta === 'producto_general' ? $entregado?->id : null,
-                    'entregado_producto_apple_id' => $request->tipo_permuta === 'producto_apple' ? $entregado?->id : null,
+                    'entregado_celular_id' => $idEntregado('celular'),
+                    'entregado_computadora_id' => $idEntregado('computadora'),
+                    'entregado_producto_general_id' => $idEntregado('producto_general'),
+                    'entregado_producto_apple_id' => $idEntregado('producto_apple'),
                     'user_id' => auth()->id(),
                     'fecha' => now('America/La_Paz'),
                 ]);
             });
             $codigoVenta = $venta->codigo_nota;
+
+            foreach ($permutas as ['tipo' => $tipo, 'equipo' => $equipo]) {
+                $venta->permutas()->create(['tipo' => $tipo, VentaPermuta::COLUMNAS[$tipo] => $equipo->id, 'valor' => (float) $equipo->precio_costo]);
+            }
 
             // De qué anuncio o canal salió la venta (Meta Ads): campos opcionales del formulario
             \App\Support\Ventas\OrigenDeVenta::aplicar($request, $venta);
@@ -970,6 +928,38 @@ class VentaController extends Controller
         });
     }
 
+    /**
+     * Los equipos que el cliente entrega en permuta (hasta 10), cada uno validado con las mismas reglas de su
+     * inventario. El formato anterior (tipo_permuta + producto_entregado) se lee como una lista de uno.
+     * Los errores vuelven con la posición del equipo ("permutas.1.imei_1") para mostrarlos en su formulario.
+     *
+     * @return array<int, array{tipo: string, datos: array, vuelve: ?\Illuminate\Database\Eloquent\Model}>
+     */
+    private function permutasValidadas(Request $request): array
+    {
+        $tipos = 'required|in:' . implode(',', array_keys(PermutasRecibidas::INVENTARIOS));
+
+        if ($request->has('permutas')) {
+            $request->validate([
+                'permutas' => 'nullable|array|list|max:10',
+                'permutas.*.tipo' => $tipos,
+                'permutas.*.datos' => 'required|array',
+            ], ['permutas.max' => 'Se pueden recibir hasta 10 equipos por venta.']);
+            $lista = $request->input('permutas') ?? [];
+            $clave = fn (int $i, string $campo) => "permutas.$i.$campo";
+        } elseif ($request->boolean('es_permuta') && is_array($request->input('producto_entregado'))) {
+            $request->validate(['tipo_permuta' => $tipos]);
+            $lista = [['tipo' => $request->input('tipo_permuta'), 'datos' => $request->input('producto_entregado')]];
+            $clave = fn (int $i, string $campo) => "producto_entregado.$campo";
+        } else {
+            return [];
+        }
+
+        // El equipo que llega sin procedencia queda anclado al cliente de la nota
+        return PermutasRecibidas::validar($lista, $clave,
+            PermutasRecibidas::procedenciaDe($request->nombre_cliente, $request->telefono_cliente, $request->correo_cliente));
+    }
+
     public function edit(Venta $venta)
     {
         $this->authorizeVentaAccess($venta);
@@ -988,7 +978,9 @@ class VentaController extends Controller
             'entregadoProductoApple',
             'reserva',
             'pedido:id,codigo',
+            'permutas',
         ]);
+        $venta->setAttribute('equipos_recibidos', $venta->equiposEntregados());
 
         $inventarioEdicion = [
             'celulares' => $this->productsForSaleEdit($venta, 'celular'),
@@ -1209,6 +1201,7 @@ class VentaController extends Controller
 
             $descuentoVenta = (float) ($request->descuento ?? 0);
             $valorPermuta = $venta->es_permuta ? (float) ($request->valor_permuta ?? 0) : 0;
+            $procedenciaAntes = PermutasRecibidas::procedenciaDe($venta->nombre_cliente, $venta->telefono_cliente, $venta->correo_cliente);
 
             $venta->update([
                 'nombre_cliente' => $request->nombre_cliente,
@@ -1223,8 +1216,12 @@ class VentaController extends Controller
                 'subtotal' => $subtotal,
                 'precio_venta' => $subtotal,
                 'precio_invertido' => $capitalTotal,
-                'ganancia_neta' => $subtotal - $descuentoVenta - $valorPermuta - $capitalTotal,
+                'ganancia_neta' => $subtotal - $descuentoVenta - $capitalTotal, // la permuta es parte del pago
             ] + $cambioDeMoneda);
+
+            // Si se corrigieron los datos del cliente, los equipos que dejó en permuta los siguen
+            PermutasRecibidas::seguirAlCliente($venta->equiposEntregados(), $procedenciaAntes,
+                PermutasRecibidas::procedenciaDe($venta->nombre_cliente, $venta->telefono_cliente, $venta->correo_cliente));
 
             if ($venta->telefono_cliente) {
                 // Se actualiza el nombre; el correo y el documento que ya tenía el cliente no se pisan
@@ -1411,6 +1408,7 @@ class VentaController extends Controller
             'entregadoProductoGeneral',
             'entregadoProductoApple',
             'reserva',
+            'permutas',
         ]);
 
         $sumaSubtotalItems = $venta->items->sum('subtotal');

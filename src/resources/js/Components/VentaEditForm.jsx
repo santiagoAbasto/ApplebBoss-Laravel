@@ -9,6 +9,7 @@ import CardPaymentFields from '@/Components/CardPaymentFields';
 import SimpleEditor from '@/Components/Admin/SimpleEditor';
 import OrigenVenta, { origenDe } from '@/Components/Panel/OrigenVenta';
 import DolarEnVivo from '@/Components/Panel/DolarEnVivo';
+import { describirEquipo } from '@/Components/ModalPermutaComponent';
 import { useDolar, usdFmt } from '@/Hooks/useDolar';
 import { Badge, Field, Input, Segmented, Select, StepCard, Textarea, bsFmt, buttonCls, inputCls } from '@/Components/Admin/ui';
 
@@ -404,7 +405,7 @@ export default function VentaEditForm({
   const totalProductos = Math.max(0, subtotalProductos - money(data.descuento) - money(data.valor_permuta));
   const reservaAplicada = money(venta.monto_reserva_aplicado);
   const totalProductosACobrar = Math.max(0, totalProductos - reservaAplicada);
-  const gananciaProductos = subtotalProductos - money(data.descuento) - money(data.valor_permuta) - capitalProductos;
+  const gananciaProductos = subtotalProductos - money(data.descuento) - capitalProductos; // la permuta es parte del pago
 
   const subtotalServicio = Math.max(0, money(data.servicio_tecnico.precio_venta) - money(data.descuento));
   const gananciaServicio = subtotalServicio - money(data.servicio_tecnico.precio_costo);
@@ -760,6 +761,28 @@ export default function VentaEditForm({
                   <Field label="Valor de la permuta (Bs)">
                     <Input type="number" min="0" step="0.01" value={data.valor_permuta} onChange={(e) => setData('valor_permuta', e.target.value)} />
                   </Field>
+                )}
+                {!esServicio && venta.equipos_recibidos?.length > 0 && (
+                  <div className="md:col-span-2">
+                    <p className="mb-2 text-xs font-bold uppercase tracking-[0.12em] text-slate-400">
+                      {venta.equipos_recibidos.length === 1 ? 'Equipo recibido en permuta' : `Equipos recibidos en permuta · ${venta.equipos_recibidos.length}`}
+                    </p>
+                    <ul className="space-y-2">
+                      {venta.equipos_recibidos.map((e, i) => {
+                        const { nombre, detalle } = describirEquipo(e.tipo, e.equipo);
+                        return (
+                          <li key={i} className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5">
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-sm font-semibold text-slate-900">{nombre}</p>
+                              {detalle && <p className="truncate text-xs text-slate-500">{detalle}</p>}
+                            </div>
+                            <p className="shrink-0 text-sm font-bold tabular-nums text-slate-900">{bsFmt(e.valor)}</p>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    <p className="mt-2 text-xs text-slate-500">Los datos de cada equipo se corrigen en su inventario; aquí solo se ajusta el total de la permuta.</p>
+                  </div>
                 )}
                 <div className="md:col-span-2">
                   <Field label="Notas adicionales">

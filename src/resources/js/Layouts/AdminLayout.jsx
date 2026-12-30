@@ -1,5 +1,5 @@
 import {
-  CalendarCheck, ChartLine, CircleHelp, ClipboardCheck, Contact, FileDown, FileText, FileUp, Gift, Hammer, PartyPopper, House, Images, Laptop,
+  CalendarCheck, ChartLine, CircleHelp, ClipboardCheck, Contact, FileDown, FileText, FileUp, Gift, Hammer, HandCoins, PartyPopper, House, Images, Laptop,
   Layers, LayoutDashboard, List, MailOpen, MapPin, Megaphone, Newspaper, Package, Receipt, Repeat, Search, Send, Settings,
   Plug, ShoppingCart, SlidersHorizontal, Smartphone, Star, Stethoscope, Store, Tablet, Tag, Truck, UserRound, Users, Wallet,
   Wrench,
@@ -14,6 +14,7 @@ const NAV = [
   { key: 'inicio', items: [{ r: 'admin.dashboard', icon: LayoutDashboard, label: 'Resumen', exact: true, modulo: 'resumen' }] },
   { key: 'operacion', label: 'Ventas y operación', items: [
     { r: 'admin.ventas.index', icon: ShoppingCart, label: 'Ventas', modulo: 'ventas' },
+    { r: 'admin.creditos.index', icon: HandCoins, label: 'Ventas a crédito', modulo: 'creditos' },
     { r: 'admin.pedidos.index', icon: Truck, label: 'Pedidos de la tienda', modulo: 'pedidos' },
     { r: 'admin.cuentas-tienda.index', icon: UserRound, label: 'Usuarios de la tienda', modulo: 'pedidos' },
     { r: 'admin.carritos.index', icon: ShoppingCart, label: 'Carritos abandonados', modulo: 'carritos' },
@@ -55,6 +56,7 @@ const NAV = [
     { r: 'admin.configuracion.aniversario.edit', icon: PartyPopper, label: 'Aniversario', modulo: '*' },
   ] },
   { key: 'marketing', label: 'Marketing y Google', items: [
+    { r: 'admin.promos-clientes.index', icon: Gift, label: 'Ofertas para clientes', modulo: 'marketing' },
     { r: 'admin.newsletter.campaigns.index', icon: Send, label: 'Campañas', modulo: 'marketing' },
     { r: 'admin.newsletter.subscribers.index', icon: Contact, label: 'Suscriptores', modulo: 'marketing' },
     { r: 'admin.newsletter.settings.edit', icon: MailOpen, label: 'Ajustes del newsletter', modulo: 'marketing' },

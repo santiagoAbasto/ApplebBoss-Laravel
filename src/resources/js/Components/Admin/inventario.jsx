@@ -2,10 +2,12 @@ import { Link } from '@inertiajs/react';
 import { useState } from 'react';
 import {
   AlertTriangle, ArrowLeft, CalendarCheck, CheckCircle2, ChevronRight, ExternalLink, History, Info, Lock, PackageCheck,
-  Pencil, Repeat, ShoppingBag, ShoppingCart, Store, Trash2, TrendingUp,
+  Pencil, Repeat, ShoppingBag, ShoppingCart, Store, Trash2, TrendingUp, Wallet,
 } from 'lucide-react';
-import { Badge, Button, Field, Input, Modal, Segmented, bsFmt, buttonCls, inputCls, pctSobreCosto } from '@/Components/Admin/ui';
+import { Badge, Button, Field, Input, Modal, Segmented, StepCard, bsFmt, buttonCls, inputCls, pctSobreCosto } from '@/Components/Admin/ui';
 import { CONDICIONES, CondicionBadge } from '@/Components/Admin/condicion';
+import { bsDeDolares, validarDolares } from '@/Components/Admin/moneda';
+import { useDolar, usdFmt } from '@/Hooks/useDolar';
 
 // Piezas comunes de las pantallas de inventario (celulares, computadoras…): la misma línea en todas.
 
@@ -62,8 +64,9 @@ export function rentabilidad(costo, venta) {
   return { ganancia, sobreCosto: pctSobreCosto(ganancia, costo) };
 }
 
-/** Revisa el costo y el precio de venta; agrega los errores a `e`. */
+/** Revisa el costo y el precio de venta (en dólares si el equipo se cargó así); agrega los errores a `e`. */
 export function validarPrecios(d, e) {
+  if (d.moneda === 'USD') return validarDolares(d, e);
   [['precio_costo', 'Escribe el precio de costo.'], ['precio_venta', 'Escribe el precio de venta.']].forEach(([campo, falta]) => {
     const n = Number(d[campo]);
     if (d[campo] === '') e[campo] = falta;
@@ -158,11 +161,11 @@ export function CampoCondicion({ valor, error, onChange }) {
   );
 }
 
-export function CampoMonto({ label, valor, error, onChange }) {
+export function CampoMonto({ label, valor, error, onChange, prefijo = 'Bs' }) {
   return (
     <Field label={label} error={error}>
       <div className="relative">
-        <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-400">Bs</span>
+        <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-400">{prefijo}</span>
         <Input type="number" min="0" step="0.01" inputMode="decimal" placeholder="0,00" className="pl-11 text-base font-bold tabular-nums"
           value={valor} onWheel={(e) => e.currentTarget.blur()} onChange={(e) => onChange(e.target.value)} />
       </div>
@@ -170,15 +173,69 @@ export function CampoMonto({ label, valor, error, onChange }) {
   );
 }
 
-/** Costo, venta y la ganancia (o pérdida) que dejan. */
-export function CamposPrecio({ data, errores, cambiar }) {
+const MONEDAS = [{ value: 'BOB', label: 'Bolivianos' }, { value: 'USD', label: 'Dólares' }];
+
+/** El dólar de hoy para los precios en dólares (null mientras llega). */
+const useDolarDeHoy = () => useDolar('admin')?.compra ?? null;
+
+/** Costo y venta en dólares, con lo que valen hoy en Bs y la ganancia en dólares. */
+function PreciosEnDolares({ data, errores, cambiar }) {
+  const tasa = useDolarDeHoy();
+  const hayPrecios = data.costo_usd !== '' && data.venta_usd !== '';
+  const ganancia = r2(Number(data.venta_usd) - Number(data.costo_usd));
+  const hoy = bsDeDolares(data.costo_usd, data.venta_usd, tasa);
+  return (
+    <>
+      <div className="grid gap-4 md:grid-cols-2">
+        <CampoMonto prefijo="$" label="Costo en dólares" valor={data.costo_usd} error={errores.costo_usd} onChange={(v) => cambiar('costo_usd', v)} />
+        <CampoMonto prefijo="$" label="Precio de venta en dólares" valor={data.venta_usd} error={errores.venta_usd} onChange={(v) => cambiar('venta_usd', v)} />
+      </div>
+      {hayPrecios && (ganancia >= 0 ? (
+        <p className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2.5 text-[13px] font-semibold text-emerald-800">
+          <TrendingUp className="h-4 w-4 shrink-0" />
+          {tasa ? `Hoy: ${bsFmt(hoy.venta)} (dólar a ${bsFmt(tasa)})` : 'Buscando el dólar de hoy…'} · Ganancia: {usdFmt(ganancia)}
+        </p>
+      ) : (
+        <p className="mt-3 flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-[13px] font-semibold text-amber-800">
+          <AlertTriangle className="h-4 w-4 shrink-0" /> El precio de venta es menor al costo: se pierden {usdFmt(-ganancia)}. Corrígelo para poder guardar.
+        </p>
+      ))}
+    </>
+  );
+}
+
+/**
+ * Costo, venta y la ganancia (o pérdida) que dejan. En una permuta, el costo es lo que se le reconoce al cliente.
+ * Si el formulario trae «moneda» (equipos propios; no las permutas ni las unidades de proveedor), se elige Bs o dólares.
+ */
+export function CamposPrecio({ data, errores, cambiar, permuta = false }) {
+  const conMoneda = !permuta && Boolean(data.moneda);
+  const usd = conMoneda && data.moneda === 'USD';
+  return (
+    <>
+      {conMoneda && (
+        <div className="mb-4">
+          <Field label="¿En qué moneda lo compraste?"
+            hint={usd ? 'El precio en Bs sigue al dólar paralelo: en la tienda y al vender se actualiza solo. La ganancia queda fija en dólares.'
+              : 'El costo y el precio quedan fijos en bolivianos.'}>
+            <Segmented options={MONEDAS} value={data.moneda} ariaLabel="Moneda del precio" onChange={(v) => cambiar('moneda', v)} />
+          </Field>
+        </div>
+      )}
+      {usd ? <PreciosEnDolares data={data} errores={errores} cambiar={cambiar} /> : <PreciosEnBs data={data} errores={errores} cambiar={cambiar} permuta={permuta} />}
+    </>
+  );
+}
+
+function PreciosEnBs({ data, errores, cambiar, permuta }) {
   const hayPrecios = data.precio_costo !== '' && data.precio_venta !== '';
   const rent = rentabilidad(data.precio_costo, data.precio_venta);
   return (
     <>
       <div className="grid gap-4 md:grid-cols-2">
-        <CampoMonto label="Precio de costo" valor={data.precio_costo} error={errores.precio_costo} onChange={(v) => cambiar('precio_costo', v)} />
-        <CampoMonto label="Precio de venta" valor={data.precio_venta} error={errores.precio_venta} onChange={(v) => cambiar('precio_venta', v)} />
+        <CampoMonto label={permuta ? 'Valor que se le reconoce al cliente (se descuenta del total)' : 'Precio de costo'}
+          valor={data.precio_costo} error={errores.precio_costo} onChange={(v) => cambiar('precio_costo', v)} />
+        <CampoMonto label={permuta ? 'Precio de reventa' : 'Precio de venta'} valor={data.precio_venta} error={errores.precio_venta} onChange={(v) => cambiar('precio_venta', v)} />
       </div>
       {hayPrecios && (rent.ganancia >= 0 ? (
         <p className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2.5 text-[13px] font-semibold text-emerald-800">
@@ -190,6 +247,30 @@ export function CamposPrecio({ data, errores, cambiar }) {
         </p>
       ))}
     </>
+  );
+}
+
+/**
+ * Último bloque de los formularios del inventario: precio, procedencia y estado.
+ * En una permuta (desde la venta) el estado es siempre «permuta», así que no se muestra.
+ */
+export function BloquePrecio({ form, step, lista, sugerencias = [], avisoEstado = null, permuta = false }) {
+  const { data, errores, cambiar } = form;
+  return (
+    <StepCard step={step} icon={Wallet} title={permuta ? 'Valor y reventa' : 'Precio y estado'}
+      subtitle={permuta ? 'Lo que se le reconoce al cliente se descuenta del total de la venta. El equipo queda en el inventario como permuta.'
+        : 'El precio de venta se usa al vender y al cotizar, y en la tienda si está publicado.'}>
+      <CamposPrecio data={data} errores={errores} cambiar={cambiar} permuta={permuta} />
+      <div className="mt-4">
+        <CampoProcedencia valor={data.procedencia} error={errores.procedencia} sugerencias={sugerencias}
+          lista={lista} onChange={(v) => cambiar('procedencia', v)} />
+      </div>
+      {!permuta && (
+        <div className="mt-4">
+          <CampoEstado valor={data.estado} error={errores.estado} onChange={(v) => cambiar('estado', v)} aviso={avisoEstado} />
+        </div>
+      )}
+    </StepCard>
   );
 }
 
@@ -226,8 +307,9 @@ export function Linea({ label, valor, mono = false }) {
   );
 }
 
-/** Caja azul del resumen: precio de venta, costo y ganancia. */
-export function CajaPrecio({ costo, venta }) {
+/** Caja azul del resumen: precio de venta, costo y ganancia. `dolares`: los datos del formulario, si se cargó en dólares. */
+export function CajaPrecio({ costo, venta, dolares = null }) {
+  if (dolares?.moneda === 'USD') return <CajaDolares data={dolares} />;
   const rent = rentabilidad(costo, venta);
   const hayPrecios = costo !== '' && venta !== '';
   return (
@@ -239,6 +321,24 @@ export function CajaPrecio({ costo, venta }) {
           ? `Costo ${bsFmt(costo)} · ${rent.ganancia >= 0 ? `Ganancia ${bsFmt(rent.ganancia)}` : 'Bajo el costo'}`
           : 'Escribe el costo y el precio de venta.'}
       </p>
+    </div>
+  );
+}
+
+// shortcut: este resumen y los campos de precio leen el dólar cada uno (dos consultas cada 3 s, solo en dólares); juntarlos si pesa
+function CajaDolares({ data }) {
+  const tasa = useDolarDeHoy();
+  const hayPrecios = data.costo_usd !== '' && data.venta_usd !== '';
+  const hoy = bsDeDolares(data.costo_usd, data.venta_usd, tasa);
+  return (
+    <div className="rounded-xl bg-[#011446] px-4 py-3.5 text-white">
+      <p className="text-xs font-semibold uppercase tracking-[0.12em] text-white/60">Venta hoy</p>
+      <p className="mt-1 text-[28px] font-extrabold leading-none tracking-tight tabular-nums">{hayPrecios && tasa ? bsFmt(hoy.venta) : '—'}</p>
+      <p className="mt-1.5 text-xs text-white/70">
+        {!hayPrecios ? 'Escribe el costo y el precio de venta en dólares.'
+          : `${tasa ? `Costo hoy: ${bsFmt(hoy.costo)} · ` : ''}Ganancia: ${usdFmt(r2(data.venta_usd - data.costo_usd))}`}
+      </p>
+      <p className="mt-1 text-[11px] text-white/50">{tasa ? `Al dólar de hoy: ${bsFmt(tasa)}. Cambia solo con el dólar.` : 'Buscando el dólar de hoy…'}</p>
     </div>
   );
 }
@@ -294,7 +394,17 @@ export function Stat({ icon: Icon, label, value, hint, tone = 'navy' }) {
   );
 }
 
-export function PrecioConGanancia({ costo, venta }) {
+/** `usd`: la ganancia en dólares de un equipo con precio en dólares; su costo y su venta en Bs son los de hoy. */
+export function PrecioConGanancia({ costo, venta, usd = null }) {
+  if (usd != null) {
+    return (
+      <div className="text-right">
+        <p className="flex items-center justify-end gap-1.5 font-bold tabular-nums text-slate-900"><Badge tone="blue">USD</Badge> Venta hoy: {bsFmt(venta)}</p>
+        <p className="text-[11px] tabular-nums text-slate-500">Costo hoy: {bsFmt(costo)}</p>
+        <p className={`text-xs font-semibold tabular-nums ${usd < 0 ? 'text-rose-600' : 'text-emerald-700'}`}>Ganancia: {usdFmt(usd)}</p>
+      </div>
+    );
+  }
   const { ganancia } = rentabilidad(costo, venta);
   return (
     <div className="text-right">

@@ -202,7 +202,7 @@ function Muro({ resenas }) {
    repararon un equipo, la escribe en Google y llega sola a la tienda con la importación diaria. */
 function DejarResena({ escribir, onClose }) {
     const { auth } = usePage().props;
-    const esCliente = auth?.user?.rol === 'cliente';
+    const esCliente = Boolean(auth?.cliente);
     const quieto = useReducedMotion();
 
     useEffect(() => {

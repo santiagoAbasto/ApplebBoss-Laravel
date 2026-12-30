@@ -9,6 +9,7 @@ import StoreLayout, { StoreContainer, recargoFactura, useStoreCart, useWhatsApp,
 import ProductCard from '@/Components/Store/ProductCard';
 import ProductVisual from '@/Components/Store/ProductVisual';
 import GuiaEsim from '@/Components/Store/GuiaEsim';
+import InvitacionCuenta from '@/Components/Store/InvitacionCuenta';
 import { BateriaNivel, FichaTecnica, porcentajeBateria, valorCorto, valorDe } from '@/Components/Store/fichaTecnica';
 import { useNombreTienda } from '@/Components/Store/tienda';
 import { RotuloDeAniversario } from '@/Components/Aniversario';
@@ -659,6 +660,13 @@ function ProductInner({ product, related, crossSell, faqs = [], factura }) {
                                     : `Con factura cuesta lo mismo en compras de hasta ${money(factura.incluida_hasta)}`}
                             </p>
                         )}
+                        {product.credito && (
+                            <p className="mt-1.5 text-sm" style={{ color: 'var(--text-secondary)' }}>
+                                A crédito: <strong className="tabular-nums" style={{ color: 'var(--text-primary)' }}>{money(product.credito.inicial)}</strong> de inicial
+                                {' '}+ {product.credito.meses} cuotas de <strong className="tabular-nums" style={{ color: 'var(--text-primary)' }}>{money(product.credito.cuota)}</strong>
+                                {' '}(precio a crédito {money(product.credito.total)})
+                            </p>
+                        )}
 
                         {/* Equivalente en USDT (al dólar paralelo, en vivo) — chip compacto que abraza su contenido */}
                         {enUsdt(product.promo_price ?? product.price) && (
@@ -734,6 +742,8 @@ function ProductInner({ product, related, crossSell, faqs = [], factura }) {
 
                     </div>
                 </section>
+
+                <InvitacionCuenta className="mb-4" />
 
                 {/* Compra con confianza y comparar, a lo ancho debajo del hero */}
                 <section aria-label="Compra con confianza" className="grid gap-4 pb-14 lg:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]">

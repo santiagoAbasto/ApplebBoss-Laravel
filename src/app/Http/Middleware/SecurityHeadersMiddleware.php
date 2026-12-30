@@ -38,9 +38,11 @@ class SecurityHeadersMiddleware
         // `interest-cohort` salió de Chrome: hoy solo ensucia la consola con «Unrecognized feature».
         // La ubicación sí se usa: el delivery en Cochabamba ubica al cliente en el mapa. Solo para
         // este mismo sitio (ningún iframe de afuera) y el navegador igual le pide permiso a la persona.
+        // La cámara, solo en el panel y en el escaneo de documentos de un crédito (fotos del carnet y demás).
+        $camara = $request->is('admin/*') || $request->is('credito/*/documentos') ? 'camera=(self)' : 'camera=()';
         $response->headers->set(
             'Permissions-Policy',
-            'camera=(), microphone=(), geolocation=(self), payment=(), usb=()'
+            "{$camara}, microphone=(), geolocation=(self), payment=(), usb=()"
         );
 
         // ── Aislamiento de ventana cross-origin ──────────────────────────

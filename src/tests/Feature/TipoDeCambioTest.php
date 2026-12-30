@@ -117,7 +117,7 @@ class TipoDeCambioTest extends TestCase
         $this->getJson('/tipo-cambio')->assertOk()->assertJsonPath('data.bob_por_usdt', 12.4);
 
         $programadas = collect(app(\Illuminate\Console\Scheduling\Schedule::class)->events())
-            ->filter(fn ($e) => str_contains($e->command, 'tipo-cambio:actualizar'));
+            ->filter(fn ($e) => str_contains($e->command ?? $e->description, 'tipo-cambio:actualizar'));
         $this->assertSame('* * * * *', $programadas->sole()->expression);
         $this->assertSame(30, $programadas->sole()->repeatSeconds, 'cada 30 segundos');
     }

@@ -45,7 +45,7 @@ export default function ProductCard({ product, onAdd, priority = false }) {
     const compared = inCompare(product.slug);
     const full = items.length >= max && !compared;
 
-    const Precio = () =>
+    const PrecioContado = () =>
         product.promo_price ? (
             <>
                 <RotuloDeAniversario product={product} className="mb-1" />
@@ -75,6 +75,18 @@ export default function ProductCard({ product, onAdd, priority = false }) {
                 )}
             </>
         );
+
+    // Debajo del precio al contado, el precio a crédito de la lista (solo equipos de la tienda: el servidor lo manda o no)
+    const Precio = () => (
+        <>
+            <PrecioContado />
+            {product.credito && (
+                <p className="mt-0.5 text-[11px] font-semibold tabular-nums" style={{ color: 'var(--text-secondary)' }}>
+                    A crédito {money(product.credito.total)} · mitad + {product.credito.meses} cuotas
+                </p>
+            )}
+        </>
+    );
 
     return (
         <article className="group min-w-0">

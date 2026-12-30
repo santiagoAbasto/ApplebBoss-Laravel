@@ -46,6 +46,7 @@ class ReporteController extends Controller
             'entregadoComputadora',
             'entregadoProductoGeneral',
             'entregadoProductoApple',
+            'permutas',
             'items.celular',
             'items.computadora',
             'items.productoGeneral',
@@ -113,12 +114,7 @@ class ReporteController extends Controller
      * ===================================================== */
         foreach ($ventas as $venta) {
 
-            $permutaCosto =
-                optional($venta->entregadoCelular)->precio_costo
-                ?? optional($venta->entregadoComputadora)->precio_costo
-                ?? optional($venta->entregadoProductoGeneral)->precio_costo
-                ?? optional($venta->entregadoProductoApple)->precio_costo
-                ?? 0;
+            $permutaCosto = $venta->costoDePermuta(); // todos los equipos recibidos, no solo el primero
 
             $permutaAplicada = false;
 
@@ -144,7 +140,8 @@ class ReporteController extends Controller
                     default            => '—',
                 };
 
-                $ganancia = $item->precio_venta - $item->descuento - $permuta - $item->precio_invertido;
+                // La permuta es parte del pago: el equipo recibido entra al inventario y su costo se resta cuando se vende
+                $ganancia = $item->precio_venta - $item->descuento - $item->precio_invertido;
 
                 $inversionTotal += $item->precio_invertido;
 
@@ -361,6 +358,7 @@ class ReporteController extends Controller
             'entregadoComputadora',
             'entregadoProductoGeneral',
             'entregadoProductoApple',
+            'permutas',
             'servicioTecnico',
         ])
             ->when(
@@ -403,12 +401,7 @@ class ReporteController extends Controller
      * ===================================================== */
         foreach ($ventas as $venta) {
 
-            $permutaCosto =
-                optional($venta->entregadoCelular)->precio_costo
-                ?? optional($venta->entregadoComputadora)->precio_costo
-                ?? optional($venta->entregadoProductoGeneral)->precio_costo
-                ?? optional($venta->entregadoProductoApple)->precio_costo
-                ?? 0;
+            $permutaCosto = $venta->costoDePermuta(); // todos los equipos recibidos, no solo el primero
 
             $permutaAplicada = false;
 
@@ -434,7 +427,8 @@ class ReporteController extends Controller
                     default            => '—',
                 };
 
-                $ganancia = $item->precio_venta - $item->descuento - $permuta - $item->precio_invertido;
+                // La permuta es parte del pago: el equipo recibido entra al inventario y su costo se resta cuando se vende
+                $ganancia = $item->precio_venta - $item->descuento - $item->precio_invertido;
 
                 $resultados->push((object)[
                     'fecha' => $venta->created_at,
@@ -544,6 +538,7 @@ class ReporteController extends Controller
             'entregadoComputadora',
             'entregadoProductoGeneral',
             'entregadoProductoApple',
+            'permutas',
             'servicioTecnico',
         ])
             ->whereDate('fecha', $hoy)
@@ -563,12 +558,7 @@ class ReporteController extends Controller
      * ===================================================== */
         foreach ($ventas as $venta) {
 
-            $permutaCosto =
-                optional($venta->entregadoCelular)->precio_costo
-                ?? optional($venta->entregadoComputadora)->precio_costo
-                ?? optional($venta->entregadoProductoGeneral)->precio_costo
-                ?? optional($venta->entregadoProductoApple)->precio_costo
-                ?? 0;
+            $permutaCosto = $venta->costoDePermuta(); // todos los equipos recibidos, no solo el primero
 
             $permutaAplicada = false;
 
@@ -594,7 +584,8 @@ class ReporteController extends Controller
                     default            => '—',
                 };
 
-                $ganancia = $item->precio_venta - $item->descuento - $permuta - $item->precio_invertido;
+                // La permuta es parte del pago: el equipo recibido entra al inventario y su costo se resta cuando se vende
+                $ganancia = $item->precio_venta - $item->descuento - $item->precio_invertido;
 
                 $resultados->push((object)[
                     'fecha'            => $venta->fecha,
@@ -716,6 +707,7 @@ class ReporteController extends Controller
             'entregadoComputadora',
             'entregadoProductoGeneral',
             'entregadoProductoApple',
+            'permutas',
             'servicioTecnico',
         ])
             ->whereBetween('fecha', [$inicio, $fin])
@@ -735,12 +727,7 @@ class ReporteController extends Controller
      * ===================================================== */
         foreach ($ventas as $venta) {
 
-            $permutaCosto =
-                optional($venta->entregadoCelular)->precio_costo
-                ?? optional($venta->entregadoComputadora)->precio_costo
-                ?? optional($venta->entregadoProductoGeneral)->precio_costo
-                ?? optional($venta->entregadoProductoApple)->precio_costo
-                ?? 0;
+            $permutaCosto = $venta->costoDePermuta(); // todos los equipos recibidos, no solo el primero
 
             $permutaAplicada = false;
 
@@ -766,7 +753,8 @@ class ReporteController extends Controller
                     default            => '—',
                 };
 
-                $ganancia = $item->precio_venta - $item->descuento - $permuta - $item->precio_invertido;
+                // La permuta es parte del pago: el equipo recibido entra al inventario y su costo se resta cuando se vende
+                $ganancia = $item->precio_venta - $item->descuento - $item->precio_invertido;
 
                 $resultados->push((object)[
                     'fecha'            => $venta->fecha,
@@ -887,6 +875,7 @@ class ReporteController extends Controller
             'entregadoComputadora',
             'entregadoProductoGeneral',
             'entregadoProductoApple',
+            'permutas',
             'servicioTecnico',
         ])
             ->whereBetween('fecha', [$inicio, $fin])
@@ -906,12 +895,7 @@ class ReporteController extends Controller
      * ===================================================== */
         foreach ($ventas as $venta) {
 
-            $permutaCosto =
-                optional($venta->entregadoCelular)->precio_costo
-                ?? optional($venta->entregadoComputadora)->precio_costo
-                ?? optional($venta->entregadoProductoGeneral)->precio_costo
-                ?? optional($venta->entregadoProductoApple)->precio_costo
-                ?? 0;
+            $permutaCosto = $venta->costoDePermuta(); // todos los equipos recibidos, no solo el primero
 
             $permutaAplicada = false;
 
@@ -937,7 +921,8 @@ class ReporteController extends Controller
                     default            => '—',
                 };
 
-                $ganancia = $item->precio_venta - $item->descuento - $permuta - $item->precio_invertido;
+                // La permuta es parte del pago: el equipo recibido entra al inventario y su costo se resta cuando se vende
+                $ganancia = $item->precio_venta - $item->descuento - $item->precio_invertido;
 
                 $resultados->push((object)[
                     'fecha'            => $venta->fecha,
@@ -1059,6 +1044,7 @@ class ReporteController extends Controller
             'entregadoComputadora',
             'entregadoProductoGeneral',
             'entregadoProductoApple',
+            'permutas',
             'servicioTecnico',
         ])
             ->whereBetween('fecha', [$inicio, $fin])
@@ -1078,12 +1064,7 @@ class ReporteController extends Controller
      * ===================================================== */
         foreach ($ventas as $venta) {
 
-            $permutaCosto =
-                optional($venta->entregadoCelular)->precio_costo
-                ?? optional($venta->entregadoComputadora)->precio_costo
-                ?? optional($venta->entregadoProductoGeneral)->precio_costo
-                ?? optional($venta->entregadoProductoApple)->precio_costo
-                ?? 0;
+            $permutaCosto = $venta->costoDePermuta(); // todos los equipos recibidos, no solo el primero
 
             $permutaAplicada = false;
 
@@ -1109,7 +1090,8 @@ class ReporteController extends Controller
                     default            => '—',
                 };
 
-                $ganancia = $item->precio_venta - $item->descuento - $permuta - $item->precio_invertido;
+                // La permuta es parte del pago: el equipo recibido entra al inventario y su costo se resta cuando se vende
+                $ganancia = $item->precio_venta - $item->descuento - $item->precio_invertido;
 
                 $resultados->push((object)[
                     'fecha'            => $venta->fecha,

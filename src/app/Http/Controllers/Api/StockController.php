@@ -62,6 +62,20 @@ class StockController extends Controller
     }
 
     /**
+     * Una sola unidad disponible, con su precio y costo de este momento (los del proveedor siguen al dólar del día).
+     * La pide la venta al elegir un producto, para no traer todo el stock de nuevo.
+     */
+    public function producto(string $tipo, int $id)
+    {
+        $modelo = ['celular' => Celular::class, 'computadora' => Computadora::class,
+            'producto_general' => ProductoGeneral::class, 'producto_apple' => ProductoApple::class][$tipo];
+
+        $item = $modelo::where('estado', 'disponible')->whereNotIn('id', $this->idsReservados($tipo))->findOrFail($id);
+
+        return response()->json(SinCostos::aplica(request()->user()) ? SinCostos::deArreglo($item->toArray()) : $item);
+    }
+
+    /**
      * Buscar un producto disponible en stock por código / serie / IMEI.
      * Soporta búsqueda en celulares, computadoras, productos Apple y generales.
      */

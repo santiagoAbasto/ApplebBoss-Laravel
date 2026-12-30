@@ -128,7 +128,7 @@ class VentaMonedaYPermutaAppleTest extends TestCase
             'es_permuta' => true,
             'tipo_permuta' => 'producto_apple',
             'producto_entregado' => [
-                'modelo' => 'iPad Air 5', 'color' => 'Gris', 'numero_serie' => 'dmpx1', 'procedencia' => 'Cliente',
+                'modelo' => 'iPad Air 5', 'condicion' => 'Seminuevo', 'color' => 'Gris', 'numero_serie' => 'dmpx1', 'procedencia' => 'Cliente',
                 'precio_costo' => 2500, 'precio_venta' => 3200,
                 'es_proveedor' => true, // lo que no se valida no se guarda
             ],

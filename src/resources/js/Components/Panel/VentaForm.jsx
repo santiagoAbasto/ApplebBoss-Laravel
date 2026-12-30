@@ -3,10 +3,12 @@ import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { route } from 'ziggy-js';
 import {
-  ArrowLeft, Banknote, CalendarCheck, CreditCard, Laptop, Package, Plus, QrCode, Repeat, Search,
-  ShoppingCart, Smartphone, Tablet, Trash2, X,
+  ArrowLeft, Banknote, CalendarCheck, CreditCard, Laptop, Package, Pencil, Plus, QrCode, Search,
+  ShoppingCart, Smartphone, Tablet, Trash2,
 } from 'lucide-react';
-import ModalPermutaComponent from '@/Components/ModalPermutaComponent';
+import ModalPermutaComponent, { TIPOS_PERMUTA, describirEquipo } from '@/Components/ModalPermutaComponent';
+import ModalUnidadProveedor from '@/Components/Panel/Ventas/ModalUnidadProveedor';
+import { coincide, detalleDeProducto, ordenarProductos, origenDe, procedenciaDePermuta } from '@/Components/Panel/Ventas/buscador';
 import CardPaymentFields from '@/Components/CardPaymentFields';
 import PremiumNotice from '@/Components/PremiumNotice';
 import SimpleEditor from '@/Components/Admin/SimpleEditor';
@@ -23,14 +25,6 @@ const TIPOS_PRODUCTO = [
   { value: 'producto_general', label: 'Producto general', icon: Package },
 ];
 
-// El servidor acepta permutas de estos tipos (VentaController@store)
-const TIPOS_PERMUTA = [
-  { value: 'celular', label: 'Celular' },
-  { value: 'computadora', label: 'Computadora' },
-  { value: 'producto_general', label: 'Producto general' },
-  { value: 'producto_apple', label: 'Producto Apple (iPad, AirPods, Apple Watch…)' },
-];
-
 // Los montos se guardan en Bs; la moneda solo dice cómo pagó el cliente
 const MONEDAS = [
   { value: 'BOB', label: 'Bolivianos' },
@@ -44,8 +38,21 @@ const METODOS_PAGO = [
 ];
 
 const etiquetaTipo = (tipo) => TIPOS_PRODUCTO.find((t) => t.value === tipo)?.label ?? 'Producto';
+const conPunto = (...partes) => partes.filter(Boolean).join(' · ');
+// El costo que el admin escribió para una unidad del proveedor, o null si va el del dólar de hoy
+const costoAMano = ({ costo }) => (costo === null || costo === undefined || String(costo).trim() === '' ? null : Number(costo));
+// Tipo de producto → su lista en `stocks`
+const LISTA = { celular: 'celulares', computadora: 'computadoras', producto_general: 'productosGenerales', producto_apple: 'productosApple' };
 
-export default function VentaForm({ celulares, computadoras, productosGenerales, reservasActivas = [], opcionesOrigen = {}, Layout, prefijo = 'admin' }) {
+/** «Inventario» (de la tienda) o «Proveedor»: con el mismo modelo, cambia el costo y de dónde sale el equipo. */
+function Origen({ producto }) {
+  return <Badge tone={producto?.es_proveedor ? 'amber' : 'emerald'}>{origenDe(producto)}</Badge>;
+}
+
+// El servidor recibe hasta 10 equipos en permuta por venta
+const MAX_PERMUTAS = 10;
+
+export default function VentaForm({ reservasActivas = [], opcionesOrigen = {}, formularioPermuta = {}, Layout, prefijo = 'admin' }) {
   const { data, setData } = useForm({
     nombre_cliente: '',
     telefono_cliente: '',
@@ -66,11 +73,13 @@ export default function VentaForm({ celulares, computadoras, productosGenerales,
 
   const [esPermuta, setEsPermuta] = useState(false);
   const [tipoPermuta, setTipoPermuta] = useState('');
-  const [modalAbierto, setModalAbierto] = useState(false);
-  const [productoEntregado, setProductoEntregado] = useState(null);
+  // Cada equipo recibido: { tipo, form (estado del formulario, para editarlo), datos (lo que viaja al servidor) }
+  const [permutas, setPermutas] = useState([]);
+  const [modalPermuta, setModalPermuta] = useState(null); // { tipo, indice } · indice null = equipo nuevo
   const [productoSeleccionado, setProductoSeleccionado] = useState({
-    tipo: '', codigo: '', cantidad: 1, descuento: 0, imei: '', imei_2: '', numero_serie: '', hay_mas: null, producto: null,
+    tipo: '', codigo: '', cantidad: 1, descuento: 0, imei: '', costo: null, producto: null,
   });
+  const [modalUnidad, setModalUnidad] = useState(false); // datos de una unidad del proveedor antes de agregarla
 
   const [stocks, setStocks] = useState({ celulares: [], computadoras: [], productosGenerales: [], productosApple: [] });
   const [errores, setErrores] = useState({});
@@ -82,15 +91,6 @@ export default function VentaForm({ celulares, computadoras, productosGenerales,
 
   const normalizarTexto = (valor) => String(valor ?? '').trim().toLowerCase();
   const normalizarIdentificador = (valor) => normalizarTexto(valor).replace(/[^a-z0-9]/g, '');
-
-  const camposBusquedaExacta = (producto) => [
-    producto.codigo,
-    producto.imei_1,
-    producto.imei_2,
-    producto.numero_serie,
-    producto.nombre,
-    producto.modelo,
-  ];
 
   const claveProducto = (producto) =>
     producto.codigo || producto.imei_1 || producto.imei_2 || producto.numero_serie || producto.nombre || producto.modelo || '';
@@ -116,32 +116,67 @@ export default function VentaForm({ celulares, computadoras, productosGenerales,
     });
   };
 
+  // El precio y el costo de una unidad del proveedor salen del dólar del momento: al elegirla se piden de nuevo
+  const refrescarElegido = async (tipo, id) => {
+    try {
+      const { data: fresco } = await axios.get(route('api.stock.producto', { tipo, id }));
+      setProductoSeleccionado((s) => (s.tipo === tipo && s.producto?.id === id ? { ...s, producto: { ...prepararProducto(fresco), tipo } } : s));
+    } catch (error) {
+      if (error.response?.status !== 404) return;
+      setProductoSeleccionado((s) => (s.tipo === tipo && s.producto?.id === id ? { ...s, producto: null } : s));
+      showNotice('Ya no está disponible', 'Lo vendieron o lo reservaron recién. Elige otra unidad.');
+    }
+  };
+
   const seleccionarProducto = (producto) => {
     const productoPreparado = prepararProducto(producto);
+    const tipo = productoPreparado.tipo || productoSeleccionado.tipo;
 
     setProductoSeleccionado({
-      tipo: productoPreparado.tipo || productoSeleccionado.tipo,
+      tipo,
       codigo: claveProducto(productoPreparado),
       cantidad: 1,
       descuento: 0,
       imei: productoPreparado.imei_1 || '',
-      imei_2: '', numero_serie: '', hay_mas: null,
+      costo: null,
       producto: productoPreparado,
     });
 
     setMostrarProductos(false);
+    refrescarElegido(tipo, productoPreparado.id);
   };
 
   useEffect(() => { fetchStock(); }, []);
-  useAutoRefreshCallback(fetchStock, 7000);
+  // Cada minuto con la pestaña a la vista: trae el stock y los precios de proveedor al dólar del momento
+  useAutoRefreshCallback(fetchStock, 60000);
 
-  const agregarItem = () => {
+  // Con el stock nuevo, el producto elegido y los del resumen muestran el precio de hoy
+  // (el servidor igual los vuelve a calcular al registrar la venta)
+  useEffect(() => {
+    const fresco = (tipo, id) => (stocks[LISTA[tipo]] ?? []).find((p) => p.id === id);
+    setProductoSeleccionado((s) => {
+      const f = s.producto && fresco(s.tipo, s.producto.id);
+      return f ? { ...s, producto: { ...prepararProducto(f), tipo: s.tipo } } : s;
+    });
+    setItems((lista) => lista.map((item) => {
+      const f = fresco(item.tipo, item.producto_id);
+      if (!f) return item;
+      const precioVenta = Number(f.precio_venta ?? 0);
+      return {
+        ...item,
+        precio_venta: precioVenta,
+        precio_invertido: (item.costo ?? Number(f.precio_costo ?? 0)) * item.cantidad,
+        subtotal: Math.max(0, precioVenta - item.descuento) * item.cantidad,
+      };
+    }));
+  }, [stocks]);
+
+  /** `unidad`: los datos que se cargaron en «Datos del equipo» (ModalUnidadProveedor) para una unidad del proveedor. */
+  const agregarItem = (unidad = null) => {
     const { tipo, producto, cantidad, descuento, imei, codigo } = productoSeleccionado;
-    // Un celular del proveedor no tiene IMEI ni código: se identifica por su id
-    const delProveedor = tipo === 'celular' && Boolean(producto?.es_proveedor);
+    // Una unidad del proveedor no tiene IMEI, serie ni código: se identifica por su id y sus datos se cargan al agregarla
+    const delProveedor = Boolean(producto?.es_proveedor) && ['celular', 'computadora', 'producto_apple'].includes(tipo);
     if (!producto || !tipo || cantidad <= 0 || (!codigo && !delProveedor)) return showNotice('Falta seleccionar un producto', 'Busca y elige un resultado antes de agregarlo.');
-    if (delProveedor && !/^\d{15}$/.test(imei)) return showNotice('Falta el IMEI', 'Este celular es del proveedor y viene sin IMEI: escribe los 15 números.');
-    if (delProveedor && productoSeleccionado.hay_mas === null) return showNotice('¿Quedan más unidades?', 'Indica si el proveedor tiene más unidades de este equipo.');
 
     if (cantidad > 1) return showNotice('Cantidad no disponible', 'Este inventario se vende una unidad por registro.');
 
@@ -149,7 +184,9 @@ export default function VentaForm({ celulares, computadoras, productosGenerales,
     if (yaExiste) return showNotice('Producto ya agregado', 'Ya está en el resumen de la venta.', 'info');
 
     const precioVenta = Number(producto.precio_venta ?? 0);
-    const precioCosto = Number(producto.precio_costo ?? 0);
+    const costoEditado = costoAMano(productoSeleccionado);
+    if (costoEditado !== null && !(costoEditado > 0)) return showNotice('Costo inválido', 'Escribe el costo en Bs, mayor a 0.');
+    const precioCosto = costoEditado ?? Number(producto.precio_costo ?? 0);
 
     if (!Number.isFinite(precioVenta) || precioVenta <= 0) {
       return showNotice('Precio de venta inválido', 'Revísalo en inventario antes de continuar.');
@@ -158,6 +195,9 @@ export default function VentaForm({ celulares, computadoras, productosGenerales,
     if (Number(descuento || 0) > precioVenta) {
       return showNotice('Descuento demasiado alto', 'El descuento no puede superar el precio de venta.');
     }
+
+    // Con el precio y el descuento en regla, se piden los datos de la unidad del proveedor
+    if (delProveedor && !unidad) return setModalUnidad(true);
 
     const subtotal = (precioVenta - Number(descuento || 0)) * cantidad;
     const precio_invertido = precioCosto * cantidad;
@@ -171,12 +211,13 @@ export default function VentaForm({ celulares, computadoras, productosGenerales,
       descuento: Number(descuento || 0),
       subtotal,
       nombre: producto.nombre || producto.modelo || '---',
-      imei: tipo === 'celular' ? imei : null,
-      ...(delProveedor ? { imei_2: productoSeleccionado.imei_2 || null, numero_serie: productoSeleccionado.numero_serie || null, hay_mas: productoSeleccionado.hay_mas } : {}),
+      imei: tipo === 'celular' ? (unidad?.datos.imei ?? imei) : null,
+      costo: costoEditado,
+      ...(delProveedor ? unidad.datos : {}),
       detalles: producto,
     }]);
 
-    setProductoSeleccionado({ tipo, codigo: '', cantidad: 1, descuento: 0, imei: '', imei_2: '', numero_serie: '', hay_mas: null, producto: null });
+    setProductoSeleccionado({ tipo, codigo: '', cantidad: 1, descuento: 0, imei: '', costo: null, producto: null });
     showNotice('Producto agregado', 'Ya forma parte de esta venta.', 'success');
     fetchStock();
   };
@@ -184,13 +225,35 @@ export default function VentaForm({ celulares, computadoras, productosGenerales,
   const quitarItem = (index) => setItems(items.filter((_, i) => i !== index));
 
   const subtotalItems = items.reduce((total, item) => total + ((item.precio_venta - item.descuento) * item.cantidad), 0);
-  const valorPermuta = esPermuta && productoEntregado ? Number(productoEntregado.precio_costo || 0) : 0;
+  const valorPermuta = esPermuta ? permutas.reduce((total, p) => total + Number(p.datos.precio_costo || 0), 0) : 0;
   const calcularTotal = () => subtotalItems - valorPermuta - Number(form.descuento || 0);
   const montoReserva = Number(reservaSeleccionada?.monto_reserva || 0);
   const totalACobrar = Math.max(0, calcularTotal() - montoReserva);
   // Solo para mostrar: el servidor guarda su propia tasa al registrar
   const totalEnDolares = data.moneda === 'USD' && dolar?.cobro ? totalACobrar / dolar.cobro : null;
   const mensajesErrores = Object.values(errores || {}).flat();
+
+  // Los errores del servidor vienen como "permutas.1.imei_1": cada equipo muestra los suyos en su formulario
+  const prefijoPermuta = (i) => `permutas.${i}.`;
+  const erroresDePermuta = (i) => Object.fromEntries(Object.entries(errores)
+    .filter(([clave]) => clave.startsWith(prefijoPermuta(i)))
+    .map(([clave, mensajes]) => [clave.slice(prefijoPermuta(i).length), [].concat(mensajes)[0]]));
+  const sinErroresDePermuta = (soloIndice = null) => setErrores((e) => Object.fromEntries(Object.entries(e)
+    .filter(([clave]) => !clave.startsWith(soloIndice === null ? 'permutas.' : prefijoPermuta(soloIndice)))));
+
+  // La procedencia que se propuso al abrir el formulario: si nadie la cambió, al registrar se vuelve a armar con el cliente de ese momento
+  const guardarPermuta = (equipo) => {
+    const { indice, procedencia } = modalPermuta;
+    const conAuto = { ...equipo, procedenciaAuto: indice === null ? procedencia : permutas[indice]?.procedenciaAuto };
+    setPermutas((lista) => (indice === null ? [...lista, conAuto] : lista.map((p, i) => (i === indice ? conAuto : p))));
+    if (indice !== null) sinErroresDePermuta(indice);
+    setModalPermuta(null);
+  };
+
+  const quitarPermuta = (indice) => {
+    setPermutas((lista) => lista.filter((_, i) => i !== indice));
+    sinErroresDePermuta(); // las posiciones cambian: los errores viejos ya no corresponden
+  };
 
   const productoDesdeReserva = (item) =>
     item.celular || item.computadora || item.producto_apple || item.producto_general || {};
@@ -247,26 +310,15 @@ export default function VentaForm({ celulares, computadoras, productosGenerales,
       return;
     }
 
-    let fuente = [];
-    if (productoSeleccionado.tipo === 'celular') fuente = stocks.celulares;
-    if (productoSeleccionado.tipo === 'computadora') fuente = stocks.computadoras;
-    if (productoSeleccionado.tipo === 'producto_general') fuente = stocks.productosGenerales;
-    if (productoSeleccionado.tipo === 'producto_apple') fuente = stocks.productosApple;
-
     const identificador = normalizarIdentificador(texto);
-    const resultados = fuente.filter((p) =>
-      camposBusquedaExacta(p).some((campo) => {
-        const campoNormalizado = normalizarTexto(campo);
-        return campoNormalizado.includes(term)
-          || (identificador.length > 0 && normalizarIdentificador(campo).includes(identificador));
-      }),
-    ).map((p) => ({
-      ...prepararProducto(p),
-      tipo: productoSeleccionado.tipo,
-    }));
+    // Mismo modelo junto y de menor a mayor capacidad, para comparar precios de un vistazo
+    const resultados = (stocks[LISTA[productoSeleccionado.tipo]] ?? [])
+      .filter((p) => coincide(p, texto))
+      .sort(ordenarProductos)
+      .map((p) => ({ ...prepararProducto(p), tipo: productoSeleccionado.tipo }));
 
     if (resultados.length > 0) {
-      setSugerenciasProductos(resultados.slice(0, 10));
+      setSugerenciasProductos(resultados.slice(0, 40));
       setMostrarProductos(true);
       return;
     }
@@ -295,14 +347,16 @@ export default function VentaForm({ celulares, computadoras, productosGenerales,
   const registrarVenta = async () => {
     if (enviando) return;
     if (items.length === 0) return showNotice('La venta está vacía', 'Agrega al menos un producto para continuar.');
-    if (esPermuta && !productoEntregado) return showNotice('Falta el equipo de permuta', 'Registra el equipo que entrega el cliente o desactiva la permuta.');
+    if (esPermuta && permutas.length === 0) return showNotice('Falta el equipo de permuta', 'Agrega el equipo que entrega el cliente o desactiva la permuta.');
 
     const payload = {
       ...form,
       items,
       es_permuta: esPermuta,
-      tipo_permuta: esPermuta ? tipoPermuta : null,
-      producto_entregado: productoEntregado,
+      permutas: esPermuta ? permutas.map(({ tipo, datos, procedenciaAuto }) => ({
+        tipo,
+        datos: datos.procedencia === procedenciaAuto ? { ...datos, procedencia: procedenciaDePermuta(form) } : datos,
+      })) : [],
       reserva_id: reservaSeleccionada?.id || form.reserva_id || null,
     };
 
@@ -317,7 +371,11 @@ export default function VentaForm({ celulares, computadoras, productosGenerales,
       if (error.response?.status === 422) {
         const validationErrors = error.response.data.errors || {};
         setErrores(validationErrors);
-        showNotice('Revisa los datos', 'Hay campos por corregir en el resumen.');
+        // Abre el formulario del primer equipo de la permuta con datos por corregir
+        const conError = Object.keys(validationErrors).find((clave) => clave.startsWith('permutas.'));
+        const indice = conError ? Number(conError.split('.')[1]) : -1;
+        if (permutas[indice]) setModalPermuta({ tipo: permutas[indice].tipo, indice });
+        showNotice('Revisa los datos', conError ? 'Hay datos por corregir en un equipo de la permuta.' : 'Hay campos por corregir en el resumen.');
       } else {
         console.error('Error al registrar venta:', error);
         showNotice('No se pudo registrar la venta', 'Inténtalo de nuevo en unos segundos.');
@@ -463,7 +521,7 @@ export default function VentaForm({ celulares, computadoras, productosGenerales,
             </StepCard>
 
             {/* Paso 2 */}
-            <StepCard step={2} title="Productos" subtitle="Elige el tipo y busca por código, IMEI, serie o nombre.">
+            <StepCard step={2} title="Productos" subtitle="Elige el tipo y busca por modelo, capacidad, color, IMEI o código: «18 pro max 256 plata».">
               <Segmented
                 options={TIPOS_PRODUCTO}
                 value={productoSeleccionado.tipo}
@@ -479,7 +537,7 @@ export default function VentaForm({ celulares, computadoras, productosGenerales,
                 <Input
                   className="pl-10"
                   disabled={!productoSeleccionado.tipo}
-                  placeholder={productoSeleccionado.tipo ? `Buscar ${etiquetaTipo(productoSeleccionado.tipo).toLowerCase()} por código, IMEI, serie o nombre` : 'Primero elige el tipo de producto'}
+                  placeholder={productoSeleccionado.tipo ? `Buscar ${etiquetaTipo(productoSeleccionado.tipo).toLowerCase()} por modelo, capacidad, color, IMEI o código` : 'Primero elige el tipo de producto'}
                   value={productoSeleccionado.codigo}
                   onChange={(e) => {
                     const v = e.target.value;
@@ -496,8 +554,11 @@ export default function VentaForm({ celulares, computadoras, productosGenerales,
                         <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => seleccionarProducto(p)}
                           className="flex w-full items-center justify-between gap-3 border-b border-slate-100 px-4 py-2.5 text-left last:border-b-0 hover:bg-slate-50">
                           <span className="min-w-0">
-                            <span className="block truncate font-semibold text-slate-900">{p.nombre || p.modelo}</span>
-                            <span className="block truncate text-xs text-slate-500">{etiquetaTipo(p.tipo)} · {p.codigo || p.imei_1 || p.numero_serie}</span>
+                            <span className="flex min-w-0 items-center gap-2">
+                              <span className="truncate font-semibold text-slate-900">{p.nombre || p.modelo}</span>
+                              <Origen producto={p} />
+                            </span>
+                            <span className="block truncate text-xs text-slate-500">{conPunto(...detalleDeProducto(p, p.tipo), p.codigo || p.imei_1 || p.numero_serie)}</span>
                           </span>
                           <span className="shrink-0 text-sm font-bold tabular-nums text-slate-900">{bsFmt(p.precio_venta)}</span>
                         </button>
@@ -513,12 +574,21 @@ export default function VentaForm({ celulares, computadoras, productosGenerales,
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[color:var(--ab-acento)]">Producto elegido</p>
-                      <p className="mt-1 truncate text-base font-bold text-slate-900">{productoActual.modelo || productoActual.nombre}</p>
+                      <p className="mt-1 flex min-w-0 items-center gap-2">
+                        <span className="truncate text-base font-bold text-slate-900">{productoActual.modelo || productoActual.nombre}</span>
+                        <Origen producto={productoActual} />
+                      </p>
                       <p className="text-xs text-slate-500">
-                        {etiquetaTipo(productoSeleccionado.tipo)} · {productoActual.codigo || productoActual.imei_1 || productoActual.numero_serie || 'sin código'} · stock {productoActual.stock ?? 1}
+                        {conPunto(...detalleDeProducto(productoActual, productoSeleccionado.tipo), productoActual.codigo || productoActual.imei_1 || productoActual.numero_serie || 'sin código', `stock ${productoActual.stock ?? 1}`)}
                       </p>
                     </div>
-                    <p className="text-xl font-extrabold text-slate-900">{bsFmt(productoActual.precio_venta)}</p>
+                    <div className="text-right">
+                      <p className="text-xl font-extrabold text-slate-900">{bsFmt(productoActual.precio_venta)}</p>
+                      {prefijo === 'admin' && (
+                        <p className="text-xs text-slate-500">Costo {bsFmt(costoAMano(productoSeleccionado) ?? productoActual.precio_costo)} · ganancia {bsFmt(productoActual.precio_venta - (costoAMano(productoSeleccionado) ?? productoActual.precio_costo))}</p>
+                      )}
+                      {productoActual.es_proveedor && <p className="text-xs text-slate-500">Al dólar de hoy: se actualiza solo.</p>}
+                    </div>
                   </div>
 
                   <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
@@ -526,40 +596,41 @@ export default function VentaForm({ celulares, computadoras, productosGenerales,
                       <Input type="number" min={0} value={productoSeleccionado.descuento}
                         onChange={(e) => setProductoSeleccionado({ ...productoSeleccionado, descuento: Number(e.target.value) })} />
                     </Field>
-                    {productoSeleccionado.tipo === 'celular' ? (
+                    {productoActual.es_proveedor && ['celular', 'computadora', 'producto_apple'].includes(productoSeleccionado.tipo) ? (
+                      <p className="self-center text-xs text-amber-800">Es del proveedor: al agregarlo se abre «Datos del equipo» para cargar {productoSeleccionado.tipo === 'celular' ? 'IMEI, serie, SIM, batería y lo demás' : 'su número de serie'}.</p>
+                    ) : productoSeleccionado.tipo === 'celular' ? (
                       <Field label="IMEI">
                         <Input placeholder="IMEI" value={productoSeleccionado.imei}
                           onChange={(e) => setProductoSeleccionado({ ...productoSeleccionado, imei: e.target.value })} />
                       </Field>
                     ) : <div className="hidden sm:block" />}
-                    <Button variant="primary" className="h-11 px-5" onClick={agregarItem}>
+                    <Button variant="primary" className="h-11 px-5" onClick={() => agregarItem()}>
                       <Plus className="h-4 w-4" /> Agregar a la venta
                     </Button>
                   </div>
 
-                  {productoSeleccionado.tipo === 'celular' && productoActual.es_proveedor && (
-                    <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-                      <p className="font-semibold">Este celular es del proveedor y viene sin IMEI.</p>
-                      <p className="mt-0.5 text-xs">Escribe arriba el IMEI del equipo que entregas; el IMEI 2 y la serie son opcionales.</p>
-                      <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                        <Field label="IMEI 2">
-                          <Input inputMode="numeric" maxLength={15} value={productoSeleccionado.imei_2}
-                            onChange={(e) => setProductoSeleccionado({ ...productoSeleccionado, imei_2: e.target.value.replace(/\D/g, '') })} />
+                  {prefijo === 'admin' && productoActual.es_proveedor && (() => {
+                    const costo = costoAMano(productoSeleccionado) ?? Number(productoActual.precio_costo || 0);
+                    const ganancia = Number(productoActual.precio_venta || 0) - Number(productoSeleccionado.descuento || 0) - costo;
+                    return (
+                      <div className="mt-4 grid gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-[minmax(0,14rem)_1fr] sm:items-end">
+                        <Field label="Costo de este equipo (Bs)"
+                          hint={productoSeleccionado.costo === null ? 'Viene al dólar de hoy. Cámbialo si lo conseguiste de otro lado.' : 'Puesto a mano: la ganancia de la venta sale con este costo.'}>
+                          <Input type="number" min={0} step="0.01"
+                            value={productoSeleccionado.costo ?? Math.round(Number(productoActual.precio_costo || 0) * 100) / 100}
+                            onChange={(e) => setProductoSeleccionado({ ...productoSeleccionado, costo: e.target.value })} />
                         </Field>
-                        <Field label="Número de serie">
-                          <Input maxLength={100} value={productoSeleccionado.numero_serie}
-                            onChange={(e) => setProductoSeleccionado({ ...productoSeleccionado, numero_serie: e.target.value })} />
-                        </Field>
+                        <p className={`text-sm font-semibold ${ganancia < 0 ? 'text-rose-700' : 'text-emerald-700'}`}>
+                          {ganancia < 0 ? `Con este costo se pierden ${bsFmt(-ganancia)}: revisa el costo o el descuento.` : `Ganancia: ${bsFmt(ganancia)}`}
+                          {productoSeleccionado.costo !== null && (
+                            <button type="button" className="ml-3 text-xs font-medium text-slate-500 underline"
+                              onClick={() => setProductoSeleccionado({ ...productoSeleccionado, costo: null })}>Volver al del dólar de hoy</button>
+                          )}
+                        </p>
                       </div>
-                      <Field label="¿El proveedor tiene más unidades de este equipo?"
-                        hint={productoSeleccionado.hay_mas === null ? 'Sí: la ficha sigue en la web. No: era la última y la ficha se oculta al vender.'
-                          : productoSeleccionado.hay_mas ? 'La ficha sigue en la web para las otras unidades.' : 'Era la última: al registrar la venta, la ficha se oculta de la web.'}>
-                        <Segmented cols="grid-cols-2" ariaLabel="¿Hay más unidades?" value={productoSeleccionado.hay_mas}
-                          options={[{ value: true, label: 'Sí, hay más' }, { value: false, label: 'No, es la última' }]}
-                          onChange={(v) => setProductoSeleccionado({ ...productoSeleccionado, hay_mas: v })} />
-                      </Field>
-                    </div>
-                  )}
+                    );
+                  })()}
+
                 </div>
               )}
 
@@ -578,7 +649,7 @@ export default function VentaForm({ celulares, computadoras, productosGenerales,
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-semibold text-slate-900">{item.nombre}</p>
                           <p className="text-xs text-slate-500">
-                            {etiquetaTipo(item.tipo)}{item.imei ? ` · IMEI ${item.imei}` : ''}{item.hay_mas === false ? ' · última unidad: sale de la web' : ''} · {bsFmt(item.precio_venta)}
+                            {conPunto(etiquetaTipo(item.tipo), ...detalleDeProducto({ ...item.detalles, color: item.color || item.detalles?.color }, item.tipo), item.imei && `IMEI ${item.imei}`, item.numero_serie && `Serie ${item.numero_serie}`, item.hay_mas === false && 'última unidad: sale de la web')} · {bsFmt(item.precio_venta)}
                             {item.descuento > 0 && <span className="text-rose-600"> − {bsFmt(item.descuento)}</span>}
                           </p>
                         </div>
@@ -595,38 +666,52 @@ export default function VentaForm({ celulares, computadoras, productosGenerales,
             </StepCard>
 
             {/* Paso 3 */}
-            <StepCard step={3} title="Permuta (opcional)" subtitle="Actívala si el cliente entrega un equipo como parte de pago."
+            <StepCard step={3} title="Permuta (opcional)" subtitle="Actívala si el cliente entrega uno o más equipos como parte de pago."
               actions={<Switch checked={esPermuta} onChange={setEsPermuta} label="Venta con permuta" />}>
               {!esPermuta ? (
                 <p className="text-[13px] text-slate-500">Sin permuta: el cliente paga el total.</p>
               ) : (
                 <div className="space-y-4">
+                  {permutas.length > 0 && (
+                    <ul className="space-y-2">
+                      {permutas.map((p, i) => {
+                        const { nombre, detalle } = describirEquipo(p.tipo, p.datos);
+                        const conError = Object.keys(errores).some((clave) => clave.startsWith(prefijoPermuta(i)));
+                        return (
+                          <li key={i} className={`flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3 ${conError ? 'border-red-200 bg-red-50' : 'border-emerald-200 bg-emerald-50'}`}>
+                            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white text-xs font-bold text-slate-500">{i + 1}</span>
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-sm font-bold text-slate-900">{nombre}</p>
+                              <p className="truncate text-xs text-slate-600">{conPunto(etiquetaTipo(p.tipo), detalle)}</p>
+                              <p className={`text-xs font-semibold ${conError ? 'text-red-700' : 'text-emerald-800'}`}>
+                                {conError ? 'Revisa los datos de este equipo.' : `Se le reconoce ${bsFmt(p.datos.precio_costo)}: se descuenta del total`}
+                              </p>
+                            </div>
+                            <Button className="h-9 px-3" onClick={() => setModalPermuta({ tipo: p.tipo, indice: i })}>
+                              <Pencil className="h-4 w-4" /> Editar
+                            </Button>
+                            <Button variant="danger" className="h-9 px-3" onClick={() => quitarPermuta(i)} aria-label={`Quitar ${nombre}`}>
+                              <Trash2 className="h-4 w-4" /> Quitar
+                            </Button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+
                   <div className="grid gap-3 md:grid-cols-[1fr_auto] md:items-end">
-                    <Field label="¿Qué entrega el cliente?">
-                      <Select value={tipoPermuta} onChange={(e) => { setTipoPermuta(e.target.value); setProductoEntregado(null); }}>
+                    <Field label={permutas.length ? '¿Entrega otro equipo?' : '¿Qué entrega el cliente?'}
+                      hint={permutas.length >= MAX_PERMUTAS ? `Se pueden recibir hasta ${MAX_PERMUTAS} equipos por venta.` : 'Celular, computadora, producto Apple o producto general: se carga con el mismo formulario del inventario.'}>
+                      <Select value={tipoPermuta} onChange={(e) => setTipoPermuta(e.target.value)}>
                         <option value="">Elige el tipo</option>
                         {TIPOS_PERMUTA.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
                       </Select>
                     </Field>
-                    <Button variant="primary" className="h-11 px-5" disabled={!tipoPermuta} onClick={() => setModalAbierto(true)}>
-                      <Repeat className="h-4 w-4" /> {productoEntregado ? 'Cambiar datos' : 'Registrar equipo'}
+                    <Button variant="primary" className="h-11 px-5" disabled={!tipoPermuta || permutas.length >= MAX_PERMUTAS}
+                      onClick={() => setModalPermuta({ tipo: tipoPermuta, indice: null, procedencia: procedenciaDePermuta(form) })}>
+                      <Plus className="h-4 w-4" /> Agregar equipo
                     </Button>
                   </div>
-
-                  {productoEntregado && (
-                    <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-bold text-emerald-900">
-                          {productoEntregado.modelo || productoEntregado.nombre || 'Equipo entregado'}
-                        </p>
-                        <p className="text-xs text-emerald-800">Se descuenta {bsFmt(productoEntregado.precio_costo)} del total</p>
-                      </div>
-                      <button type="button" onClick={() => setProductoEntregado(null)} aria-label="Quitar equipo de permuta"
-                        className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-emerald-700 hover:bg-emerald-100">
-                        <X className="h-4 w-4" />
-                      </button>
-                    </div>
-                  )}
                 </div>
               )}
             </StepCard>
@@ -657,7 +742,7 @@ export default function VentaForm({ celulares, computadoras, productosGenerales,
                 <dl className="space-y-1.5 border-t border-slate-100 pt-4 text-sm">
                   <div className="flex justify-between gap-3"><dt className="text-slate-500">Subtotal</dt><dd className="font-semibold tabular-nums text-slate-900">{bsFmt(subtotalItems)}</dd></div>
                   {valorPermuta > 0 && (
-                    <div className="flex justify-between gap-3"><dt className="text-slate-500">Permuta</dt><dd className="font-semibold tabular-nums text-rose-600">−{bsFmt(valorPermuta)}</dd></div>
+                    <div className="flex justify-between gap-3"><dt className="text-slate-500">Permuta{permutas.length > 1 ? ` (${permutas.length} equipos)` : ''}</dt><dd className="font-semibold tabular-nums text-rose-600">−{bsFmt(valorPermuta)}</dd></div>
                   )}
                   {montoReserva > 0 && (
                     <div className="flex justify-between gap-3"><dt className="text-slate-500">Abono de la reserva</dt><dd className="font-semibold tabular-nums text-rose-600">−{bsFmt(montoReserva)}</dd></div>
@@ -706,15 +791,26 @@ export default function VentaForm({ celulares, computadoras, productosGenerales,
         </div>
       </div>
 
-      <ModalPermutaComponent
-        show={modalAbierto}
-        tipo={tipoPermuta}
-        onClose={() => setModalAbierto(false)}
-        onGuardar={(producto) => {
-          setProductoEntregado(producto);
-          setModalAbierto(false);
-        }}
-      />
+      {modalUnidad && productoActual && (
+        <ModalUnidadProveedor tipo={productoSeleccionado.tipo} producto={productoActual}
+          onClose={() => setModalUnidad(false)}
+          onGuardar={(unidad) => { setModalUnidad(false); agregarItem(unidad); }} />
+      )}
+
+      {modalPermuta && (
+        <ModalPermutaComponent
+          key={`${modalPermuta.tipo}-${modalPermuta.indice ?? 'nuevo'}`}
+          tipo={modalPermuta.tipo}
+          inicial={modalPermuta.indice === null ? null : permutas[modalPermuta.indice]}
+          procedencia={modalPermuta.procedencia}
+          errores={modalPermuta.indice === null ? {} : erroresDePermuta(modalPermuta.indice)}
+          marcas={formularioPermuta.marcas}
+          sugerencias={formularioPermuta.sugerencias?.[modalPermuta.tipo]}
+          revisarCodigo={prefijo === 'admin'}
+          onClose={() => setModalPermuta(null)}
+          onGuardar={guardarPermuta}
+        />
+      )}
     </Layout>
   );
 }

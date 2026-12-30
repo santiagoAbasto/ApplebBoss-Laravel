@@ -9,11 +9,32 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 /**
  * Productos «de proveedor» (consignación): no son nuestro capital. El costo y el margen van EN DÓLARES; el precio
  * y el costo en Bs se calculan al vuelo con el dólar paralelo (lo que cuesta comprar un dólar: el número que muestra
- * dolarbluebolivia.click), así el margen (p. ej. 60 USD) no se mueve si sube el dólar. En los productos propios (es_proveedor=false) no cambia nada: devuelve lo que está guardado en Bs.
+ * dolarbluebolivia.click), así el margen (p. ej. 60 USD) no se mueve si sube el dólar. Un producto propio (es_proveedor=false)
+ * va igual SOLO si se cargó en dólares (costo_usd y margen_usd, ver enDolares()); si no, devuelve lo que está guardado en Bs.
  * Cada modelo que lo usa define `const TIPO_INVENTARIO` (celular, computadora, producto_apple, producto_general).
  */
 trait ProductoDeProveedor
 {
+    /**
+     * ¿Su precio sigue al dólar? Los de proveedor con costo en USD, y los propios cargados en dólares (costo y margen en
+     * USD). Uno propio con costo_usd pero sin margen sigue en Bs, como siempre.
+     */
+    public function enDolares(): bool
+    {
+        return $this->costo_usd !== null && ($this->es_proveedor || $this->margen_usd !== null);
+    }
+
+    /** Bs por dólar para este producto, o null si va con lo guardado en Bs. Uno propio sin tasa queda en su foto en Bs, nunca en 0. */
+    private function tasaDelPrecio(): ?float
+    {
+        if (! $this->enDolares()) {
+            return null;
+        }
+        $tasa = TipoDeCambio::bobPorDolar();
+
+        return $tasa > 0 || $this->es_proveedor ? $tasa : null;
+    }
+
     /** Nombre del equipo, para afinar el margen por subtipo (Apple Watch, AirPods). */
     public function nombreParaMargen(): string
     {
@@ -34,15 +55,15 @@ trait ProductoDeProveedor
      */
     public const PASO_PRECIO_BS = 50;
 
-    /** Precio de venta en Bs. Proveedor: (costo + margen) USD × paralelo. Propio: lo guardado. */
+    /** Precio de venta en Bs. En dólares: (costo + margen) USD × paralelo. En Bs: lo guardado. */
     protected function precioVenta(): Attribute
     {
         return Attribute::make(
             get: function ($value) {
-                if (! $this->es_proveedor || $this->costo_usd === null) {
+                if (($tasa = $this->tasaDelPrecio()) === null) {
                     return $value === null ? null : (float) $value;
                 }
-                $bs = ((float) $this->costo_usd + $this->margenVigenteUsd()) * TipoDeCambio::bobPorDolar();
+                $bs = ((float) $this->costo_usd + $this->margenVigenteUsd()) * $tasa;
 
                 return $this->margen_usd !== null
                     ? round($bs / self::PASO_PRECIO_BS) * self::PASO_PRECIO_BS
@@ -79,12 +100,12 @@ trait ProductoDeProveedor
         return $precio < $actual ? $precio : null;
     }
 
-    /** Costo en Bs (lo que le pagamos al proveedor al vender). Proveedor: costo USD × paralelo. Propio: lo guardado. */
+    /** Costo en Bs (lo que le pagamos al proveedor, o lo que nos costó). En dólares: costo USD × paralelo. En Bs: lo guardado. */
     protected function precioCosto(): Attribute
     {
         return Attribute::make(
-            get: fn ($value) => $this->es_proveedor && $this->costo_usd !== null
-                ? round((float) $this->costo_usd * TipoDeCambio::bobPorDolar(), 2)
+            get: fn ($value) => ($tasa = $this->tasaDelPrecio()) !== null
+                ? round((float) $this->costo_usd * $tasa, 2)
                 : ($value === null ? null : (float) $value),
         );
     }

@@ -164,7 +164,7 @@ class CobroQrTest extends TestCase
         $this->assertSame(Pedido::PAGADO, $pedido->fresh()->estado);
         $this->assertSame(1, $pedido->eventos()->where('titulo', 'Pago confirmado')->count());
         $this->assertTrue(collect(app(\Illuminate\Console\Scheduling\Schedule::class)->events())
-            ->contains(fn ($e) => str_contains($e->command, 'pagos:revisar-qr') && $e->expression === '* * * * *'));
+            ->contains(fn ($e) => str_contains($e->command ?? $e->description, 'pagos:revisar-qr') && $e->expression === '* * * * *'));
     }
 
     public function test_un_pedido_vencido_pero_pagado_no_se_cancela(): void

@@ -1,7 +1,17 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { route } from 'ziggy-js';
-import { MailWarning, Package, ShoppingBag, Star } from 'lucide-react';
+import { Gift, LogOut, MailWarning, Package, Repeat, Search, ShoppingBag, Smartphone, Sparkles, Star, Wrench } from 'lucide-react';
 import StoreLayout, { StoreContainer, money } from '@/Layouts/StoreLayout';
+import TarjetaOferta from '@/Components/Store/TarjetaOferta';
+
+// Lo que la web le resuelve sin escribirle a nadie: así se acostumbra a comprar y consultar por acá.
+const ATAJOS = [
+    { href: '/catalogo', icon: Smartphone, titulo: 'Ver el catálogo', texto: 'Precios al día y stock real' },
+    { href: '/seminuevos', icon: Sparkles, titulo: 'Seminuevos', texto: 'Revisados y con garantía' },
+    { href: '/trade-in', icon: Repeat, titulo: 'Cotiza tu equipo', texto: 'Déjalo como parte de pago' },
+    { href: '/servicio-tecnico', icon: Wrench, titulo: 'Servicio técnico', texto: 'Pide tu diagnóstico' },
+    { href: '/seguimiento', icon: Search, titulo: 'Seguir un pedido', texto: 'Con el código de tu compra' },
+];
 
 const TONO = {
     pendiente_pago:   { fondo: '#fef3c7', texto: '#92400e' },
@@ -17,17 +27,28 @@ const fecha = (iso) => (iso
     ? new Date(iso).toLocaleDateString('es-BO', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/La_Paz' })
     : '');
 
-function MiCuenta({ pedidos, perfil }) {
+function MiCuenta({ pedidos, perfil, promos = [] }) {
     const filas = pedidos?.data ?? [];
+    const { tienda } = usePage().props;
 
     return (
         <>
             <Head title="Mi cuenta" />
             <StoreContainer className="py-8 md:py-12">
-                <h1 className="text-2xl font-black md:text-3xl" style={{ color: 'var(--text-primary)' }}>
-                    Hola, {perfil.nombre.split(' ')[0]}
-                </h1>
-                <p className="mt-1.5 text-sm" style={{ color: 'var(--text-secondary)' }}>{perfil.email}</p>
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div className="min-w-0">
+                        <h1 className="text-2xl font-black md:text-3xl" style={{ color: 'var(--text-primary)' }}>
+                            Hola, {perfil.nombre.split(' ')[0]}
+                        </h1>
+                        <p className="mt-1.5 truncate text-sm" style={{ color: 'var(--text-secondary)' }}>{perfil.email}</p>
+                    </div>
+                    {/* Cierra solo la sesión de la tienda: la del panel, si la hay, sigue abierta */}
+                    <Link href={route('cuenta.salir')} method="post" as="button"
+                        className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition-colors hover:bg-black/[0.04]"
+                        style={{ color: 'var(--text-primary)', borderColor: 'var(--border-light)' }}>
+                        <LogOut className="h-4 w-4" /> Cerrar sesión
+                    </Link>
+                </div>
 
                 {!perfil.verificado && (
                     <p className="mt-5 flex items-start gap-2.5 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">
@@ -35,6 +56,33 @@ function MiCuenta({ pedidos, perfil }) {
                         Te mandamos un correo para confirmar tu dirección. Confírmala para no perderte los avisos de tus pedidos.
                     </p>
                 )}
+
+                {promos.length > 0 && (
+                    <section className="mt-9" aria-labelledby="ofertas">
+                        <h2 id="ofertas" className="mb-4 flex items-center gap-2 text-lg font-black" style={{ color: 'var(--text-primary)' }}>
+                            <Gift className="h-5 w-5" style={{ color: 'var(--ab-navy)' }} /> Ofertas para ti
+                        </h2>
+                        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                            {promos.map((p) => <TarjetaOferta key={p.id} promo={p} whatsappNumero={tienda?.whatsapp_numero} />)}
+                        </div>
+                    </section>
+                )}
+
+                <section className="mt-9" aria-labelledby="atajos">
+                    <h2 id="atajos" className="mb-4 text-lg font-black" style={{ color: 'var(--text-primary)' }}>Todo desde la web</h2>
+                    <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+                        {ATAJOS.map(({ href, icon: Icono, titulo, texto }) => (
+                            <Link key={href} href={href} className="group rounded-2xl border p-4 transition-shadow hover:shadow-md"
+                                style={{ borderColor: 'var(--border-light)' }}>
+                                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl" style={{ background: 'rgba(1,20,70,0.07)' }}>
+                                    <Icono className="h-5 w-5" style={{ color: 'var(--ab-navy)' }} />
+                                </span>
+                                <p className="mt-3 text-sm font-black" style={{ color: 'var(--text-primary)' }}>{titulo}</p>
+                                <p className="mt-0.5 text-xs" style={{ color: 'var(--text-muted)' }}>{texto}</p>
+                            </Link>
+                        ))}
+                    </div>
+                </section>
 
                 <h2 className="mt-9 mb-4 text-lg font-black" style={{ color: 'var(--text-primary)' }}>Mis pedidos</h2>
 

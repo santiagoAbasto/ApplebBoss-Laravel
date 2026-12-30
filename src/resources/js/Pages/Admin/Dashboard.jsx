@@ -403,9 +403,14 @@ export default function Dashboard({
                 </motion.div>
 
                 <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-4">
-                  <Kpi icon={CircleDollarSign} label="Total vendido" hint="Precio final pagado" value={fmtBs(resumen_total?.total_ventas)} />
-                  <Kpi icon={ganancia < 0 ? TrendingDown : TrendingUp} label="Ganancia neta" hint="Antes de egresos" value={fmtResultado(ganancia)} tone={ganancia < 0 ? 'negative' : 'positive'} />
-                  <Kpi icon={Wallet} label="Inversión" hint="Costo + permutas" value={fmtBs(safeNum(resumen_total?.total_costo) + safeNum(resumen_total?.total_permuta))} tone="lila" />
+                  {/* Total vendido − inversión = ganancia neta. La permuta es parte del pago, no un costo. */}
+                  <Kpi icon={CircleDollarSign} label="Total vendido"
+                    hint={safeNum(resumen_total?.total_permuta) > 0 ? `Incluye ${fmtBs(resumen_total.total_permuta)} en equipos recibidos` : 'Lo que pagaron los clientes'}
+                    value={fmtBs(resumen_total?.total_vendido ?? resumen_total?.total_ventas)} />
+                  <Kpi icon={ganancia < 0 ? TrendingDown : TrendingUp} label="Ganancia neta"
+                    hint={`Ventas ${fmtBs(safeNum(resumen_total?.ganancia_productos) + safeNum(resumen_total?.ganancia_productos_generales))} + servicio técnico ${fmtBs(resumen_total?.ganancia_servicios)}`}
+                    value={fmtResultado(ganancia)} tone={ganancia < 0 ? 'negative' : 'positive'} />
+                  <Kpi icon={Wallet} label="Inversión" hint="Costo de lo vendido" value={fmtBs(resumen_total?.total_costo)} tone="lila" />
                   <Kpi icon={BadgePercent} label="Descuentos" hint="Total descontado" value={fmtBs(resumen_total?.total_descuento)} tone="negative" />
                 </div>
               </motion.div>

@@ -77,6 +77,6 @@ class BienvenidaYResenaTest extends TestCase
         Mail::assertQueued(PedirResena::class, 1);
 
         $this->assertTrue(collect(app(\Illuminate\Console\Scheduling\Schedule::class)->events())
-            ->contains(fn ($e) => str_contains($e->command, 'resenas:pedir')));
+            ->contains(fn ($e) => str_contains((string) $e->command, 'resenas:pedir')));
     }
 }

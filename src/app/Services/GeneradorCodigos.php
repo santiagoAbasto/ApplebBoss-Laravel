@@ -22,6 +22,11 @@ class GeneradorCodigos
         return self::previsualizar('reservas', 'AT-R', 3);
     }
 
+    public static function crearCreditoConCodigo(callable $callback): mixed
+    {
+        return self::crearConCodigo('creditos', 'AT-C', 3, $callback);
+    }
+
     public static function crearVentaConCodigo(callable $callback): mixed
     {
         return self::crearConCodigo('ventas', 'AT-V', 3, $callback);

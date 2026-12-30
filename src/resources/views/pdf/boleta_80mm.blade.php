@@ -1,3 +1,32 @@
+@php
+    use App\Support\GarantiaDeVenta;
+    use App\Support\TextoEnriquecido;
+
+    $fecha = optional($venta->created_at)->timezone(config('app.timezone'));
+    // Igual que la boleta A4: si la nota ya trae sus condiciones de garantía, se respetan y no se imprime plazo
+    $garantiaEnNota = (bool) preg_match('/condiciones de garant/iu', strip_tags(TextoEnriquecido::aHtml($venta->notas_adicionales)));
+    $relacion = ['celular' => 'celular', 'computadora' => 'computadora', 'producto_apple' => 'productoApple', 'producto_general' => 'productoGeneral'];
+
+    // Un guion cargado a mano en el inventario cuenta como dato vacío
+    $dato = fn ($v) => filled($v) && trim((string) $v) !== '-' ? trim((string) $v) : null;
+    $unir = fn (...$partes) => implode(' · ', array_filter($partes));
+    $con = fn (string $rotulo, $v) => $dato($v) ? "{$rotulo}: " . $dato($v) : null;
+    $bat = fn ($b) => $dato($b) ? 'Batería: ' . (is_numeric($dato($b)) ? $dato($b) . ' %' : $dato($b)) : null;
+
+    // Renglones de un equipo (vendido o recibido): nombre con capacidad y color, y sus identificadores
+    $renglones = fn (string $tipo, $p) => array_values(array_filter(match ($tipo) {
+        'celular' => [$unir($p->modelo, $dato($p->capacidad), $dato($p->color)), $con('IMEI 1', $p->imei_1), $con('IMEI 2', $p->imei_2),
+            $con('N.º de serie', $p->numero_serie), $unir($bat($p->bateria), $con('Estado IMEI', $p->estado_imei))],
+        'computadora' => [$unir($p->nombre, $dato($p->procesador)), $unir($dato($p->ram), $dato($p->almacenamiento), $dato($p->color)),
+            $con('N.º de serie', $p->numero_serie)],
+        'producto_apple' => [$unir($p->modelo, $dato($p->capacidad), $dato($p->color)), $con('IMEI 1', $p->imei_1), $con('IMEI 2', $p->imei_2),
+            $con('N.º de serie', $p->numero_serie), $bat($p->bateria)],
+        default => [$p->nombre, $con('Código', $p->codigo)],
+    }));
+
+    $sumaSubtotalItems = $sumaSubtotalItems ?? $venta->items->sum('subtotal');
+    $valorPermuta = $valorPermuta ?? ($venta->valor_permuta ?? 0);
+@endphp
 <!DOCTYPE html>
 <html lang="es">
 
@@ -225,23 +254,19 @@
 
         <!-- ITEMS -->
         @foreach($venta->items as $item)
+        @php
+            $producto = $item->{$relacion[$item->tipo] ?? 'productoGeneral'} ?? null;
+            $cobertura = $producto && ! $garantiaEnNota ? GarantiaDeVenta::cobertura($item->tipo, $producto, $fecha) : null;
+        @endphp
         <div class="item">
-            <div class="name">{{ strtoupper($item->tipo) }}</div>
+            <div class="name">{{ mb_strtoupper(str_replace('_', ' ', $item->tipo)) }}</div>
 
             <div class="meta">
-                @if($item->tipo === 'celular' && $item->celular)
-                {{ $item->celular->modelo }} · {{ $item->celular->capacidad }} · {{ $item->celular->color }}<br>
-                IMEI 1: {{ $item->celular->imei_1 }}<br>
-                IMEI 2: {{ $item->celular->imei_2 }}<br>
-                Batería: {{ $item->celular->bateria }} · Estado IMEI: {{ $item->celular->estado_imei }}
-                @elseif($item->tipo === 'computadora' && $item->computadora)
-                {{ $item->computadora->nombre }} · {{ $item->computadora->procesador }}<br>
-                {{ $item->computadora->ram }} / {{ $item->computadora->almacenamiento }}
-                @elseif($item->tipo === 'producto_apple' && $item->productoApple)
-                {{ $item->productoApple->modelo }} · {{ $item->productoApple->capacidad }}<br>
-                {{ $item->productoApple->color }} · Batería: {{ $item->productoApple->bateria }}
-                @elseif($item->productoGeneral)
-                {{ $item->productoGeneral->nombre }} · {{ $item->productoGeneral->codigo }}
+                @if($producto)
+                {!! implode('<br>', array_map('e', $renglones($item->tipo, $producto))) !!}
+                @endif
+                @if($cobertura)
+                <br><strong>Garantía:</strong> {{ $cobertura['etiqueta'] }} · {{ $cobertura['meses'] }} meses · hasta {{ $cobertura['vence']->format('d/m/Y') }}
                 @endif
             </div>
 
@@ -255,66 +280,39 @@
         {{-- =====================
      PERMUTA DETALLADA
 ===================== --}}
-        @if(
-        $venta->entregadoCelular ||
-        $venta->entregadoComputadora ||
-        $venta->entregadoProductoApple
-        )
+        @php($recibidos = $venta->equiposEntregados()->filter(fn ($r) => $r['equipo']))
+        @if($recibidos->isNotEmpty())
         <div class="divider"></div>
 
         <div class="info">
-            <p><strong>Producto entregado en permuta</strong></p>
+            <p><strong>{{ $recibidos->count() > 1 ? 'Productos entregados en permuta' : 'Producto entregado en permuta' }}</strong></p>
 
-            {{-- CELULAR --}}
-            @if($venta->entregadoCelular)
+            @foreach($recibidos as ['tipo' => $tipo, 'equipo' => $e, 'valor' => $valor])
             <p>
-                <strong>Tipo:</strong> Celular<br>
-                {{ $venta->entregadoCelular->modelo }} · {{ $venta->entregadoCelular->color }}<br>
-                Batería: {{ $venta->entregadoCelular->bateria }}<br>
-                Estado IMEI: {{ $venta->entregadoCelular->estado_imei }}<br>
-                IMEI 1: {{ $venta->entregadoCelular->imei_1 }}<br>
-                IMEI 2: {{ $venta->entregadoCelular->imei_2 }}
+                <strong>{{ $recibidos->count() > 1 ? $loop->iteration . '. ' : '' }}Tipo:</strong>
+                {{ ['celular' => 'Celular', 'computadora' => 'Computadora', 'producto_apple' => 'Producto Apple'][$tipo] ?? 'Producto general' }}<br>
+                {!! implode('<br>', array_map('e', $renglones($tipo, $e))) !!}
             </p>
             <p>
                 <strong>Valor aplicado:</strong>
-                - Bs {{ number_format($venta->entregadoCelular->precio_costo, 2) }}
+                - Bs {{ number_format($valor, 2) }}
             </p>
-            @endif
-
-            {{-- COMPUTADORA --}}
-            @if($venta->entregadoComputadora)
-            <p>
-                <strong>Tipo:</strong> Computadora<br>
-                {{ $venta->entregadoComputadora->nombre }}<br>
-                {{ $venta->entregadoComputadora->procesador }} ·
-                {{ $venta->entregadoComputadora->ram }} /
-                {{ $venta->entregadoComputadora->almacenamiento }}<br>
-                Serie: {{ $venta->entregadoComputadora->numero_serie }}
-            </p>
-            <p>
-                <strong>Valor aplicado:</strong>
-                - Bs {{ number_format($venta->entregadoComputadora->precio_costo, 2) }}
-            </p>
-            @endif
-
-            {{-- PRODUCTO APPLE --}}
-            @if($venta->entregadoProductoApple)
-            <p>
-                <strong>Tipo:</strong> Producto Apple<br>
-                {{ $venta->entregadoProductoApple->modelo }} · {{ $venta->entregadoProductoApple->capacidad }}<br>
-                Color: {{ $venta->entregadoProductoApple->color }}<br>
-                Batería: {{ $venta->entregadoProductoApple->bateria }}<br>
-                Serie / IMEI: {{ $venta->entregadoProductoApple->numero_serie ?? $venta->entregadoProductoApple->imei_1 }}
-            </p>
-            <p>
-                <strong>Valor aplicado:</strong>
-                - Bs {{ number_format($venta->entregadoProductoApple->precio_costo, 2) }}
-            </p>
-            @endif
+            @endforeach
         </div>
         @endif
 
         <div class="divider"></div>
+
+        @if($valorPermuta > 0)
+        <div class="price-line">
+            <span>Subtotal</span>
+            <span>Bs {{ number_format($sumaSubtotalItems, 2) }}</span>
+        </div>
+        <div class="price-line">
+            <span>{{ $recibidos->count() > 1 ? 'Permuta (' . $recibidos->count() . ' equipos)' : 'Permuta' }}</span>
+            <span>- Bs {{ number_format($valorPermuta, 2) }}</span>
+        </div>
+        @endif
 
         @if(($montoReserva ?? $venta->monto_reserva_aplicado ?? 0) > 0)
         <div class="price-line">

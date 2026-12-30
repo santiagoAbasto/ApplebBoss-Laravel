@@ -83,7 +83,8 @@ class ProductoAppleController extends Controller
 
     public function store(Request $request)
     {
-        ProductoApple::create($this->validar($request));
+        $moneda = $this->preciosEnMoneda($request, new ProductoApple());
+        ProductoApple::create($this->validar($request) + $moneda);
 
         return redirect($this->destinoSeguro($request->input('return_to'), route('admin.productos-apple.index')))
             ->with('success', 'Producto Apple registrado correctamente.');
@@ -107,7 +108,8 @@ class ProductoAppleController extends Controller
 
     public function update(Request $request, ProductoApple $productoApple)
     {
-        $productoApple->update($this->validar($request, $productoApple));
+        $moneda = $this->preciosEnMoneda($request, $productoApple);
+        $productoApple->update($this->validar($request, $productoApple) + $moneda);
 
         return redirect()->route('admin.productos-apple.index')->with('success', 'Producto Apple actualizado correctamente.');
     }
@@ -134,6 +136,12 @@ class ProductoAppleController extends Controller
         $productoApple->delete();
 
         return redirect()->route('admin.productos-apple.index')->with('success', 'Producto Apple eliminado correctamente.');
+    }
+
+
+    public function datosCompletos(): array
+    {
+        return ['numero_serie' => 'Escribe el número de serie (está en la caja o en Ajustes › General › Información).'];
     }
 
     // ─── Apoyo ───────────────────────────────────────────────────────────────

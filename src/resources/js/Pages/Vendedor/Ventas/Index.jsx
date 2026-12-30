@@ -28,6 +28,8 @@ const TZ = 'America/La_Paz';
 const fecha = (iso) => new Date(iso).toLocaleDateString('es-BO', { day: '2-digit', month: 'short', year: 'numeric', timeZone: TZ });
 const hora = (iso) => new Date(iso).toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit', timeZone: TZ });
 const hoy = () => new Date().toISOString().slice(0, 10);
+// Los equipos que entregó el cliente en permuta (pueden ser varios por venta)
+const equiposPermuta = (venta) => (venta.equipos_recibidos ?? []).map((e) => e.equipo?.modelo || e.equipo?.nombre).filter(Boolean).join(', ');
 const primeroDelMes = () => `${new Date().toISOString().slice(0, 7)}-01`;
 
 // Documento en PDF: solo ícono con tooltip, para que la fila quede compacta.
@@ -103,6 +105,7 @@ export default function Index({ ventas = [] }) {
         tipo: item.tipo,
         precioVenta, descuento, permuta, reserva,
         precioFinal: precioVenta - descuento - permuta - reserva,
+        equiposPermuta: i === 0 ? equiposPermuta(venta) : '',
         fecha: venta.created_at,
       };
     });
@@ -308,6 +311,7 @@ export default function Index({ ventas = [] }) {
                                   </>
                                 )}
                                 {i.permuta > 0 && i.descuento === 0 && <p className="mt-0.5 text-[11px] text-slate-400">Permuta</p>}
+                                {i.equiposPermuta && <p className="mt-0.5 max-w-[220px] truncate text-[11px] text-slate-500" title={i.equiposPermuta}>Recibió: {i.equiposPermuta}</p>}
                               </>
                             ) : <span className="text-slate-300">—</span>}
                           </td>
