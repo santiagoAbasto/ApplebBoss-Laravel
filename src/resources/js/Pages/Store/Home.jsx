@@ -105,7 +105,7 @@ function Categories({ categories, tone }) {
     return (
         <Section tone={tone} labelledBy="home-categorias">
             <SectionHeading id="home-categorias" title="¿Qué estás buscando?" href="/catalogo" cta="Todo el catálogo" />
-            <div className={`ab-escalona grid gap-3 ${withStock.length >= 4 ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5' : 'grid-cols-2 sm:grid-cols-3'}`}>
+            <div className={`grid gap-3 ${withStock.length >= 4 ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5' : 'grid-cols-2 sm:grid-cols-3'}`}>
                 {withStock.map((cat) => <TarjetaCategoria key={cat.slug} cat={cat} />)}
             </div>
         </Section>
@@ -166,11 +166,11 @@ function ProductSection({ id, eyebrow, title, subtitle, products, cta, ctaHref, 
             <SectionHeading id={id} eyebrow={eyebrow} title={title} subtitle={subtitle} href={ctaHref} cta={cta} dark={dark} />
 
             {products.length <= 2 ? (
-                <div className="ab-escalona space-y-4">
+                <div className="space-y-4">
                     {products.map((p) => <ProductSpotlight key={p.key} product={p} onAdd={add} />)}
                 </div>
             ) : (
-                <div className="ab-escalona grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4">
+                <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4">
                     {products.map((p, i) => (
                         dark ? (
                             <div key={p.key} className="rounded-2xl bg-white p-3">

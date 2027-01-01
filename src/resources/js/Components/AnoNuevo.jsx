@@ -255,13 +255,21 @@ function Portada({ featured }) {
     const [activa, setActiva] = useState(0);
     const [pausa, setPausa] = useState(false);
     const [encima, setEncima] = useState(false);
-    const corre = !quieto && !pausa && !encima;
+    // Fuera de pantalla no avanza ni anima (ny-fuera pausa el CSS): así no gasta mientras se recorre el resto de la tienda
+    const ref = useRef(null);
+    const [fuera, setFuera] = useState(false);
+    useEffect(() => {
+        if (!ref.current || !('IntersectionObserver' in window)) return undefined;
+        const io = new IntersectionObserver(([e]) => setFuera(!e.isIntersecting));
+        io.observe(ref.current);
+        return () => io.disconnect();
+    }, []);
+    const corre = !quieto && !pausa && !encima && !fuera;
     const ir = useCallback((paso) => setActiva((a) => (a + paso + lista.length) % lista.length), [lista.length]);
 
     // Profundidad: con el scroll el texto sube más rápido que el escenario y el 2027 del fondo baja; con el mouse el
     // 2027 se corre apenas. Solo traslaciones: inclinar la tarjeta en 3D hacía que Chrome dibujara a Oddy y la tarjeta
     // borrosos (31-12-2026). Nada con «reducir movimiento».
-    const ref = useRef(null);
     const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end start'] });
     const yTexto = useTransform(scrollYProgress, [0, 1], [0, -90]);
     const yEscena = useTransform(scrollYProgress, [0, 1], [0, -30]);
@@ -283,7 +291,7 @@ function Portada({ featured }) {
     const dos = (n) => String(n).padStart(2, '0');
 
     return (
-        <section ref={ref} className="ny-portada" aria-labelledby="ny-portada-titulo" onPointerMove={mover} onPointerLeave={soltar}>
+        <section ref={ref} className={`ny-portada${fuera ? ' ny-fuera' : ''}`} aria-labelledby="ny-portada-titulo" onPointerMove={mover} onPointerLeave={soltar}>
             {/* El título de la página sigue siendo el de siempre para los buscadores, como en el hero de siempre */}
             {tituloPagina && <h1 className="sr-only">{tituloPagina}</h1>}
             <div className="ny-cielo" aria-hidden="true">

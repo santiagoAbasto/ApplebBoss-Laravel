@@ -3,7 +3,6 @@ import '../css/app-vite.css';
 import '../css/navidad.css';
 import '../css/aniversario.css';
 import '../css/ano-nuevo.css';
-import '../css/movimiento.css';
 import { iniciarTemporada } from './temporada';
 import { route } from 'ziggy-js';
 

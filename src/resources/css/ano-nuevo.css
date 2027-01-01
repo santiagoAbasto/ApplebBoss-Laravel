@@ -151,10 +151,11 @@ a.ny-franja:hover .ny-franja-accion { text-decoration: underline; }
 .ny-oro > span {
     background: linear-gradient(100deg, #E8B931 0%, #FFF3C4 22%, #F7DC7A 40%, #E8B931 62%, #FFF3C4 82%, #E8B931 100%);
     background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
-    animation: ny-linea-sube 1.05s var(--ny-suave) backwards, ny-reflejo 8s linear 1.8s infinite;
-    animation-delay: calc(.12s + var(--i) * .11s), 1.8s;
+    /* sin reflejo que corra: mover el fondo de un texto tan grande lo redibujaba en cada cuadro (01-01-2027) */
+    animation: ny-linea-sube 1.05s var(--ny-suave) backwards; animation-delay: calc(.12s + var(--i) * .11s);
 }
-@keyframes ny-reflejo { from { background-position: 0% 0; } to { background-position: -250% 0; } }
+/* Fuera de pantalla la portada no anima nada (AnoNuevo.jsx le pone ny-fuera): Oddy es un SVG y se redibujaba siempre */
+.ny-fuera *, .ny-fuera *::before, .ny-fuera *::after { animation-play-state: paused !important; }
 .ny-portada-bajada { margin-top: 1.35rem; max-width: 33rem; font-size: clamp(15px, 1.5vw, 17.5px); line-height: 1.6; color: rgba(255,255,255,.78); }
 .ny-saludo-botones { margin-top: 1.9rem; display: flex; flex-wrap: wrap; gap: .75rem; }
 
