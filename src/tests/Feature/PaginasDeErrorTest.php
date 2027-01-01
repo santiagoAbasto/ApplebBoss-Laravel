@@ -44,6 +44,8 @@ class PaginasDeErrorTest extends TestCase
 
     public function test_con_la_navidad_encendida_las_paginas_estaticas_se_visten(): void
     {
+        // Un día fijo de diciembre: el 31-12 y el 01-01 el Año Nuevo (App\Support\AnoNuevo) tapa la Navidad
+        $this->travelTo(\Carbon\CarbonImmutable::parse('2026-12-10 12:00', 'America/La_Paz'));
         ConfiguracionTienda::set('navidad_modo', 'manual');
         ConfiguracionTienda::clearAllCache();
 

@@ -5,6 +5,7 @@ import ProductVisual from './ProductVisual';
 import { useCompare } from './CompareContext';
 import { RotuloDeAniversario } from '@/Components/Aniversario';
 import { useUsdt } from '@/Layouts/StoreLayout';
+import { PrecioConVale } from './ValeBienvenida';
 
 const money = (value) =>
     new Intl.NumberFormat('es-BO', {
@@ -80,6 +81,8 @@ export default function ProductCard({ product, onAdd, priority = false }) {
     const Precio = () => (
         <>
             <PrecioContado />
+            {/* Vale de bienvenida: solo celulares e iPad, sobre el precio de contado (el servidor dice si le toca) */}
+            <PrecioConVale product={product} className="mt-0.5" />
             {product.credito && (
                 <p className="mt-0.5 text-[11px] font-semibold tabular-nums" style={{ color: 'var(--text-secondary)' }}>
                     A crédito {money(product.credito.total)} · mitad + {product.credito.meses} cuotas

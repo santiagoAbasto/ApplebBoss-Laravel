@@ -51,6 +51,7 @@ class Pedido extends Model
         'subtotal'           => 'decimal:2',
         'costo_envio'        => 'decimal:2',
         'total'              => 'decimal:2',
+        'vale_descuento'     => 'decimal:2',
         'pago_confirmado_en' => 'datetime',
         'meta_consentimiento' => 'boolean',
         'expira_en'          => 'datetime',
@@ -136,10 +137,18 @@ class Pedido extends Model
         return $this->items->contains(fn (PedidoItem $i) => $i->tipo !== 'producto_general');
     }
 
-    /** Lo que se sumó por pedir factura: el total es subtotal + envío + este recargo (CreadorDePedido). */
+    /** Lo que se sumó por pedir factura: el total es subtotal + envío + este recargo − el vale (CreadorDePedido). */
     public function recargoFactura(): float
     {
-        return round((float) $this->total - (float) $this->subtotal - (float) $this->costo_envio, 2);
+        return round((float) $this->total - (float) $this->subtotal - (float) $this->costo_envio + (float) $this->vale_descuento, 2);
+    }
+
+    /** El vale de bienvenida de este pedido: lo que descontó y el regalo que se lleva. Null si no usó vale. */
+    public function datosDelVale(): ?array
+    {
+        return (float) $this->vale_descuento > 0
+            ? ['descuento' => (float) $this->vale_descuento, 'regalo' => \App\Support\ValeBienvenida::REGALO]
+            : null;
     }
 
     public function esEnvio(): bool
@@ -195,6 +204,7 @@ class Pedido extends Model
             'subtotal'        => (float) $this->subtotal,
             'costo_envio'     => (float) $this->costo_envio,
             'recargo_factura' => $this->recargoFactura(),
+            'vale'            => $this->datosDelVale(),
             'total'           => (float) $this->total,
             'moneda'          => $this->moneda,
             'cliente' => [
@@ -279,6 +289,7 @@ class Pedido extends Model
             'subtotal'      => (float) $this->subtotal,
             'costo_envio'   => (float) $this->costo_envio,
             'recargo_factura' => $this->recargoFactura(),
+            'vale'          => $this->datosDelVale(),
             'total'         => (float) $this->total,
             'moneda'        => $this->moneda,
             'metodo_pago'   => $this->metodo_pago,

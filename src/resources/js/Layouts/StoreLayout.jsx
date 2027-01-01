@@ -1,4 +1,5 @@
 import { Link, router, usePage } from '@inertiajs/react';
+import { BienvenidaDeAnoNuevo, FranjaDeAnoNuevo, FuegosDeMargen, GorroDeAnoNuevo } from '@/Components/AnoNuevo';
 import { BanderinesDeAniversario, CintaDeAniversario, FiestaDelPie, FranjaDeAniversario, GlobosDeMargen, GorroDeAniversario } from '@/Components/Aniversario';
 import { ControlDeMusica, CabeceraDelCarrito, CieloDelCarrito, IconoDeCarrito, AdornosDeMargen, PaisajeDelPie, AvisoDeVistaPrevia, ControlDeEfectos, EnNavidad, FranjaDeCampana, GorroDeMarca, Ilustracion, LucesDeEncabezado, Nieve, Rama, TiraDeTemporada, useTemporada } from '@/Components/Temporada';
 import { Check, ChevronDown, ChevronRight, Exchange, GitCompare, Mail, Menu, Package, Search, ShieldCheck, ShoppingBag, Trash2, Wrench, X } from '@/Components/Store/Icons';
@@ -330,6 +331,8 @@ function StoreHeader({ cart, cartOpen, setCartOpen, menuOpen, setMenuOpen, abrir
         >
             {/* Promo de aniversario: cuenta regresiva hacia el inicio o el cierre. Fuera de la promo, no se dibuja. */}
             <FranjaDeAniversario />
+            {/* Año Nuevo: cuenta hacia el 2027 y, pasada la medianoche, el saludo. Fuera del tema, no se dibuja. */}
+            <FranjaDeAnoNuevo />
 
             {/* Barra de anuncio: el texto sale de Tienda online → Configuración. Vacía, la barra no se dibuja. */}
             {anuncio && (
@@ -353,6 +356,7 @@ function StoreHeader({ cart, cartOpen, setCartOpen, menuOpen, setMenuOpen, abrir
                     >
                         <GorroDeMarca />
                         <GorroDeAniversario />
+                        <GorroDeAnoNuevo />
                         <img
                             src="/images/logo-appleboss-320.png"
                             alt={nombre}
@@ -1147,6 +1151,8 @@ export default function StoreLayout({ children }) {
                     <ControlDeMusica />
                     <AdornosDeMargen />
                     <GlobosDeMargen />
+                    <FuegosDeMargen />
+                    <BienvenidaDeAnoNuevo />
                     <AvisoDeVistaPrevia />
                 </div>
             </CompareProvider>

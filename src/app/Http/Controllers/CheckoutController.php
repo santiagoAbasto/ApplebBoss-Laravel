@@ -43,6 +43,8 @@ class CheckoutController extends Controller
             'metodos'  => MetodosDePago::disponibles(),
             'mapa'     => $this->mapa(),
             'factura'  => config('pagos.factura'),
+            // Vale de bienvenida de la cuenta: se aplica solo al confirmar (ValeBienvenida); acá se muestra la cuenta
+            'vale'     => \App\Support\ValeBienvenida::paraCheckout($request->user('cliente')),
             // Ya dio estos datos al crear la cuenta: no se los volvemos a pedir (el invitado los escribe)
             'cliente'  => [
                 'nombre'   => $request->user()?->name,

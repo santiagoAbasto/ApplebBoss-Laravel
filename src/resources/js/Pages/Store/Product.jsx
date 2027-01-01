@@ -10,6 +10,7 @@ import ProductCard from '@/Components/Store/ProductCard';
 import ProductVisual from '@/Components/Store/ProductVisual';
 import GuiaEsim from '@/Components/Store/GuiaEsim';
 import InvitacionCuenta from '@/Components/Store/InvitacionCuenta';
+import { GuiaVale, textoWhatsappVale, useVale } from '@/Components/Store/ValeBienvenida';
 import { BateriaNivel, FichaTecnica, porcentajeBateria, valorCorto, valorDe } from '@/Components/Store/fichaTecnica';
 import { useNombreTienda } from '@/Components/Store/tienda';
 import { RotuloDeAniversario } from '@/Components/Aniversario';
@@ -587,7 +588,9 @@ function ProductInner({ product, related, crossSell, faqs = [], factura }) {
         return () => observer.disconnect();
     }, []);
 
-    const waProductUrl = wa.enabled && wa.number ? wa.url(`${wa.saludo} quiero consultar por ${product.name} — ${money(product.promo_price ?? product.price)}`) : null;
+    // Con cuenta, el mensaje lleva su código del vale de bienvenida: el vendedor lo escribe en la venta
+    const vale = useVale();
+    const waProductUrl = wa.enabled && wa.number ? wa.url(`${wa.saludo} quiero consultar por ${product.name} — ${money(product.promo_price ?? product.price)}.${textoWhatsappVale(product, vale)}`) : null;
     const waUnavailableUrl = wa.enabled && wa.number ? wa.url(`${wa.saludo} el ${product.name} ya no está disponible. ¿Tienen algo similar?`) : null;
 
     const compatibilidades = product.compatibilidades ?? {};
@@ -739,6 +742,8 @@ function ProductInner({ product, related, crossSell, faqs = [], factura }) {
                                 </span>
                             )}
                         </div>
+
+                        <GuiaVale product={product} />
 
                         {precio > 0 && (
                             <FormasDePago precio={precio} costoFactura={costoFactura} factura={factura}

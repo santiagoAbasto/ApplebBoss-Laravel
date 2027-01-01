@@ -37,6 +37,13 @@ class CampanaNavidadTest extends TestCase
         'navidad_enlace'             => '/catalogo',
     ];
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // Un día fijo de diciembre: con el reloj real, el 31-12 y el 01-01 el Año Nuevo (App\Support\AnoNuevo) tapa la Navidad
+        $this->travelTo(CarbonImmutable::parse('2026-12-10 12:00', Temporada::ZONA));
+    }
+
     private function admin(): User
     {
         return User::factory()->create(['rol' => 'admin', 'email_verified_at' => now()]);

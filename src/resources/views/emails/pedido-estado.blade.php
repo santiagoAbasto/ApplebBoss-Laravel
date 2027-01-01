@@ -16,6 +16,10 @@
                     <span style="color:#94a3b8;">· Bs {{ number_format((float) $item->subtotal, 0, ',', '.') }}</span>
                 </p>
             @endforeach
+            @if ($vale = $pedido->datosDelVale())
+                <p style="margin:8px 0 5px;font-size:14px;color:#334155;">Vale de bienvenida <span style="color:#15803d;">· −Bs {{ number_format($vale['descuento'], 0, ',', '.') }}</span></p>
+                <p style="margin:0 0 5px;font-size:14px;color:#334155;">Regalo: {{ $vale['regalo'] }}</p>
+            @endif
             <p style="margin:12px 0 0;padding-top:10px;border-top:1px solid #e2e8f0;font-size:15px;font-weight:700;color:#0f172a;">
                 Total: Bs {{ number_format((float) $pedido->total, 0, ',', '.') }}
             </p>

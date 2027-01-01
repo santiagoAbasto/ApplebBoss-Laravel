@@ -30,7 +30,9 @@ class CobroDetectado
             $pedido->items->each(fn ($i) => $i->inventario()?->newQuery()->whereKey($i->producto_id)->lockForUpdate()->first());
 
             // Pagó tarde, pero su equipo sigue en la tienda: la compra vale. Uno cancelado a mano no se revive (no guarda su vencimiento)
-            $revive = ! $problema && $pedido->estado === Pedido::CANCELADO && $pedido->expira_en && self::equiposLibres($pedido);
+            // Tampoco si su vale de bienvenida ya se usó en otro pedido: serían dos descuentos con un solo vale
+            $revive = ! $problema && $pedido->estado === Pedido::CANCELADO && $pedido->expira_en && self::equiposLibres($pedido)
+                && \App\Support\ValeBienvenida::sigueEn($pedido);
 
             $problema = match (true) {
                 $pedido->pagoConfirmado()                          => 'el pedido ya figuraba pagado: puede ser un pago doble',

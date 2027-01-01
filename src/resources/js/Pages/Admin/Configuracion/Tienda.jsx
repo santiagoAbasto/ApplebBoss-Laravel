@@ -21,7 +21,7 @@ const EN_OTRO_LADO = [
   { icon: House,  texto: 'El texto del inicio, el orden de sus secciones y el botón del carrusel', modulo: 'Portada', ruta: 'admin.home-builder.index' },
 ];
 
-export default function Tienda({ configuracion, largos = {}, contexto = {} }) {
+export default function Tienda({ configuracion, largos = {}, contexto = {}, vale = {} }) {
   const [toast] = useToast();
   const { data, setData, post, processing, errors, isDirty, recentlySuccessful } = useForm({
     whatsapp_enabled:   configuracion.whatsapp_enabled ?? false,
@@ -31,6 +31,8 @@ export default function Tienda({ configuracion, largos = {}, contexto = {} }) {
     tienda_descripcion: configuracion.tienda_descripcion ?? '',
     footer_tagline:     configuracion.footer_tagline ?? '',
     anuncio_barra:      configuracion.anuncio_barra ?? '',
+    vale_bienvenida_activo: vale.activo ?? false,
+    vale_bienvenida_monto:  vale.monto ?? 200,
   });
 
   const guardar = (e) => {
@@ -255,6 +257,37 @@ export default function Tienda({ configuracion, largos = {}, contexto = {} }) {
                   />
                 </Field>
               </div>
+            </StepCard>
+
+            <StepCard
+              step="3"
+              title="Vale de bienvenida"
+              subtitle="Cada cuenta nueva recibe su código personal: Bs menos en un celular o iPad, con funda y vidrio templado de regalo. Uno por persona."
+              actions={(
+                <label className="flex cursor-pointer items-center gap-2.5 text-[13px] font-semibold text-slate-600">
+                  <Switch
+                    checked={data.vale_bienvenida_activo}
+                    label={data.vale_bienvenida_activo ? 'Apagar el vale de bienvenida' : 'Encender el vale de bienvenida'}
+                    onChange={(v) => setData('vale_bienvenida_activo', v)}
+                  />
+                  {data.vale_bienvenida_activo ? 'Encendido' : 'Apagado'}
+                </label>
+              )}
+            >
+              <Field
+                label="Monto del vale (Bs)"
+                error={errors.vale_bienvenida_monto}
+                hint="Vale para los códigos que se entreguen desde ahora; los ya entregados guardan su monto. Apagado, nadie puede usarlo: ni en la web ni en el panel."
+              >
+                <Input
+                  type="number"
+                  min={0}
+                  max={1000}
+                  step={1}
+                  value={data.vale_bienvenida_monto}
+                  onChange={(e) => setData('vale_bienvenida_monto', e.target.value === '' ? '' : Number(e.target.value))}
+                />
+              </Field>
             </StepCard>
 
             <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">

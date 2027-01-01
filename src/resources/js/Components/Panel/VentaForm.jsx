@@ -52,7 +52,10 @@ function Origen({ producto }) {
 // El servidor recibe hasta 10 equipos en permuta por venta
 const MAX_PERMUTAS = 10;
 
-export default function VentaForm({ reservasActivas = [], opcionesOrigen = {}, formularioPermuta = {}, Layout, prefijo = 'admin' }) {
+// El vale de bienvenida va en un celular o un iPad (App\Support\ValeBienvenida::califica)
+const calificaVale = (item) => item.tipo === 'celular' || (item.tipo === 'producto_apple' && /^(apple\s+)?ipad\b/i.test(String(item.nombre ?? '').trim()));
+
+export default function VentaForm({ reservasActivas = [], opcionesOrigen = {}, formularioPermuta = {}, valeMonto = null, Layout, prefijo = 'admin' }) {
   const { data, setData } = useForm({
     nombre_cliente: '',
     telefono_cliente: '',
@@ -62,6 +65,7 @@ export default function VentaForm({ reservasActivas = [], opcionesOrigen = {}, f
     moneda: 'BOB',
     descuento: 0,
     notas_adicionales: '',
+    vale_codigo: '',
     inicio_tarjeta: '',
     fin_tarjeta: '',
     reserva_id: '',
@@ -226,7 +230,10 @@ export default function VentaForm({ reservasActivas = [], opcionesOrigen = {}, f
 
   const subtotalItems = items.reduce((total, item) => total + ((item.precio_venta - item.descuento) * item.cantidad), 0);
   const valorPermuta = esPermuta ? permutas.reduce((total, p) => total + Number(p.datos.precio_costo || 0), 0) : 0;
-  const calcularTotal = () => subtotalItems - valorPermuta - Number(form.descuento || 0);
+  // Solo para mostrar: el servidor valida el código y descuenta el monto del vale en el equipo que califica más caro
+  const precioCalificaVale = Math.max(0, ...items.filter(calificaVale).map((i) => Number(i.subtotal || 0)));
+  const descuentoVale = valeMonto && data.vale_codigo.trim() ? Math.min(valeMonto, precioCalificaVale) : 0;
+  const calcularTotal = () => subtotalItems - valorPermuta - Number(form.descuento || 0) - descuentoVale;
   const montoReserva = Number(reservaSeleccionada?.monto_reserva || 0);
   const totalACobrar = Math.max(0, calcularTotal() - montoReserva);
   // Solo para mostrar: el servidor guarda su propia tasa al registrar
@@ -744,6 +751,9 @@ export default function VentaForm({ reservasActivas = [], opcionesOrigen = {}, f
                   {valorPermuta > 0 && (
                     <div className="flex justify-between gap-3"><dt className="text-slate-500">Permuta{permutas.length > 1 ? ` (${permutas.length} equipos)` : ''}</dt><dd className="font-semibold tabular-nums text-rose-600">−{bsFmt(valorPermuta)}</dd></div>
                   )}
+                  {descuentoVale > 0 && (
+                    <div className="flex justify-between gap-3"><dt className="text-slate-500">Vale de bienvenida</dt><dd className="font-semibold tabular-nums text-rose-600">−{bsFmt(descuentoVale)}</dd></div>
+                  )}
                   {montoReserva > 0 && (
                     <div className="flex justify-between gap-3"><dt className="text-slate-500">Abono de la reserva</dt><dd className="font-semibold tabular-nums text-rose-600">−{bsFmt(montoReserva)}</dd></div>
                   )}
@@ -763,6 +773,17 @@ export default function VentaForm({ reservasActivas = [], opcionesOrigen = {}, f
                     {METODOS_PAGO.find((m) => m.value === data.metodo_pago)?.label}{data.moneda === 'USD' ? ' en dólares' : ''}
                   </p>
                 </div>
+
+                {valeMonto > 0 && (
+                  <Field label="Vale de bienvenida (opcional)" error={[].concat(errores.vale_codigo ?? [])[0]}
+                    hint={`El código que el cliente ve en «Mi cuenta» (AB-…). Descuenta ${bsFmt(valeMonto)} de un celular o iPad, una vez por persona, y se anota el regalo: funda y vidrio templado.`}>
+                    <Input value={data.vale_codigo} maxLength={20} placeholder="AB-XXXXXX" autoComplete="off"
+                      onChange={(e) => setData('vale_codigo', e.target.value.toUpperCase())} />
+                    {data.vale_codigo.trim() && items.length > 0 && !items.some(calificaVale) && (
+                      <p className="mt-1 text-xs text-amber-700">El vale es para un celular o un iPad: agrega uno a la venta.</p>
+                    )}
+                  </Field>
+                )}
 
                 <Field label="Notas (opcional)">
                   <SimpleEditor minHeight={110} placeholder="Ej.: se entregó con cargador y funda, o las condiciones de garantía"

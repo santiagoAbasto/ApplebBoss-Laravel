@@ -101,6 +101,8 @@ class CuentaController extends Controller
                 'verificado' => $cliente->hasVerifiedEmail(),
                 'desde'     => $cliente->created_at?->toIso8601String(),
             ],
+            // Su vale de bienvenida con su código personal (se crea acá si todavía no lo tenía y la cuenta es nueva)
+            'vale'   => \App\Support\ValeBienvenida::paraCuenta($cliente),
             // Las ofertas que carga la tienda en Marketing → Ofertas para clientes
             'promos' => \App\Models\PromoCliente::paraCliente($cliente)->latest('id')->get()
                 ->map(fn ($p) => [

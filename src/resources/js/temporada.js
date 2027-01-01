@@ -69,6 +69,12 @@ function aplicarAniversario(aniversario) {
     alDesplazar();
 }
 
+/** Año Nuevo (App\Support\AnoNuevo): el mismo atributo que escribe app.blade.php. */
+function aplicarAnoNuevo(anoNuevo) {
+    document.documentElement.toggleAttribute('data-fiesta', Boolean(anoNuevo));
+    if (anoNuevo) document.documentElement.setAttribute('data-fiesta', 'ano-nuevo');
+}
+
 export function aplicarTemporada(temporada) {
     const html = document.documentElement;
     ultima = temporada ?? null;
@@ -92,8 +98,10 @@ export function aplicarTemporada(temporada) {
 export function iniciarTemporada(paginaInicial) {
     aplicarTemporada(paginaInicial?.props?.temporada);
     aplicarAniversario(paginaInicial?.props?.aniversario);
+    aplicarAnoNuevo(paginaInicial?.props?.anoNuevo);
     router.on('navigate', (evento) => {
         aplicarTemporada(evento.detail.page.props.temporada);
         aplicarAniversario(evento.detail.page.props.aniversario);
+        aplicarAnoNuevo(evento.detail.page.props.anoNuevo);
     });
 }

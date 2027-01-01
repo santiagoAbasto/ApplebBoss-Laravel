@@ -1,0 +1,369 @@
+/* Año Nuevo (App\Support\AnoNuevo + resources/js/Components/AnoNuevo.jsx).
+   Todo cuelga de html[data-fiesta="ano-nuevo"] o de piezas que solo se dibujan con el tema: fuera de él nada se aplica.
+   Solo se mueven transform y opacity; con prefers-reduced-motion todo queda quieto. */
+
+html[data-fiesta="ano-nuevo"] {
+    --ny-oro: #E8B931;
+    --ny-oro-claro: #F7DC7A;
+    --ny-noche: #011446;
+    --ny-noche-2: #0B1B5C;
+}
+
+/* Encabezado: filo dorado abajo */
+html[data-fiesta="ano-nuevo"] [data-header-tienda] { border-bottom-color: var(--ny-oro) !important; box-shadow: 0 1px 0 rgba(232,185,49,.35); }
+
+/* ── Franja superior ─────────────────────────────────────────────────────── */
+.ny-franja {
+    display: flex; align-items: center; justify-content: center; gap: .6rem; flex-wrap: wrap;
+    padding: .45rem 1rem; text-align: center; font-size: 12px; line-height: 1.3; font-weight: 600;
+    color: var(--ny-noche);
+    background: linear-gradient(90deg, var(--ny-oro) 0%, var(--ny-oro-claro) 50%, var(--ny-oro) 100%);
+    background-size: 200% 100%; animation: an-brillo 6s linear infinite;
+}
+a.ny-franja:hover .ny-franja-accion { text-decoration: underline; }
+.ny-franja:focus-visible { outline: 2px solid var(--ny-noche); outline-offset: -3px; }
+.ny-franja-texto b { font-weight: 800; }
+.ny-franja-accion { display: inline-flex; align-items: center; gap: .25rem; font-weight: 800; }
+@media (max-width: 639px) { .ny-franja { gap: .4rem; padding-inline: .5rem; font-size: 11.5px; } }
+
+/* ── Fuego artificial ────────────────────────────────────────────────────── */
+.ny-fuego { display: block; overflow: visible; transform-origin: 50% 50%; }
+@keyframes ny-estalla {
+    0%   { transform: scale(.15); opacity: 0; }
+    12%  { opacity: 1; }
+    60%  { opacity: 1; }
+    100% { transform: scale(1); opacity: 0; }
+}
+
+/* ── Fuegos de los márgenes (pantallas anchas) ───────────────────────────── */
+.ny-margen { display: none; }
+@media (min-width: 1500px) {
+    .ny-margen { display: block; position: fixed; top: var(--alto-header, 180px); width: 120px; height: 300px; z-index: 20; pointer-events: none; }
+    .ny-margen-izq { left: calc(50% - 612px - 132px); }
+    .ny-margen-der { right: calc(50% - 612px - 132px); }
+    .ny-margen .ny-fuego { position: absolute; width: 84px; height: 84px; opacity: 0; animation: ny-estalla 3.6s cubic-bezier(.16, 1, .3, 1) infinite; }
+    .ny-margen .ny-fuego:nth-child(1) { left: 0; top: 10px; }
+    .ny-margen .ny-fuego:nth-child(2) { left: 40px; top: 110px; width: 64px; height: 64px; animation-delay: 1.2s; }
+    .ny-margen .ny-fuego:nth-child(3) { left: 6px; top: 200px; width: 72px; height: 72px; animation-delay: 2.4s; }
+}
+
+/* ── Botones ─────────────────────────────────────────────────────────────── */
+.ny-boton {
+    display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 44px; padding: .6rem 1.2rem;
+    border-radius: 999px; font-weight: 800; font-size: 14px; color: var(--ny-noche, #011446);
+    background: linear-gradient(180deg, #F7DC7A, #E8B931); box-shadow: 0 8px 20px -10px rgba(232,185,49,.9);
+    transition: transform .16s ease;
+}
+.ny-boton:hover { transform: translateY(-1px); }
+.ny-boton:active { transform: scale(.97); }
+.ny-boton:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.ny-boton-claro { color: #fff; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.35); box-shadow: none; }
+
+/* ── Portada del inicio: Oddy presenta la tienda ──────────────────────────── */
+/* Curvas: --ny-suave frena largo (entradas), --ny-resorte pasa un poco y vuelve (Oddy). Solo transform y opacidad. */
+.ny-portada {
+    --ny-suave: cubic-bezier(.22, 1, .36, 1);
+    --ny-resorte: cubic-bezier(.34, 1.56, .64, 1);
+    position: relative; overflow: hidden; isolation: isolate; color: #fff;
+    background: linear-gradient(180deg, #071750 0%, #011446 55%, #00081F 100%);
+}
+.ny-portada::after { /* filo dorado abajo que se apaga hacia los costados */
+    content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(247,220,122,.85) 30%, rgba(247,220,122,.85) 70%, transparent);
+}
+.ny-cielo { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.ny-aurora { position: absolute; border-radius: 50%; will-change: transform; }
+.ny-aurora-1 {
+    width: 900px; height: 900px; left: -320px; top: -520px;
+    background: radial-gradient(closest-side, rgba(88,94,159,.6), rgba(88,94,159,0) 72%);
+    animation: ny-deriva 18s cubic-bezier(.45, 0, .55, 1) infinite alternate;
+}
+.ny-aurora-2 {
+    width: 780px; height: 780px; right: -300px; top: -60px;
+    background: radial-gradient(closest-side, rgba(232,185,49,.24), rgba(232,185,49,0) 72%);
+    animation: ny-deriva 23s cubic-bezier(.45, 0, .55, 1) -7s infinite alternate-reverse;
+}
+@keyframes ny-deriva { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(60px, 70px, 0) scale(1.12); } }
+/* la misma cuadrícula de la portada de siempre, que se apaga hacia los bordes */
+.ny-rejilla {
+    position: absolute; inset: 0;
+    background-image: linear-gradient(rgba(255,255,255,.045) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.045) 1px, transparent 1px);
+    background-size: 72px 72px; background-position: center top;
+    -webkit-mask-image: radial-gradient(75% 65% at 55% 35%, #000 0%, transparent 100%);
+    mask-image: radial-gradient(75% 65% at 55% 35%, #000 0%, transparent 100%);
+}
+/* Cielo con estrellas: puntos fijos en CSS, sin imágenes; titilan despacio */
+.ny-estrellas {
+    position: absolute; inset: 0; opacity: .75;
+    background-image:
+        radial-gradient(1.5px 1.5px at 12% 18%, #fff 50%, transparent 51%),
+        radial-gradient(1px 1px at 28% 62%, #fff 50%, transparent 51%),
+        radial-gradient(1.5px 1.5px at 44% 12%, #F7DC7A 50%, transparent 51%),
+        radial-gradient(1px 1px at 63% 44%, #fff 50%, transparent 51%),
+        radial-gradient(1.5px 1.5px at 78% 14%, #fff 50%, transparent 51%),
+        radial-gradient(1px 1px at 88% 70%, #F7DC7A 50%, transparent 51%),
+        radial-gradient(1px 1px at 6% 80%, #fff 50%, transparent 51%),
+        radial-gradient(1.5px 1.5px at 52% 86%, #fff 50%, transparent 51%),
+        radial-gradient(1px 1px at 35% 30%, #fff 50%, transparent 51%),
+        radial-gradient(1px 1px at 70% 90%, #fff 50%, transparent 51%);
+    animation: ny-titila 5s cubic-bezier(.45, 0, .55, 1) infinite alternate;
+}
+@keyframes ny-titila { from { opacity: .35; } to { opacity: .85; } }
+/* el 2027 gigante, solo el contorno, detrás de todo */
+.ny-ano-fondo {
+    position: absolute; right: -1.5vw; bottom: -5.5vw; display: flex;
+    font-size: clamp(9rem, 29vw, 26rem); font-weight: 900; line-height: .8; letter-spacing: -.06em;
+    color: transparent; -webkit-text-stroke: 1.5px rgba(247,220,122,.2); user-select: none;
+}
+.ny-ano-fondo > span { display: inline-block; animation: ny-digito-fondo 1.4s var(--ny-suave) backwards; animation-delay: calc(.2s + var(--i) * .09s); }
+@keyframes ny-digito-fondo { from { opacity: 0; transform: translateY(30%); } }
+.ny-p-fuego { position: absolute; opacity: 0; animation: ny-estalla 4.2s cubic-bezier(.16, 1, .3, 1) infinite; }
+.ny-p-fuego-1 { width: 200px; height: 200px; left: 38%; top: -40px; }
+.ny-p-fuego-2 { width: 140px; height: 140px; right: 4%; top: 8%; animation-delay: 1.4s; }
+.ny-p-fuego-3 { width: 170px; height: 170px; left: 2%; bottom: -30px; animation-delay: 2.8s; }
+
+.ny-portada-grilla {
+    position: relative; max-width: 1224px; margin: 0 auto; display: grid; align-items: center;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(1.75rem, 4vw, 3.5rem);
+    padding: clamp(2.5rem, 6vw, 5.5rem) clamp(1rem, 4vw, 2.5rem) clamp(2.5rem, 5vw, 4.5rem);
+}
+
+/* Entradas: el titular sube por líneas desde una ranura; lo demás aparece escalonado. `translate` (no `transform`)
+   para no pisar lo que framer-motion escribe con el scroll. Relleno `backwards`, nunca `forwards`/`both`: al terminar no
+   queda nada puesto. Una animación que se queda sosteniendo un transform deja el elemento en una capa que Chrome no
+   vuelve a dibujar al hacer zoom o cambiar de pantalla, y Oddy y la tarjeta se veían pixelados (31-12-2026). */
+.ny-linea { display: block; overflow: hidden; padding-bottom: .1em; margin-bottom: -.1em; }
+.ny-linea > span { display: inline-block; animation: ny-linea-sube 1.05s var(--ny-suave) backwards; animation-delay: calc(.12s + var(--i) * .11s); }
+@keyframes ny-linea-sube { from { translate: 0 110%; } }
+.ny-entra { animation: ny-entra 1s var(--ny-suave) backwards; animation-delay: calc(.35s + var(--i) * .1s); }
+@keyframes ny-entra { from { opacity: 0; translate: 0 var(--ny-desde, 26px); } }
+
+.ny-sello {
+    display: inline-flex; align-items: center; gap: .55rem; padding: .4rem .95rem .4rem .75rem; border-radius: 999px;
+    font-size: 11px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; color: #F7DC7A;
+    background: rgba(247,220,122,.08); box-shadow: inset 0 0 0 1px rgba(247,220,122,.28);
+    --ny-desde: 10px; animation: ny-entra .8s var(--ny-suave) .05s backwards;
+}
+.ny-sello-punto { position: relative; width: 7px; height: 7px; border-radius: 999px; background: #C6CB36; }
+.ny-sello-punto::after { content: ''; position: absolute; inset: -4px; border-radius: 999px; border: 1px solid #C6CB36; animation: ny-pulso 2.4s var(--ny-suave) infinite; }
+@keyframes ny-pulso { from { opacity: .9; transform: scale(.4); } to { opacity: 0; transform: scale(1.6); } }
+.ny-portada-titulo { margin-top: 1.1rem; font-size: clamp(2.9rem, 7.4vw, 5.9rem); font-weight: 900; line-height: .9; letter-spacing: -.045em; }
+.ny-oro > span {
+    background: linear-gradient(100deg, #E8B931 0%, #FFF3C4 22%, #F7DC7A 40%, #E8B931 62%, #FFF3C4 82%, #E8B931 100%);
+    background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+    animation: ny-linea-sube 1.05s var(--ny-suave) backwards, ny-reflejo 8s linear 1.8s infinite;
+    animation-delay: calc(.12s + var(--i) * .11s), 1.8s;
+}
+@keyframes ny-reflejo { from { background-position: 0% 0; } to { background-position: -250% 0; } }
+.ny-portada-bajada { margin-top: 1.35rem; max-width: 33rem; font-size: clamp(15px, 1.5vw, 17.5px); line-height: 1.6; color: rgba(255,255,255,.78); }
+.ny-saludo-botones { margin-top: 1.9rem; display: flex; flex-wrap: wrap; gap: .75rem; }
+
+/* Botón con la flecha en su propio círculo */
+.ny-cta {
+    display: inline-flex; align-items: center; gap: .85rem; min-height: 54px; padding: .4rem .4rem .4rem 1.4rem; border-radius: 999px;
+    font-weight: 800; font-size: 15px; color: #011446; background: linear-gradient(180deg, #FBE59A, #E8B931);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.65), 0 16px 34px -16px rgba(232,185,49,.95);
+    transition: transform .55s var(--ny-suave), box-shadow .55s var(--ny-suave);
+}
+.ny-cta:hover { transform: translateY(-2px); box-shadow: inset 0 1px 0 rgba(255,255,255,.65), 0 22px 44px -18px rgba(232,185,49,1); }
+.ny-cta:active { transform: scale(.98); transition-duration: .15s; }
+.ny-cta:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.ny-cta-flecha {
+    flex-shrink: 0; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 999px;
+    color: #F7DC7A; background: #011446; transition: transform .55s var(--ny-suave);
+}
+.ny-cta:hover .ny-cta-flecha, .ny-globo-producto:hover .ny-cta-flecha { transform: translateX(2px) rotate(-40deg) scale(1.06); }
+.ny-cta-claro { color: #fff; background: rgba(255,255,255,.06); box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); }
+.ny-cta-claro:hover { box-shadow: inset 0 0 0 1px rgba(255,255,255,.45); }
+.ny-cta-claro .ny-cta-flecha { color: #fff; background: rgba(255,255,255,.12); }
+
+.ny-beneficios {
+    margin-top: 2.25rem; display: grid; grid-template-columns: repeat(2, minmax(0, max-content)); gap: .8rem 1.6rem;
+    font-size: 13.5px; font-weight: 600; color: rgba(255,255,255,.86);
+}
+.ny-beneficios li { display: inline-flex; align-items: center; gap: .6rem; }
+.ny-beneficio-icono {
+    flex-shrink: 0; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 10px; color: #C6CB36;
+    background: rgba(198,203,54,.1); box-shadow: inset 0 0 0 1px rgba(198,203,54,.32);
+}
+
+/* Escenario: la tarjeta de Oddy (marco de vidrio + tarjeta blanca) y Oddy parado a su lado */
+/* Oddy sentado sobre la esquina de arriba de la tarjeta, como en los videos */
+.ny-presenta { --oddy-w: clamp(170px, 16vw, 232px); position: relative; padding-top: calc(var(--oddy-w) * .8 - 34px); }
+.ny-globo-marco {
+    position: relative; padding: 6px; border-radius: 32px;
+    background: linear-gradient(180deg, rgba(255,255,255,.18), rgba(255,255,255,.05));
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.16), 0 50px 90px -36px rgba(0,0,0,.75);
+}
+.ny-globo {
+    position: relative; z-index: 1; display: flex; flex-direction: column; min-height: 320px; padding: 1rem 1.35rem 1rem;
+    border-radius: 26px; color: #011446; background: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,1), inset 0 -1px 0 rgba(1,20,70,.06);
+}
+.ny-barras { flex: 1; display: flex; gap: 4px; margin-right: .5rem; }
+.ny-barra { position: relative; flex: 1; height: 24px; border-radius: 4px; }
+.ny-barra::before, .ny-barra i { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 3px; margin-top: -1.5px; border-radius: 3px; }
+.ny-barra::before { background: #E6E8F2; }
+.ny-barra i { background: linear-gradient(90deg, #E8B931, #F7DC7A); transform: scaleX(0); transform-origin: left; }
+.ny-barra i.ny-barra-llena { transform: scaleX(1); }
+.ny-barra i.ny-barra-corre { animation: ny-barra linear forwards; }
+@keyframes ny-barra { to { transform: scaleX(1); } }
+.ny-barra:focus-visible { outline: 2px solid #585E9F; outline-offset: 1px; }
+.ny-globo-lamina { flex: 1; display: flex; flex-direction: column; }
+.ny-globo-cabeza { display: flex; align-items: center; gap: .75rem; }
+.ny-globo-icono { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px; color: #011446; background: linear-gradient(180deg, #FBE59A, #E8B931); box-shadow: inset 0 1px 0 rgba(255,255,255,.6); }
+.ny-globo-paso { font-size: 13px; font-weight: 800; letter-spacing: .06em; font-variant-numeric: tabular-nums; }
+.ny-globo-paso span { color: #A3A8C4; }
+.ny-globo-titulo { margin-top: .95rem; font-size: clamp(1.35rem, 2vw, 1.65rem); font-weight: 900; line-height: 1.1; letter-spacing: -.025em; }
+.ny-globo-texto { margin-top: .45rem; font-size: 15px; line-height: 1.55; color: #4A5175; }
+.ny-globo-producto {
+    margin-top: 1rem; display: flex; align-items: center; gap: .85rem; padding: .5rem; border-radius: 20px;
+    background: #F5F6FB; box-shadow: inset 0 0 0 1px #E6E8F2; transition: transform .55s var(--ny-suave), box-shadow .55s var(--ny-suave);
+}
+.ny-globo-producto:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1px #D5D8EA, 0 18px 34px -20px rgba(1,20,70,.5); }
+.ny-globo-producto:focus-visible { outline: 2px solid #585E9F; outline-offset: 2px; }
+.ny-globo-foto { flex-shrink: 0; width: 72px; height: 72px; display: grid; place-items: center; overflow: hidden; border-radius: 15px; background: #fff; box-shadow: 0 6px 16px -10px rgba(1,20,70,.35); }
+.ny-globo-foto img { width: 100%; height: 100%; object-fit: contain; transition: transform .7s var(--ny-suave); }
+.ny-globo-producto:hover .ny-globo-foto img { transform: scale(1.1) rotate(-3deg); }
+.ny-globo-datos { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .1rem; }
+.ny-globo-datos b { font-size: 14px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ny-globo-datos small { font-size: 16px; font-weight: 900; letter-spacing: -.01em; }
+.ny-globo-producto .ny-cta-flecha { width: 36px; height: 36px; }
+.ny-mosaico { margin-top: 1rem; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; }
+.ny-mosaico-foto {
+    aspect-ratio: 1; display: grid; place-items: center; padding: .5rem; border-radius: 18px; background: #F5F6FB; box-shadow: inset 0 0 0 1px #E6E8F2;
+    --ny-desde: 14px; animation: ny-entra .8s var(--ny-suave) backwards; animation-delay: calc(.15s + var(--i) * .08s);
+    transition: transform .55s var(--ny-suave), box-shadow .55s var(--ny-suave);
+}
+.ny-mosaico-foto:hover { transform: translateY(-3px) rotate(-1.5deg); box-shadow: inset 0 0 0 1px #D5D8EA, 0 18px 30px -20px rgba(1,20,70,.5); }
+.ny-mosaico-foto:focus-visible { outline: 2px solid #585E9F; outline-offset: 2px; }
+.ny-mosaico-foto img { width: 100%; height: 100%; object-fit: contain; }
+.ny-globo-enlace { margin-top: auto; padding-top: .9rem; align-self: flex-start; display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; font-weight: 800; font-size: 14.5px; color: #011446; }
+.ny-globo-enlace svg { transition: transform .5s var(--ny-suave); }
+.ny-globo-enlace:hover svg { transform: translateX(4px); }
+.ny-globo-enlace:focus-visible { outline: 2px solid #585E9F; outline-offset: 2px; border-radius: 6px; }
+.ny-globo-controles { margin-top: .5rem; padding-top: .6rem; border-top: 1px solid #EEF0F7; display: flex; align-items: center; gap: .4rem; }
+.ny-globo-controles > button { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 999px; color: #011446; background: #F4F5FB; transition: background .3s var(--ny-suave), transform .3s var(--ny-suave); }
+.ny-globo-controles > button:hover { background: #E4E6F2; }
+.ny-globo-controles > button:active { transform: scale(.94); }
+.ny-globo-controles button:focus-visible { outline: 2px solid #585E9F; outline-offset: 2px; }
+
+.ny-oddy-escena { position: absolute; z-index: 2; top: 0; right: clamp(4px, 3vw, 36px); width: var(--oddy-w); }
+.ny-oddy-luz { position: absolute; left: 50%; bottom: 2%; width: 150%; height: 38%; translate: -50% 0; border-radius: 50%; background: radial-gradient(closest-side, rgba(247,220,122,.28), rgba(247,220,122,0)); }
+.ny-portada-oddy { position: relative; width: 100%; height: auto; animation: ny-oddy-entra 1s var(--ny-resorte) .7s backwards; }
+
+@media (max-width: 1023px) {
+    .ny-portada-grilla { grid-template-columns: 1fr; }
+    .ny-presenta { max-width: 620px; }
+}
+@media (max-width: 639px) {
+    .ny-beneficios { grid-template-columns: 1fr 1fr; gap: .6rem .75rem; font-size: 12.5px; }
+    .ny-beneficio-icono { width: 28px; height: 28px; }
+    .ny-saludo-botones .ny-cta { flex: 1 1 100%; justify-content: space-between; }
+    .ny-ano-fondo { -webkit-text-stroke-color: rgba(247,220,122,.13); bottom: 30%; }
+    .ny-presenta { --oddy-w: 132px; }
+    .ny-globo-marco { border-radius: 28px; }
+    .ny-globo { min-height: 0; padding: .85rem 1rem .85rem; border-radius: 22px; }
+    .ny-globo-titulo { font-size: 1.2rem; }
+}
+
+/* ── Oddy: respira, parpadea, mueve cola y orejas; con .oddy-saluda levanta la pata ─────────── */
+.oddy { display: block; overflow: visible; }
+.oddy :where(.oddy-cuerpo, .oddy-cola, .oddy-oreja, .oddy-cabeza, .oddy-parpado, .oddy-boca, .oddy-pata) { transform-box: fill-box; }
+.oddy-cuerpo { transform-origin: 50% 100%; animation: oddy-respira 3.2s cubic-bezier(.45, 0, .55, 1) infinite; }
+@keyframes oddy-respira { 0%, 100% { transform: translateY(0) scale(1, 1); } 50% { transform: translateY(-2.5px) scale(1.012, .994); } }
+.oddy-cola { transform-origin: 12% 88%; animation: oddy-cola .85s cubic-bezier(.45, 0, .55, 1) infinite alternate; }
+@keyframes oddy-cola { from { transform: rotate(-10deg); } to { transform: rotate(10deg); } }
+.oddy-oreja { transform-origin: 50% 6%; }
+.oddy-oreja-i { animation: oddy-oreja-i 3.6s cubic-bezier(.45, 0, .55, 1) infinite; }
+.oddy-oreja-d { animation: oddy-oreja-d 3.6s cubic-bezier(.45, 0, .55, 1) -.7s infinite; }
+@keyframes oddy-oreja-i { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(4deg); } }
+@keyframes oddy-oreja-d { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-4deg); } }
+.oddy-cabeza { transform-origin: 50% 92%; animation: oddy-cabeza 5.4s cubic-bezier(.45, 0, .55, 1) infinite; }
+@keyframes oddy-cabeza { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-3deg); } 62% { transform: rotate(2.2deg); } }
+.oddy-parpado { transform-origin: 50% 0; transform: scaleY(0); animation: oddy-parpadea 4.8s infinite; }
+@keyframes oddy-parpadea { 0%, 91%, 100% { transform: scaleY(0); } 94% { transform: scaleY(1); } 97% { transform: scaleY(0); } }
+.oddy-boca { transform-origin: 50% 0; transform: scaleY(.5); }
+.oddy-boca-habla { animation: oddy-habla 1.6s cubic-bezier(.45, 0, .55, 1) .15s; }
+@keyframes oddy-habla {
+    0% { transform: scaleY(.5); } 10% { transform: scaleY(1); } 20% { transform: scaleY(.35); } 32% { transform: scaleY(.9); }
+    44% { transform: scaleY(.4); } 56% { transform: scaleY(1); } 68% { transform: scaleY(.45); } 82% { transform: scaleY(.8); } 100% { transform: scaleY(.5); }
+}
+/* la pata gira desde el hombro: arriba a la izquierda, saluda y baja (cada 7 s) */
+.oddy-saluda .oddy-pata { transform-origin: 40% 4%; animation: oddy-saluda 7s var(--ny-suave, cubic-bezier(.22, 1, .36, 1)) 1.2s infinite; }
+@keyframes oddy-saluda {
+    0% { transform: rotate(0); } 7% { transform: rotate(150deg); } 11% { transform: rotate(124deg); } 15% { transform: rotate(150deg); }
+    19% { transform: rotate(124deg); } 23% { transform: rotate(148deg); } 31%, 100% { transform: rotate(0); }
+}
+
+@keyframes ny-salta { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+
+/* ── Bienvenida (una sola vez) ───────────────────────────────────────────── */
+/* z 150: encima del encabezado (40) y del carrito (60), debajo del WhatsApp (200) y del aviso de cookies (1200) */
+.ny-bienvenida {
+    position: fixed; inset: 0; z-index: 150; display: grid; place-items: center; padding: 1rem; overflow: hidden;
+    background: radial-gradient(80% 60% at 50% 40%, rgba(11,27,92,.88) 0%, rgba(1,10,38,.94) 100%);
+    animation: ny-aparece .35s ease-out both;
+}
+@keyframes ny-aparece { from { opacity: 0; } to { opacity: 1; } }
+.ny-b-fuego { position: absolute; opacity: 0; animation: ny-estalla 2.2s cubic-bezier(.16, 1, .3, 1) both; }
+.ny-b-fuego-1 { width: 34vmin; height: 34vmin; left: 8%;  top: 8%;  animation-delay: .2s; }
+.ny-b-fuego-2 { width: 26vmin; height: 26vmin; right: 10%; top: 14%; animation-delay: .7s; }
+.ny-b-fuego-3 { width: 30vmin; height: 30vmin; left: 14%; bottom: 10%; animation-delay: 1.2s; }
+.ny-b-fuego-4 { width: 22vmin; height: 22vmin; right: 16%; bottom: 16%; animation-delay: 1.7s; }
+.ny-b-fuego-5 { width: 40vmin; height: 40vmin; left: 50%; top: 2%; margin-left: -20vmin; animation-delay: 2.3s; }
+
+.ny-confeti { position: absolute; inset: 0; pointer-events: none; }
+.ny-confeti i {
+    position: absolute; top: -12px; width: 8px; height: 12px; border-radius: 2px; opacity: 0;
+    animation: ny-cae 3s linear both;
+}
+@keyframes ny-cae {
+    0%   { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0; }
+    8%   { opacity: 1; }
+    100% { transform: translate3d(-24px, 105vh, 0) rotate(540deg); opacity: .9; }
+}
+
+.ny-b-tarjeta {
+    position: relative; width: min(100%, 420px); padding: 1.5rem 1.5rem 1.75rem; border-radius: 28px; text-align: center; color: #fff;
+    background: linear-gradient(180deg, rgba(27,42,107,.92), rgba(1,20,70,.96));
+    border: 1px solid rgba(232,185,49,.55); box-shadow: 0 30px 80px -20px rgba(0,0,0,.6), 0 0 0 6px rgba(232,185,49,.08);
+    outline: none; overflow: hidden;
+    animation: ny-entra-tarjeta .6s cubic-bezier(.23, 1, .32, 1) .1s backwards;
+}
+@keyframes ny-entra-tarjeta { from { opacity: 0; transform: translateY(24px) scale(.94); } to { opacity: 1; transform: none; } }
+.ny-b-cerrar {
+    position: absolute; top: 10px; right: 10px; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 999px;
+    color: rgba(255,255,255,.85); background: rgba(255,255,255,.08); transition: background .15s ease;
+}
+.ny-b-cerrar:hover { background: rgba(255,255,255,.16); }
+.ny-b-cerrar:focus-visible { outline: 2px solid var(--ny-oro-claro, #F7DC7A); outline-offset: 2px; }
+.ny-b-oddy { width: 120px; height: auto; margin: 0 auto; animation: ny-oddy-entra .7s cubic-bezier(.34, 1.56, .64, 1) .35s backwards, ny-salta 1.6s ease-in-out 1.1s infinite; }
+@keyframes ny-oddy-entra { from { opacity: 0; transform: translateY(40px) scale(.6); } to { opacity: 1; transform: none; } }
+
+.ny-b-ano { display: inline-flex; color: #F7DC7A; margin-top: .25rem; font-size: clamp(3.2rem, 14vw, 4.4rem); font-weight: 900; line-height: 1; letter-spacing: -.03em; }
+.ny-b-digito { position: relative; display: inline-block; overflow: hidden; height: 1em; }
+.ny-b-digito > span { display: block; }
+.ny-b-viejo { animation: ny-digito-sale .5s cubic-bezier(.7, 0, .84, 0) 1.1s forwards; }
+.ny-b-nuevo { position: absolute; left: 0; top: 0; transform: translateY(100%); animation: ny-digito-entra .6s cubic-bezier(.34, 1.56, .64, 1) 1.5s forwards; }
+@keyframes ny-digito-sale { to { transform: translateY(-100%); opacity: 0; } }
+@keyframes ny-digito-entra { to { transform: translateY(0); } }
+
+.ny-b-titulo { margin-top: .35rem; font-size: 1.6rem; font-weight: 900; letter-spacing: -.01em; animation: ny-sube .5s ease-out 1.7s both; }
+.ny-b-texto { margin-top: .5rem; font-size: 15px; line-height: 1.5; color: rgba(255,255,255,.82); animation: ny-sube .5s ease-out 1.85s both; }
+.ny-b-botones { margin-top: 1.25rem; display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; animation: ny-sube .5s ease-out 2s both; }
+@keyframes ny-sube { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+/* Lo que queda para que se cierre sola */
+.ny-b-tiempo { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--ny-oro, #E8B931); transform-origin: left; animation: ny-tiempo linear both; }
+@keyframes ny-tiempo { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+/* ── Sin movimiento ──────────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+    .ny-franja, .ny-portada-oddy, .ny-b-oddy, .ny-b-tarjeta, .ny-bienvenida, .ny-b-titulo, .ny-b-texto, .ny-b-botones,
+    .ny-aurora, .ny-estrellas, .ny-sello-punto::after, .oddy *, .ny-oro > span { animation: none; }
+    .ny-linea > span, .ny-entra, .ny-sello, .ny-ano-fondo > span, .ny-mosaico-foto { animation: none; opacity: 1; translate: none; transform: none; }
+    .ny-margen .ny-fuego, .ny-p-fuego, .ny-b-fuego { animation: none; opacity: .35; transform: none; }
+    .ny-confeti { display: none; }
+    .ny-b-viejo { display: none; }
+    .ny-b-nuevo { position: static; transform: none; animation: none; }
+    .ny-b-tiempo { display: none; }
+}

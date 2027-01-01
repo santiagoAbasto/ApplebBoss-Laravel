@@ -6,7 +6,7 @@
     ? ' data-season="' . e($temporada['nombre']) . '" data-season-surface="' . e($temporada['superficie']) . '" data-season-intensity="' . e($temporada['intensidad']) . '"' . ($temporada['animaciones'] ? '' : ' data-season-still')
     : '')
 @php($aniversario = $page['props']['aniversario'] ?? null)
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}"{!! $atributosDeTemporada !!}{!! $aniversario ? ' data-promo="aniversario" data-promo-fase="' . e($aniversario['fase']) . '"' : '' !!}>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}"{!! $atributosDeTemporada !!}{!! $aniversario ? ' data-promo="aniversario" data-promo-fase="' . e($aniversario['fase']) . '"' : '' !!}{!! ($page['props']['anoNuevo'] ?? null) ? ' data-fiesta="ano-nuevo"' : '' !!}>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">

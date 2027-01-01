@@ -71,6 +71,13 @@ class Libelula
             ])->values()->all(),
         ];
 
+        // El vale de bienvenida va restado en el mismo equipo que en el pedido: la deuda suma lo mismo que el total
+        $vale = (float) $pedido->vale_descuento;
+        if ($vale > 0 && ($donde = \App\Support\ValeBienvenida::descuentoEn(array_map(fn ($l, $i) => ['tipo' => $i->tipo, 'nombre' => $i->nombre, 'precio' => $l['costo_unitario']], $payload['lineas_detalle_deuda'], $pedido->items->values()->all()), $vale))) {
+            $payload['lineas_detalle_deuda'][$donde[0]]['costo_unitario'] -= $donde[1];
+            $payload['lineas_detalle_deuda'][$donde[0]]['concepto'] .= ' (con vale de bienvenida)';
+        }
+
         if ($pedido->recargoFactura() > 0) {
             $payload['lineas_detalle_deuda'][] = ['concepto' => 'Factura', 'cantidad' => 1, 'costo_unitario' => $pedido->recargoFactura()];
         }

@@ -5,6 +5,7 @@ namespace App\Support\Checkout;
 use App\Models\CatalogoPublicacion;
 use App\Models\Pedido;
 use App\Support\InventarioCatalogo;
+use App\Support\ValeBienvenida;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -63,8 +64,12 @@ class CreadorDePedido
 
             $subtotal = array_sum(array_column($lineas, 'subtotal'));
             $costoEnvio = Entrega::costo($tipoEntrega, $departamento);
+            // El vale de bienvenida de la cuenta, si le toca (ValeBienvenida): baja el total y la factura va por lo que paga
+            $usuario = auth('cliente')->user(); // solo la cuenta de quien compra, nunca la sesión del equipo
+            $vale = ValeBienvenida::paraPedido($usuario, $lineas, $datos['email_cliente'] ?? null, $datos['telefono_cliente'] ?? null);
+            $descuento = $vale['descuento'] ?? 0;
             $conFactura = (bool) ($datos['factura'] ?? false);
-            $recargo = $conFactura ? self::recargoFactura($subtotal + $costoEnvio) : 0;
+            $recargo = $conFactura ? self::recargoFactura($subtotal + $costoEnvio - $descuento) : 0;
 
             $pedido = Pedido::create([
                 'codigo'             => Pedido::nuevoCodigo(),
@@ -90,7 +95,8 @@ class CreadorDePedido
                 'envio_telefono'     => $aDomicilio ? ($datos['envio_telefono'] ?? $datos['telefono_cliente']) : null,
                 'subtotal'           => $subtotal,
                 'costo_envio'        => $costoEnvio,
-                'total'              => $subtotal + $costoEnvio + $recargo,
+                'vale_descuento'     => $descuento,
+                'total'              => $subtotal + $costoEnvio + $recargo - $descuento,
                 'moneda'             => 'BOB',
                 'estado'             => Pedido::PENDIENTE_PAGO,
                 'metodo_pago'        => $datos['metodo_pago'] ?? null,
@@ -118,6 +124,14 @@ class CreadorDePedido
                 'Pedido creado',
                 'Te guardamos el equipo hasta ' . $pedido->expira_en->format('H:i') . ' para que completes el pago.',
             );
+
+            if ($vale) {
+                ValeBienvenida::canjear($vale['vale'], 'pedido', $pedido->id, $datos['email_cliente'] ?? null, $datos['telefono_cliente'] ?? null);
+                $pedido->registrarEvento('Vale de bienvenida', 'Se descontaron Bs ' . number_format($descuento, 0, ',', '.') . ' y te llevas de regalo ' . ValeBienvenida::REGALO . '.');
+            } elseif (($cuenta = ValeBienvenida::usable($usuario)) && ValeBienvenida::descuentoEn($lineas, (float) $cuenta->monto)) {
+                // Lo esperaba, pero el correo o el teléfono que escribió ya canjeó otro vale: se le dice, sin frenar la compra
+                $pedido->registrarEvento('Vale de bienvenida', ValeBienvenida::YA_USADO);
+            }
 
             return $pedido->load('items', 'eventos');
         }));

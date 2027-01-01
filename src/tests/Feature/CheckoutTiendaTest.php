@@ -23,6 +23,13 @@ class CheckoutTiendaTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // Los montos de acá son sin el vale de bienvenida: ese descuento se prueba en ValeBienvenidaTest
+        \App\Models\ConfiguracionTienda::set('vale_bienvenida_activo', '0');
+    }
+
     private function celular(array $datos = []): Celular
     {
         return Celular::create(array_merge([

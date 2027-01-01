@@ -146,6 +146,12 @@ export default function Show({ pedido, avances = [] }) {
                         <dl className="mt-4 space-y-1 border-t border-slate-100 pt-4 text-sm">
                             <div className="flex justify-between text-slate-600"><dt>Subtotal</dt><dd className="tabular-nums">{bsFmt(pedido.subtotal)}</dd></div>
                             <div className="flex justify-between text-slate-600"><dt>Envío</dt><dd className="tabular-nums">{pedido.costo_envio > 0 ? bsFmt(pedido.costo_envio) : 'Sin costo'}</dd></div>
+                            {pedido.vale && (
+                                <>
+                                    <div className="flex justify-between text-emerald-700"><dt>Vale de bienvenida</dt><dd className="tabular-nums">−{bsFmt(pedido.vale.descuento)}</dd></div>
+                                    <div className="flex justify-between text-slate-600"><dt>Regalo (entrégalo con el equipo)</dt><dd>{pedido.vale.regalo}</dd></div>
+                                </>
+                            )}
                             {pedido.recargo_factura > 0 && (
                                 <div className="flex justify-between text-slate-600"><dt>Recargo por factura</dt><dd className="tabular-nums">{bsFmt(pedido.recargo_factura)}</dd></div>
                             )}

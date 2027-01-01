@@ -3,6 +3,7 @@ import { route } from 'ziggy-js';
 import { Gift, LogOut, MailWarning, Package, Repeat, Search, ShoppingBag, Smartphone, Sparkles, Star, Wrench } from 'lucide-react';
 import StoreLayout, { StoreContainer, money } from '@/Layouts/StoreLayout';
 import TarjetaOferta from '@/Components/Store/TarjetaOferta';
+import { TagIcon } from '@/Components/Store/Icons';
 
 // Lo que la web le resuelve sin escribirle a nadie: así se acostumbra a comprar y consultar por acá.
 const ATAJOS = [
@@ -27,7 +28,54 @@ const fecha = (iso) => (iso
     ? new Date(iso).toLocaleDateString('es-BO', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/La_Paz' })
     : '');
 
-function MiCuenta({ pedidos, perfil, promos = [] }) {
+// Su vale de bienvenida (App\Support\ValeBienvenida): el código personal y cómo usarlo, o que ya lo usó
+function TarjetaVale({ vale, whatsappNumero }) {
+    const wa = whatsappNumero ? `https://wa.me/${whatsappNumero}?text=${encodeURIComponent(`Hola, tengo mi vale de bienvenida ${vale.codigo}.`)}` : null;
+
+    if (vale.estado !== 'disponible') {
+        return (
+            <p className="mt-6 flex items-start gap-2.5 rounded-xl p-4 text-sm" style={{ background: 'var(--surface-muted)', color: 'var(--text-secondary)' }}>
+                <TagIcon className="mt-0.5 h-5 w-5 shrink-0" />
+                {vale.estado === 'usado'
+                    ? `Ya usaste tu vale de bienvenida${vale.usado_en ? ` el ${fecha(vale.usado_en)}` : ''}. ¡Gracias por tu compra!`
+                    : 'Tu correo o tu teléfono ya usó un vale de bienvenida: es uno por persona.'}
+            </p>
+        );
+    }
+
+    return (
+        <section className="mt-6 rounded-2xl border p-5 md:p-6" style={{ borderColor: 'rgba(21,128,61,0.25)', background: 'rgba(21,128,61,0.06)' }} aria-labelledby="vale">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="min-w-0">
+                    <h2 id="vale" className="flex items-center gap-2 text-lg font-black" style={{ color: '#166534' }}>
+                        <TagIcon className="h-5 w-5 shrink-0" /> Tu vale de bienvenida: {money(vale.monto)}
+                    </h2>
+                    <p className="mt-1 text-sm" style={{ color: 'var(--text-secondary)' }}>
+                        Para un celular o un iPad, con {vale.regalo} de regalo. Una sola vez.
+                    </p>
+                </div>
+                <p className="rounded-xl border-2 border-dashed px-4 py-2 text-xl font-black tracking-[0.12em]" style={{ borderColor: '#15803d', color: '#166534' }}>
+                    {vale.codigo}
+                </p>
+            </div>
+            <ol className="mt-4 grid gap-2 text-sm md:grid-cols-2" style={{ color: 'var(--text-secondary)' }}>
+                <li><strong style={{ color: 'var(--text-primary)' }}>En la web:</strong> agrega tu equipo al carrito y paga; el vale se descuenta solo, sin escribir nada.</li>
+                <li><strong style={{ color: 'var(--text-primary)' }}>Por WhatsApp o en la tienda:</strong> dinos tu código y te lo descontamos del precio.</li>
+            </ol>
+            <div className="mt-4 flex flex-wrap gap-3">
+                <Link href="/catalogo" className="inline-block rounded-full px-6 py-2.5 text-sm font-bold text-white" style={{ background: 'var(--ab-navy)' }}>Ver celulares e iPad</Link>
+                {wa && (
+                    <a href={wa} target="_blank" rel="noopener noreferrer" className="inline-block rounded-full border px-6 py-2.5 text-sm font-bold"
+                        style={{ borderColor: 'var(--border-medium)', color: 'var(--text-primary)' }}>
+                        Usarlo por WhatsApp
+                    </a>
+                )}
+            </div>
+        </section>
+    );
+}
+
+function MiCuenta({ pedidos, perfil, promos = [], vale = null }) {
     const filas = pedidos?.data ?? [];
     const { tienda } = usePage().props;
 
@@ -56,6 +104,8 @@ function MiCuenta({ pedidos, perfil, promos = [] }) {
                         Te mandamos un correo para confirmar tu dirección. Confírmala para no perderte los avisos de tus pedidos.
                     </p>
                 )}
+
+                {vale && <TarjetaVale vale={vale} whatsappNumero={tienda?.whatsapp_numero} />}
 
                 {promos.length > 0 && (
                     <section className="mt-9" aria-labelledby="ofertas">

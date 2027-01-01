@@ -10,7 +10,7 @@ export function useAniversario() {
 }
 
 /** Milisegundos que faltan para `objetivo`, con el reloj corregido contra la hora del servidor. Se actualiza cada segundo. */
-function useFaltan(objetivo, ahoraServidor) {
+export function useFaltan(objetivo, ahoraServidor) {
     const [desfase] = useState(() => (ahoraServidor ? Date.parse(ahoraServidor) - Date.now() : 0));
     const calcular = () => Math.max(0, Date.parse(objetivo) - (Date.now() + desfase));
     const [faltan, setFaltan] = useState(calcular);
@@ -43,7 +43,7 @@ function useCuenta(aniversario) {
     return { activa, horas: Math.floor(total / 3600), minutos: Math.floor((total % 3600) / 60), segundos: total % 60 };
 }
 
-function Reloj({ cuenta, grande = false }) {
+export function Reloj({ cuenta, grande = false }) {
     const partes = [[cuenta.horas, 'h'], [cuenta.minutos, 'min'], [cuenta.segundos, 's']];
     return (
         <span className={grande ? 'an-reloj an-reloj-grande' : 'an-reloj'} role="timer" aria-live="off"

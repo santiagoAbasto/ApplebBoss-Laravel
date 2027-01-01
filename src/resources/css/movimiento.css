@@ -1,0 +1,16 @@
+/* Entradas escalonadas del inicio (Components/Store/Reveal.jsx): las tarjetas de una `.ab-escalona` dentro de un
+   <Reveal> esperan ocultas y, cuando la sección entra en pantalla, suben una tras otra.
+   La animación solo rellena hacia atrás (`backwards`): al terminar no deja nada puesto, así no pisa el hover de las tarjetas. */
+.ab-revelar:not(.ab-visto) .ab-escalona > * { opacity: 0; }
+.ab-revelar.ab-visto .ab-escalona > * { animation: ab-sube .9s cubic-bezier(.22, 1, .36, 1) backwards; animation-delay: calc(.08s + var(--ab-n, 0) * 70ms); }
+.ab-escalona > :nth-child(2)  { --ab-n: 1; }
+.ab-escalona > :nth-child(3)  { --ab-n: 2; }
+.ab-escalona > :nth-child(4)  { --ab-n: 3; }
+.ab-escalona > :nth-child(5)  { --ab-n: 4; }
+.ab-escalona > :nth-child(6)  { --ab-n: 5; }
+.ab-escalona > :nth-child(7)  { --ab-n: 6; }
+.ab-escalona > :nth-child(n+8) { --ab-n: 7; }
+@keyframes ab-sube { from { opacity: 0; translate: 0 36px; scale: .97; } to { opacity: 1; translate: 0 0; scale: 1; } }
+@media (prefers-reduced-motion: reduce) {
+    .ab-revelar .ab-escalona > * { opacity: 1 !important; animation: none !important; }
+}

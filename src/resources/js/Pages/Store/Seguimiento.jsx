@@ -353,6 +353,12 @@ export default function Seguimiento({ pedido, token }) {
                             <div className="mt-4 space-y-1.5 border-t pt-3 text-sm" style={{ borderColor: 'var(--border-light)' }}>
                                 <div className="flex justify-between"><span style={{ color: 'var(--text-secondary)' }}>Subtotal</span><span className="tabular-nums">{money(pedido.subtotal)}</span></div>
                                 <div className="flex justify-between"><span style={{ color: 'var(--text-secondary)' }}>Entrega</span><span className="tabular-nums">{pedido.costo_envio > 0 ? money(pedido.costo_envio) : 'Gratis'}</span></div>
+                                {pedido.vale && (
+                                    <>
+                                        <div className="flex justify-between"><span style={{ color: '#15803d' }}>Vale de bienvenida</span><span className="tabular-nums" style={{ color: '#15803d' }}>−{money(pedido.vale.descuento)}</span></div>
+                                        <div className="flex justify-between gap-3"><span style={{ color: 'var(--text-secondary)' }}>Regalo</span><span className="text-right">{pedido.vale.regalo}</span></div>
+                                    </>
+                                )}
                                 {pedido.recargo_factura > 0 && (
                                     <div className="flex justify-between"><span style={{ color: 'var(--text-secondary)' }}>Factura</span><span className="tabular-nums">{money(pedido.recargo_factura)}</span></div>
                                 )}

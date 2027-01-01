@@ -11,6 +11,7 @@ use App\Models\VentaItem;
 use App\Services\GeneradorCodigos;
 use App\Support\Pagos\MetodosDePago;
 use App\Support\Pagos\TipoDeCambio;
+use App\Support\ValeBienvenida;
 
 /**
  * La nota de venta de un pedido web: se crea sola al confirmarse el pago, para que esa venta figure en Ventas y en los
@@ -48,6 +49,12 @@ final class VentaDePedido
             ] + ($producto ? VentaItem::snapshot($item->tipo, $producto) : ['nombre_producto' => $item->nombre]);
         });
 
+        // El vale de bienvenida baja lo cobrado en el mismo equipo que en el pedido: los reportes no cuentan esos Bs como ingreso
+        $vale = (float) $pedido->vale_descuento;
+        if ($vale > 0 && ($donde = ValeBienvenida::descuentoEn($pedido->items->map(fn ($i) => ['tipo' => $i->tipo, 'nombre' => $i->nombre, 'precio' => (float) $i->subtotal])->all(), $vale))) {
+            $lineas = $lineas->map(fn ($l, $i) => $i === $donde[0] ? ['descuento' => $donde[1], 'subtotal' => $l['subtotal'] - $donde[1]] + $l : $l);
+        }
+
         $total     = round((float) $lineas->sum('subtotal'), 2);
         $costo     = round((float) $lineas->sum('precio_invertido'), 2);
         $enDolares = $pedido->metodo_pago === MetodosDePago::BINANCE_PAY && $pedido->pago_monto_usdt > 0;
@@ -76,7 +83,8 @@ final class VentaDePedido
             'metodo_pago'       => $pedido->metodo_pago === MetodosDePago::EFECTIVO_TIENDA ? 'efectivo' : 'qr',
             'moneda'            => $enDolares ? 'USD' : 'BOB',
             'tipo_cambio'       => $tasa > 0 ? round($tasa, 4) : null,
-            'notas_adicionales' => "Pedido web {$pedido->codigo}" . ($pago ? " · Pagado con {$pago}" : '') . $factura,
+            'notas_adicionales' => "Pedido web {$pedido->codigo}" . ($pago ? " · Pagado con {$pago}" : '') . $factura
+                . ($vale > 0 ? ' · Vale de bienvenida ' . ValeBienvenida::codigoDelPedido($pedido) . ': −Bs ' . number_format($vale, 2) . ' · Regalo: ' . ValeBienvenida::REGALO : ''),
             'origen'            => $deMeta ? 'meta' : 'web',
             'anuncio'           => $deMeta ? $pedido->utm_content : null,
             'canal_cierre'      => 'web',

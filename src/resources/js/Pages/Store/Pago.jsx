@@ -326,6 +326,7 @@ function PagoInterno({ pedido, token, qr, transferencia, binance, metodo }) {
                                             : ''}. Total a pagar:{' '}
                                         <strong className="tabular-nums" style={{ color: 'var(--ab-navy)' }}>{money(pedido.total)}</strong>
                                         {pedido.recargo_factura > 0 && ` (incluye ${money(pedido.recargo_factura)} por la factura)`}
+                                        {pedido.vale && `. Ya tiene descontado tu vale de bienvenida de ${money(pedido.vale.descuento)} y te llevas ${pedido.vale.regalo} de regalo.`}
                                     </p>
                                 </div>
 

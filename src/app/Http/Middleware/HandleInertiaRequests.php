@@ -96,12 +96,16 @@ class HandleInertiaRequests extends Middleware
             // Para invitar a crear cuenta: el título de la oferta que verá al entrar (la de bienvenida primero), sin el código
             'ofertaNueva' => fn () => $request->user('cliente') || $request->user('web') ? null
                 : \App\Models\PromoCliente::vigentes()->orderByDesc('solo_nuevos')->latest('id')->value('titulo'),
+            // Vale de bienvenida: null si está apagado, si es del equipo o si esta cuenta ya lo usó; el código es solo el de esta cuenta
+            'valeBienvenida' => fn () => \App\Support\ValeBienvenida::paraLaVista($request),
             'tipoCambio' => fn () => \App\Support\Pagos\TipoDeCambio::paraLaVista(),
             'tienda'  => fn () => static::publicStoreSettings(),
             // Campaña de Navidad: null si está apagada o no corresponde a esta superficie (App\Support\Temporada)
             'temporada' => fn () => \App\Support\Temporada::paraLaVista($request),
             // Promo de aniversario: fase (anuncio | activa) y horas para la cuenta regresiva; null fuera de la promo o en el panel
             'aniversario' => fn () => \App\Support\Aniversario::paraLaVista($request),
+            // Año Nuevo: cuenta hacia el 2027 y si a esta IP le toca la bienvenida (una sola vez); null fuera del tema o en el panel
+            'anoNuevo' => fn () => \App\Support\AnoNuevo::paraLaVista($request),
             'navMenu' => fn () => static::navMenuData(),
             // Contadores del menú del panel (solo para administradores): solicitudes de Trade-In y de servicio técnico sin responder
             'avisosAdmin' => fn () => $request->user('web')?->rol === 'admin' ? static::avisosAdmin() : null,

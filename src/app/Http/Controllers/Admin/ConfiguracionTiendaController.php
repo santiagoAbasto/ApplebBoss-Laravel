@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ConfiguracionTienda;
 use App\Models\StoreLocation;
 use App\Models\StoreService;
+use App\Support\ValeBienvenida;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -35,6 +36,7 @@ class ConfiguracionTiendaController extends Controller
             'configuracion' => $this->valores(),
             'largos'        => self::LARGOS,
             'contexto'      => $this->contexto(),
+            'vale'          => ['activo' => ValeBienvenida::activo(), 'monto' => (int) ValeBienvenida::monto()],
         ]);
     }
 
@@ -49,7 +51,11 @@ class ConfiguracionTiendaController extends Controller
             'tienda_descripcion' => ['nullable', 'string', 'max:' . self::LARGOS['tienda_descripcion']],
             'footer_tagline'     => ['nullable', 'string', 'max:' . self::LARGOS['footer_tagline']],
             'anuncio_barra'      => ['nullable', 'string', 'max:' . self::LARGOS['anuncio_barra']],
+            // El vale de bienvenida es dinero: el monto tiene tope y los vales ya entregados guardan el suyo
+            'vale_bienvenida_activo' => ['sometimes', 'boolean'],
+            'vale_bienvenida_monto'  => ['sometimes', 'integer', 'min:0', 'max:1000'],
         ], [
+            'vale_bienvenida_monto.*'  => 'El vale va en bolivianos enteros, de 0 a 1.000.',
             'whatsapp_numero.required' => 'Escribe el número de WhatsApp o apaga el botón: encendido y sin número, la tienda no puede abrir la conversación.',
             'whatsapp_numero.regex'    => 'El número va con el código de país y solo con números, sin «+», espacios ni guiones. Por ejemplo: 59175904313.',
             'tienda_nombre.required'   => 'La tienda necesita un nombre: es el que el cliente ve en el pie de página y el que lee Google.',
@@ -65,6 +71,13 @@ class ConfiguracionTiendaController extends Controller
 
         foreach (['whatsapp_mensaje', 'tienda_nombre', 'tienda_descripcion', 'footer_tagline', 'anuncio_barra'] as $clave) {
             ConfiguracionTienda::set($clave, $this->limpiar($data[$clave] ?? null));
+        }
+
+        if ($request->has('vale_bienvenida_activo')) {
+            ConfiguracionTienda::set('vale_bienvenida_activo', $data['vale_bienvenida_activo'] ? '1' : '0');
+        }
+        if ($request->has('vale_bienvenida_monto')) {
+            ConfiguracionTienda::set('vale_bienvenida_monto', (string) $data['vale_bienvenida_monto']);
         }
 
         ConfiguracionTienda::clearAllCache();

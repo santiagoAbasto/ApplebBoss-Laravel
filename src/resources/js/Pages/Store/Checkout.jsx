@@ -6,7 +6,7 @@ import ProductVisual from '@/Components/Store/ProductVisual';
 import { datosProducto, eventoMeta } from '@/Components/Store/meta';
 import { IconoEntrega } from '@/Components/Store/Ilustraciones3D';
 import { LogoBinancePay } from '@/Components/Store/BinancePay';
-import { Check, ChevronRight, Clock, ShoppingBag } from '@/Components/Store/Icons';
+import { Check, ChevronRight, Clock, ShoppingBag, TagIcon } from '@/Components/Store/Icons';
 
 // El mapa solo se descarga si el cliente elige delivery: el de Google si la tienda tiene clave, si no el de respaldo
 const MapaDelivery = lazy(() => import('@/Components/Store/MapaDelivery'));
@@ -84,7 +84,7 @@ function Campo({ label, error, children, requerido = false }) {
 const inputCls = 'h-11 w-full rounded-xl border px-3.5 text-sm outline-none transition-shadow focus:ring-2';
 const inputStyle = { borderColor: 'var(--border-light)', background: 'var(--surface-white)', color: 'var(--text-primary)' };
 
-function CheckoutInterno({ entrega = [], destinos = [], metodos = [], cliente = {}, mapa = null, factura }) {
+function CheckoutInterno({ entrega = [], destinos = [], metodos = [], cliente = {}, mapa = null, factura, vale = null }) {
     const { cart, total, syncing } = useStoreCart();
     const disponibles = useMemo(() => cart.filter((i) => i.available !== false), [cart]);
     const noDisponibles = useMemo(() => cart.filter((i) => i.available === false), [cart]);
@@ -129,7 +129,10 @@ function CheckoutInterno({ entrega = [], destinos = [], metodos = [], cliente = 
     const destino = destinos.find((d) => d.departamento === data.envio_departamento);
     const opcionDelivery = entrega.find((o) => o.valor === 'delivery');
     const costoEnvio = esEnvio ? (destino?.costo ?? 0) : esDelivery ? (opcionDelivery?.costo ?? 0) : 0;
-    const monto = total + costoEnvio;
+    // Vale de bienvenida: la misma cuenta que hace el servidor (ValeBienvenida::descuentoEn), en el celular o iPad más caro
+    const precioCalifica = Math.max(0, ...disponibles.filter((i) => i.vale).map((i) => Number(i.price ?? 0)));
+    const descuentoVale = vale?.monto ? Math.min(vale.monto, precioCalifica) : 0;
+    const monto = total + costoEnvio - descuentoVale;
     const costoFactura = recargoFactura(monto, factura);
     const totalFinal = monto + (data.factura ? costoFactura : 0);
     const enUsdt = useUsdt();
@@ -431,6 +434,22 @@ function CheckoutInterno({ entrega = [], destinos = [], metodos = [], cliente = 
                                             {esEnvio ? (destino ? etiquetaCosto(costoEnvio) : 'Elige departamento') : esDelivery ? etiquetaCosto(costoEnvio) : 'Retiro en tienda'}
                                         </span>
                                     </div>
+                                    {descuentoVale > 0 && (
+                                        <>
+                                            <div className="flex justify-between">
+                                                <span className="flex items-center gap-1.5" style={{ color: '#15803d' }}><TagIcon className="h-3.5 w-3.5" /> Vale de bienvenida</span>
+                                                <span className="font-bold tabular-nums" style={{ color: '#15803d' }}>−{money(descuentoVale)}</span>
+                                            </div>
+                                            <div className="flex justify-between gap-3">
+                                                <span style={{ color: 'var(--text-secondary)' }}>Regalo</span>
+                                                <span className="text-right font-bold" style={{ color: 'var(--text-primary)' }}>{vale.regalo}</span>
+                                            </div>
+                                        </>
+                                    )}
+                                    {vale?.monto > 0 && descuentoVale === 0 && (
+                                        <p className="text-xs" style={{ color: 'var(--text-muted)' }}>Tu vale de bienvenida de {money(vale.monto)} se aplica a celulares y iPad.</p>
+                                    )}
+                                    {vale?.aviso && <p className="text-xs" style={{ color: 'var(--text-muted)' }}>{vale.aviso}</p>}
                                     {data.factura && (
                                         <div className="flex justify-between">
                                             <span style={{ color: 'var(--text-secondary)' }}>Factura{costoFactura > 0 && ` (${factura.recargo}%)`}</span>

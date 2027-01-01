@@ -1,6 +1,7 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import { BienvenidaNavidad, TapaDeRegalo } from '@/Components/Temporada';
 import { PortadaDeAniversario, useAniversario } from '@/Components/Aniversario';
+import { PortadaDeAnoNuevo, useAnoNuevo } from '@/Components/AnoNuevo';
 import {
     ArrowRight, BadgeCheck, ChevronDown, Exchange,
     MapPin, MessageCircle, Scan, ShieldCheck, Smartphone, Watch, Wrench,
@@ -104,7 +105,7 @@ function Categories({ categories, tone }) {
     return (
         <Section tone={tone} labelledBy="home-categorias">
             <SectionHeading id="home-categorias" title="¿Qué estás buscando?" href="/catalogo" cta="Todo el catálogo" />
-            <div className={`grid gap-3 ${withStock.length >= 4 ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5' : 'grid-cols-2 sm:grid-cols-3'}`}>
+            <div className={`ab-escalona grid gap-3 ${withStock.length >= 4 ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5' : 'grid-cols-2 sm:grid-cols-3'}`}>
                 {withStock.map((cat) => <TarjetaCategoria key={cat.slug} cat={cat} />)}
             </div>
         </Section>
@@ -165,11 +166,11 @@ function ProductSection({ id, eyebrow, title, subtitle, products, cta, ctaHref, 
             <SectionHeading id={id} eyebrow={eyebrow} title={title} subtitle={subtitle} href={ctaHref} cta={cta} dark={dark} />
 
             {products.length <= 2 ? (
-                <div className="space-y-4">
+                <div className="ab-escalona space-y-4">
                     {products.map((p) => <ProductSpotlight key={p.key} product={p} onAdd={add} />)}
                 </div>
             ) : (
-                <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4">
+                <div className="ab-escalona grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4">
                     {products.map((p, i) => (
                         dark ? (
                             <div key={p.key} className="rounded-2xl bg-white p-3">
@@ -438,16 +439,18 @@ function hasContent(section, data) {
 }
 
 // ─── Renderer de sección por tipo ────────────────────────────────────────────
-function SectionRenderer({ section, products, tone, featured, categories, totalAvailable, faqs, services, locations, novedades, resenas, resenasResumen }) {
+function SectionRenderer({ section, products, tone, featured, vitrina, categories, totalAvailable, faqs, services, locations, novedades, resenas, resenasResumen }) {
     const s = section.settings ?? {};
     const hid = `home-sec-${section.id}`;
     const nombre = useNombreTienda();
     const conPromo = useAniversario()?.fase === 'activa';
+    const conAnoNuevo = Boolean(useAnoNuevo());
     switch (section.type) {
         case 'hero':
             // Con la promo de aniversario activa su portada reemplaza al hero de siempre (vuelve sola al terminar o al apagarla).
             // Con la campaña de Navidad encendida, su bloque de bienvenida va justo debajo del hero
-            return <><PortadaDeAniversario />{!conPromo && <HeroMac featured={featured} totalAvailable={totalAvailable} cmsSettings={s} />}<BienvenidaNavidad /></>;
+            // Con el Año Nuevo, la portada de Oddy toma su lugar (vuelve sola al terminar el tema)
+            return <><PortadaDeAniversario />{!conPromo && (conAnoNuevo ? <PortadaDeAnoNuevo featured={[...vitrina, ...featured]} /> : <HeroMac featured={featured} totalAvailable={totalAvailable} cmsSettings={s} />)}<BienvenidaNavidad /></>;
         case 'trust':
             return <TrustBar />;
         case 'featured':
@@ -576,6 +579,9 @@ export default function Home({ sections, featured, categories, totalAvailable, f
             tone: section.type in FIXED_TONE ? FIXED_TONE[section.type] : (light++ % 2 === 0 ? 'white' : 'muted'),
         }));
 
+    // Los equipos que ya muestra el inicio: la portada de Año Nuevo elige de acá los que presenta Oddy
+    const vitrina = rendered.flatMap((r) => r.products ?? []);
+
     // Los datos del negocio para Google ya NO se pintan acá. Los imprime el servidor en el <head>
     // (App\Support\Seo\DatosEstructurados), así Google los lee sin ejecutar JavaScript y —sobre todo—
     // existe un solo Store para la tienda. Tener dos le impedía saber cuál es el negocio de verdad.
@@ -589,6 +595,7 @@ export default function Home({ sections, featured, categories, totalAvailable, f
                     products={products}
                     tone={tone}
                     featured={featured}
+                    vitrina={vitrina}
                     categories={categories}
                     totalAvailable={totalAvailable}
                     faqs={faqs}

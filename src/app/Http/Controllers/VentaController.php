@@ -26,6 +26,7 @@ use App\Models\Reserva;
 use App\Models\ReservaItem;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
+use App\Support\ValeBienvenida;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Validator;
 use App\Support\CondicionInventario;
@@ -641,6 +642,8 @@ class VentaController extends Controller
             'opcionesOrigen' => \App\Support\Ventas\OrigenDeVenta::opciones(),
             // Lo que necesitan los formularios del inventario para cargar los equipos que entrega el cliente
             'formularioPermuta' => PermutasRecibidas::formulario(),
+            // Para mostrar el descuento del vale de bienvenida antes de registrar: el monto real lo pone el vale en el servidor
+            'valeMonto' => ValeBienvenida::activo() ? ValeBienvenida::monto() : null,
         ];
 
         if (auth()->user()->rol === 'admin') {
@@ -696,6 +699,7 @@ class VentaController extends Controller
             'items.*.cantidad' => 'required|integer|min:1',
             'items.*.descuento' => 'nullable|numeric|min:0',
             'items.*.costo' => 'nullable|numeric|gt:0|max:999999.99',
+            'vale_codigo' => 'nullable|string|max:20',
             'equipo' => 'required_if:tipo_venta,servicio_tecnico|string',
             'detalle_servicio' => 'required_if:tipo_venta,servicio_tecnico|string',
             'tecnico' => 'required_if:tipo_venta,servicio_tecnico|string',
@@ -750,6 +754,19 @@ class VentaController extends Controller
             $aplicaPermuta = false;
             $itemsValidados = $this->buildValidatedSaleItems($request->items, $reserva);
             $precioInvertidoTotal = 0;
+
+            // Vale de bienvenida (WhatsApp → venta): el servidor valida el código y descuenta su monto del celular o iPad
+            $vale = ValeBienvenida::paraVenta($request->input('vale_codigo'), $request->correo_cliente, $request->telefono_cliente);
+            if ($vale) {
+                $donde = ValeBienvenida::descuentoEn(array_map(fn ($i) => [
+                    'tipo' => $i['tipo'], 'nombre' => $i['producto']->modelo ?? $i['producto']->nombre ?? '', 'precio' => $i['subtotal'],
+                ], $itemsValidados), (float) $vale->monto);
+                if (! $donde) {
+                    throw ValidationException::withMessages(['vale_codigo' => 'El vale de bienvenida es para un celular o un iPad: agrega uno a la venta.']);
+                }
+                $itemsValidados[$donde[0]]['descuento'] += $donde[1];
+                $itemsValidados[$donde[0]]['subtotal'] -= $donde[1];
+            }
 
             foreach ($itemsValidados as $item) {
                 $subtotal += $item['subtotal'];
@@ -827,6 +844,13 @@ class VentaController extends Controller
 
             // De qué anuncio o canal salió la venta (Meta Ads): campos opcionales del formulario
             \App\Support\Ventas\OrigenDeVenta::aplicar($request, $venta);
+            if ($vale) {
+                ValeBienvenida::canjear($vale, 'venta', $venta->id, $venta->correo_cliente, $venta->telefono_cliente);
+                $nota = "Vale de bienvenida {$vale->codigo}: −Bs " . number_format((float) $donde[1], 2) . ' · Regalo: ' . ValeBienvenida::REGALO;
+                $actual = (string) $venta->notas_adicionales;
+                $venta->notas_adicionales = $actual === '' ? $nota
+                    : (\App\Support\TextoEnriquecido::tieneFormato($actual) ? $actual . '<p>' . e($nota) . '</p>' : $actual . "\n" . $nota);
+            }
             $venta->save();
             /* ======================================================
  * 5) CREAR ITEMS (CON SNAPSHOT BI PROFESIONAL)

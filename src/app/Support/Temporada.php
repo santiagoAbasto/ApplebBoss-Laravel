@@ -126,8 +126,8 @@ class Temporada
         try {
             $ajustes = self::ajustes();
 
-            // Durante la promo de aniversario la tienda se viste de aniversario, no de Navidad
-            return self::activa($ajustes) && $ajustes['navidad_publico'] && ! Aniversario::activa()
+            // Durante la promo de aniversario o el Año Nuevo la tienda se viste de eso, no de Navidad
+            return self::activa($ajustes) && $ajustes['navidad_publico'] && ! Aniversario::activa() && ! AnoNuevo::activa()
                 ? ['intensidad' => $ajustes['navidad_intensidad_publico'], 'luces' => $ajustes['navidad_luces'], 'animaciones' => $ajustes['navidad_animaciones']]
                 : null;
         } catch (\Throwable) {
@@ -186,8 +186,8 @@ class Temporada
 
             $publico = $superficie === 'publico';
 
-            // Durante la promo de aniversario la tienda se viste de aniversario (App\Support\Aniversario), no de Navidad
-            if ($publico && $previa === null && Aniversario::activa()) {
+            // Durante la promo de aniversario o el Año Nuevo la tienda se viste de eso (Aniversario, AnoNuevo), no de Navidad
+            if ($publico && $previa === null && (Aniversario::activa() || AnoNuevo::activa())) {
                 return null;
             }
 
