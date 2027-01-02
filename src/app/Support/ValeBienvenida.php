@@ -213,9 +213,10 @@ final class ValeBienvenida
     public static function paraLaVista(Request $request): ?array
     {
         try {
-            if (! self::activo() || $request->user('web')) {
+            if (! self::activo()) {
                 return null;
             }
+            // El equipo con sesión en el panel ve la tienda igual que un visitante (pedido del dueño, 01-01-2027)
             $cliente = $request->user('cliente');
             if (! $cliente) {
                 return self::datos(self::monto(), false, null);

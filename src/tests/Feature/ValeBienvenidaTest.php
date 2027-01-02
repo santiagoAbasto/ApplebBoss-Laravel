@@ -314,10 +314,11 @@ class ValeBienvenidaTest extends TestCase
         $this->assertSame(0, Vale::count(), 'un visitante no crea vales');
     }
 
-    public function test_el_equipo_y_las_cuentas_con_pedidos_no_ven_el_vale(): void
+    public function test_el_equipo_ve_lo_mismo_que_un_visitante_y_las_cuentas_con_pedidos_no_ven_el_vale(): void
     {
         $this->actingAs(User::factory()->create(['rol' => 'vendedor']))->get('/catalogo')
-            ->assertInertia(fn (Assert $p) => $p->where('valeBienvenida', null));
+            ->assertInertia(fn (Assert $p) => $p->where('valeBienvenida.codigo', null)->where('valeBienvenida.conCuenta', false));
+        $this->assertSame(0, Vale::count(), 'el equipo no recibe vale');
 
         // Ya compró antes de que existiera el vale: no es un cliente nuevo
         $antiguo = $this->cliente();
