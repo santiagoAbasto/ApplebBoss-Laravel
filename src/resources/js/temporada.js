@@ -72,7 +72,11 @@ function aplicarAniversario(aniversario) {
 /** Año Nuevo (App\Support\AnoNuevo): el mismo atributo que escribe app.blade.php. */
 function aplicarAnoNuevo(anoNuevo) {
     document.documentElement.toggleAttribute('data-fiesta', Boolean(anoNuevo));
-    if (anoNuevo) document.documentElement.setAttribute('data-fiesta', 'ano-nuevo');
+    if (!anoNuevo) return;
+    document.documentElement.setAttribute('data-fiesta', 'ano-nuevo');
+    // La guirnalda del encabezado se recoge al bajar, igual que las luces de Navidad
+    vigilarScroll(true);
+    alDesplazar();
 }
 
 export function aplicarTemporada(temporada) {

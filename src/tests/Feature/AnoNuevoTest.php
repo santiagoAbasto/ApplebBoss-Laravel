@@ -13,7 +13,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 /**
- * Año Nuevo: prendido del 31-12 hasta el 01-01 a las 23:59 (hora de Bolivia), reemplaza a la Navidad en la tienda y
+ * Año Nuevo: prendido del 31-12 hasta el 08-01 a las 23:59 (hora de Bolivia; el dueño lo alargó una semana), reemplaza a la Navidad en la tienda y
  * vuelve a dejarla sola; la bienvenida sale una vez por IP y la IP se guarda solo como hash.
  */
 class AnoNuevoTest extends TestCase
@@ -30,15 +30,17 @@ class AnoNuevoTest extends TestCase
         return $this->withServerVariables(['REMOTE_ADDR' => $ip])->get($url);
     }
 
-    public function test_se_prende_el_31_y_se_apaga_solo_al_terminar_el_01_01(): void
+    public function test_se_prende_el_31_y_se_apaga_solo_al_terminar_el_08_01(): void
     {
         $this->a('2026-12-30 23:59');
         $this->assertFalse(AnoNuevo::activa());
         $this->a('2026-12-31 20:30');
         $this->assertTrue(AnoNuevo::activa());
-        $this->a('2027-01-01 23:59:59');
-        $this->assertTrue(AnoNuevo::activa());
         $this->a('2027-01-02 00:00');
+        $this->assertTrue(AnoNuevo::activa());
+        $this->a('2027-01-08 23:59:59');
+        $this->assertTrue(AnoNuevo::activa());
+        $this->a('2027-01-09 00:00');
         $this->assertFalse(AnoNuevo::activa());
 
         ConfiguracionTienda::set('anonuevo_modo', 'apagado');
@@ -62,7 +64,7 @@ class AnoNuevoTest extends TestCase
         $this->assertStringContainsString('data-fiesta="ano-nuevo"', $html);
         $this->assertStringNotContainsString('data-season=', $html);
 
-        $this->a('2027-01-02 00:00');
+        $this->a('2027-01-09 00:00');
         $html = $this->desde('10.0.0.1')->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where('anoNuevo', null)->where('temporada.nombre', 'christmas'))
             ->getContent();

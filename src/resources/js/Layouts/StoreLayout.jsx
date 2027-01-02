@@ -1,5 +1,5 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import { BienvenidaDeAnoNuevo, FranjaDeAnoNuevo, FuegosDeMargen, GorroDeAnoNuevo } from '@/Components/AnoNuevo';
+import { BienvenidaDeAnoNuevo, FranjaDeAnoNuevo, FuegosDeMargen, GorroDeAnoNuevo, GuirnaldaDeAnoNuevo, PieDeAnoNuevo, TiraDeAnoNuevo } from '@/Components/AnoNuevo';
 import { BanderinesDeAniversario, CintaDeAniversario, FiestaDelPie, FranjaDeAniversario, GlobosDeMargen, GorroDeAniversario } from '@/Components/Aniversario';
 import { ControlDeMusica, CabeceraDelCarrito, CieloDelCarrito, IconoDeCarrito, AdornosDeMargen, PaisajeDelPie, AvisoDeVistaPrevia, ControlDeEfectos, EnNavidad, FranjaDeCampana, GorroDeMarca, Ilustracion, LucesDeEncabezado, Nieve, Rama, TiraDeTemporada, useTemporada } from '@/Components/Temporada';
 import { Check, ChevronDown, ChevronRight, Exchange, GitCompare, Mail, Menu, Package, Search, ShieldCheck, ShoppingBag, Trash2, Wrench, X } from '@/Components/Store/Icons';
@@ -190,6 +190,7 @@ const MEGA_MENU_STATIC = [
 function MegaMenuItem({ item, acceso = false }) {
     const [open, setOpen] = useState(false);
     const timerRef = useRef(null);
+    useEffect(() => router.on('navigate', () => setOpen(false)), []);
 
     const handleEnter = () => { clearTimeout(timerRef.current); setOpen(true); };
     const handleLeave = () => { timerRef.current = setTimeout(() => setOpen(false), 120); };
@@ -294,6 +295,7 @@ function StoreHeader({ cart, cartOpen, setCartOpen, menuOpen, setMenuOpen, abrir
     const mobileItems = ((navMenu?.mobile?.length > 0) ? navMenu.mobile : MEGA_MENU_STATIC)
         .filter((item) => !ACCESOS_RAPIDOS.some((a) => a.href === item.href));
     const [searchOpen, setSearchOpen] = useState(false);
+    useEffect(() => router.on('navigate', () => setSearchOpen(false)), []);
 
     const openSearch = () => setSearchOpen(true);
     const closeSearch = () => setSearchOpen(false);
@@ -549,6 +551,7 @@ function StoreHeader({ cart, cartOpen, setCartOpen, menuOpen, setMenuOpen, abrir
             <SearchOverlay open={searchOpen} onClose={closeSearch} />
             <LucesDeEncabezado />
             <BanderinesDeAniversario />
+            <GuirnaldaDeAnoNuevo />
         </header>
     );
 }
@@ -1009,7 +1012,15 @@ function loadStored() {
     try { return JSON.parse(localStorage.getItem(CART_KEY) || '[]'); } catch { return []; }
 }
 
+// El marco de la tienda (encabezado, carrito, adornos, botones flotantes) se monta UNA vez: app.jsx lo pone como diseño
+// persistente de las páginas de la tienda. Antes cada página lo armaba de nuevo al navegar y todo parpadeaba.
+const EnMarcoTienda = createContext(false);
+
 export default function StoreLayout({ children }) {
+    return useContext(EnMarcoTienda) ? children : <MarcoTienda>{children}</MarcoTienda>;
+}
+
+export function MarcoTienda({ children }) {
     const [stored, setStored]   = useState([]);
     const [hydrated, setHydrated] = useState([]);
     const [syncing, setSyncing] = useState(false);
@@ -1107,6 +1118,9 @@ export default function StoreLayout({ children }) {
         return () => { document.body.style.overflow = ''; };
     }, [cartOpen]);
 
+    // Con el marco fijo, el menú del celular, el carrito y el acceso se cierran al cambiar de página (antes los cerraba el remontaje)
+    useEffect(() => router.on('navigate', () => { setMenuOpen(false); setCartOpen(false); setAccesoAbierto(false); }), []);
+
     useEffect(() => {
         const handler = (e) => { if (e.key === 'Escape') { setCartOpen(false); setMenuOpen(false); } };
         window.addEventListener('keydown', handler);
@@ -1114,6 +1128,7 @@ export default function StoreLayout({ children }) {
     }, []);
 
     return (
+        <EnMarcoTienda.Provider value>
         <CartContext.Provider value={{ cart, add, remove, total, open: () => setCartOpen(true), clear, restaurar, syncing }}>
             <CompareProvider>
                 {/* Las fuentes (Figtree y Barlow) se cargan una sola vez en app.blade.php: si el link viviera acá,
@@ -1129,6 +1144,7 @@ export default function StoreLayout({ children }) {
 
                     <TiraDeTemporada />
                     <CintaDeAniversario />
+                    <TiraDeAnoNuevo />
 
                     <main id="main-content">
                         {children}
@@ -1136,6 +1152,7 @@ export default function StoreLayout({ children }) {
 
                     <PaisajeDelPie />
                     <FiestaDelPie />
+                    <PieDeAnoNuevo />
                     <NewsletterBar />
                     <StoreFooter abrirAcceso={abrirAcceso} />
 
@@ -1157,5 +1174,6 @@ export default function StoreLayout({ children }) {
                 </div>
             </CompareProvider>
         </CartContext.Provider>
+        </EnMarcoTienda.Provider>
     );
 }

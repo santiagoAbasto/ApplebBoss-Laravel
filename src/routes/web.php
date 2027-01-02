@@ -311,6 +311,11 @@ Route::middleware(['auth', 'verified', 'permiso'])
         Route::get('/configuracion/tienda', [ConfiguracionTiendaController::class, 'edit'])->name('configuracion.tienda.edit');
         Route::post('/configuracion/tienda', [ConfiguracionTiendaController::class, 'update'])->name('configuracion.tienda.update');
 
+        // Temas de temporada: Aniversario, Año Nuevo y Navidad, cada uno con su interruptor y sus fechas (Admin\TemasController)
+        Route::get('/configuracion/temas', [\App\Http\Controllers\Admin\TemasController::class, 'index'])->name('configuracion.temas.index');
+        Route::post('/configuracion/temas/{tema}', [\App\Http\Controllers\Admin\TemasController::class, 'actualizar'])
+            ->whereIn('tema', ['aniversario', 'ano-nuevo', 'navidad'])->name('configuracion.temas.actualizar');
+
         // Campaña de Navidad: la apariencia de temporada de la tienda y del panel (App\Support\Temporada)
         Route::prefix('configuracion/navidad')->name('configuracion.navidad.')->controller(\App\Http\Controllers\Admin\CampanaNavidadController::class)->group(function () {
             Route::get('/', 'edit')->name('edit');

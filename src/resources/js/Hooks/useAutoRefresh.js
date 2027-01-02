@@ -24,6 +24,8 @@ export function useAutoRefresh(only = [], intervalMs = DEFAULT_INTERVAL) {
         only,
         preserveScroll: true,
         preserveState: true,
+        // Refresco de fondo: sin barra de carga, para que la pantalla no parpadee cada 10 s
+        showProgress: false,
       });
     };
 

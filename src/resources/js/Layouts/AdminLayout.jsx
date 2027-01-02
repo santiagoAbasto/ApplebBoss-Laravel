@@ -5,7 +5,8 @@ import {
   Wrench,
 } from 'lucide-react';
 import IconoUsuarios from '@/Components/Admin/IconoUsuarios';
-import PanelShell, { AB, DISPLAY_FONT } from '@/Layouts/PanelShell';
+import PanelShell, { AB, DISPLAY_FONT, useEnMarcoPanel } from '@/Layouts/PanelShell';
+import { Head } from '@inertiajs/react';
 
 export { AB, DISPLAY_FONT };
 
@@ -52,9 +53,7 @@ const NAV = [
     { r: 'admin.trade-in.index', icon: Repeat, label: 'Trade-In', aviso: 'trade_in', modulo: 'tienda' },
     { r: 'admin.solicitudes-servicio.index', icon: Wrench, label: 'Solicitudes de servicio', aviso: 'solicitud_servicio', modulo: 'tienda' },
     { r: 'admin.configuracion.tienda.edit', icon: Settings, label: 'Configuración', modulo: 'tienda' },
-    { r: 'admin.configuracion.navidad.edit', icon: Gift, label: 'Campaña de Navidad', modulo: 'tienda' },
-    // Solo administradores: cambia los precios de proveedor y del stock propio
-    { r: 'admin.configuracion.aniversario.edit', icon: PartyPopper, label: 'Aniversario', modulo: '*' },
+    { r: 'admin.configuracion.temas.index', icon: PartyPopper, label: 'Temas de temporada', modulo: 'tienda', tambien: ['admin.configuracion.navidad.*', 'admin.configuracion.aniversario.*'] },
   ] },
   { key: 'marketing', label: 'Marketing y Google', items: [
     { r: 'admin.promos-clientes.index', icon: Gift, label: 'Ofertas para clientes', modulo: 'marketing' },
@@ -76,14 +75,21 @@ const NAV = [
   ] },
 ];
 
+// Dentro del armazón fijo (app.jsx) la pantalla solo aporta su título; sin él, arma el armazón como antes
 export default function AdminLayout({ children, title }) {
+  const titulo = title ? `${title} | Apple Boss` : 'Panel de Administración | Apple Boss';
+  if (useEnMarcoPanel()) return <><Head title={titulo} />{children}</>;
+  return <MarcoAdmin headTitle={titulo}>{children}</MarcoAdmin>;
+}
+
+export function MarcoAdmin({ children, headTitle = null }) {
   return (
     <PanelShell
       nav={NAV}
       homeRoute="admin.dashboard"
-      headTitle={title ? `${title} | Apple Boss` : 'Panel de Administración | Apple Boss'}
       migaPorDefecto="Panel de administración"
       filtrarPorPermisos
+      headTitle={headTitle}
     >
       {children}
     </PanelShell>

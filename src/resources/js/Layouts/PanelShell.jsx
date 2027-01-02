@@ -1,8 +1,8 @@
 import '@/bootstrap'; // window.axios con X-Requested-With para los formularios del panel (la tienda no lo carga)
 import { BienvenidaDelPanel, GorroDeMarca, RemateDelMenu } from '@/Components/Temporada';
-import { Head, Link, useForm, usePage } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { route } from 'ziggy-js';
 import { ChevronDown, ExternalLink, LogOut, Menu, UserPlus, X } from 'lucide-react';
 import ConfirmLogoutModal from '@/Components/ConfirmLogoutModal';
@@ -46,6 +46,8 @@ export function puede(permisos, modulo) {
 export function isActive(item) {
     try {
         if (route().current(item.r)) return true;
+        // Pantallas que viven dentro de otra entrada del menú (Navidad y Aniversario, dentro de Temas de temporada)
+        if (item.tambien?.some((r) => route().current(r))) return true;
         if (item.exact) return false;
         return route().current(item.r.replace(/\.[^.]+$/, '') + '.*');
     } catch {
@@ -328,6 +330,12 @@ function Topbar({ nav, migaPorDefecto, tema, onMenu, onLogout }) {
 }
 
 // ─── Armazón compartido por el panel de administración y el del vendedor ─────
+// El armazón del panel se monta UNA vez (app.jsx lo pone como diseño persistente): dentro de él, AdminLayout y
+// VendedorLayout solo ponen el título. Antes se remontaba en cada pantalla y sus hojas de estilo se quitaban y volvían
+// a cargar: de ahí el parpadeo.
+const EnMarcoPanel = createContext(false);
+export const useEnMarcoPanel = () => useContext(EnMarcoPanel);
+
 export default function PanelShell({
     children,
     nav,
@@ -365,10 +373,11 @@ export default function PanelShell({
     }, [sidebarOpen]);
 
     const logout = () => { setSidebarOpen(false); setShowLogoutModal(true); };
+    useEffect(() => router.on('navigate', () => setSidebarOpen(false)), []);
 
     return (
-        <>
-            <Head title={headTitle} />
+        <EnMarcoPanel.Provider value>
+            {headTitle && <Head title={headTitle} />}
 
             {/* Bootstrap de las pantallas internas antiguas, sin las utilidades que chocan con Tailwind (scripts/sbadmin-compat.py) */}
             <link rel="stylesheet" href="/sbadmin/vendor/fontawesome-free/css/all.min.css" />
@@ -421,12 +430,14 @@ export default function PanelShell({
                 <div className="flex min-h-screen flex-col" style={{ marginLeft: isDesktop ? SIDEBAR_W : 0 }}>
                     <Topbar nav={nav} migaPorDefecto={migaPorDefecto} tema={t} onMenu={() => setSidebarOpen(true)} onLogout={logout} />
 
+                    {/* La llave es la ruta sin filtros: filtrar, paginar o buscar no vuelve a montar la pantalla (antes cada cambio
+                        de la dirección la borraba y la hacía aparecer de nuevo). La entrada parte casi opaca: sin destello. */}
                     <motion.main
-                        key={url}
+                        key={url.split('?')[0]}
                         className="flex-1 px-4 py-6 lg:px-8 lg:py-8"
-                        initial={reduce ? false : { opacity: 0, y: 8 }}
+                        initial={reduce ? false : { opacity: 0.5, y: 4 }}
                         animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+                        transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
                     >
                         {esInicio && <BienvenidaDelPanel />}
                         {children}
@@ -439,6 +450,6 @@ export default function PanelShell({
                 onClose={() => setShowLogoutModal(false)}
                 onConfirm={() => post(route('logout'))}
             />
-        </>
+        </EnMarcoPanel.Provider>
     );
 }

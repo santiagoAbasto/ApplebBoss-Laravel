@@ -1,5 +1,6 @@
 import { Boxes, CalendarCheck, Hammer, LayoutDashboard, PlusCircle, Receipt, ShoppingCart, Users } from 'lucide-react';
-import PanelShell from '@/Layouts/PanelShell';
+import PanelShell, { useEnMarcoPanel } from '@/Layouts/PanelShell';
+import { Head } from '@inertiajs/react';
 
 /**
  * Panel del vendedor: el mismo armazón que el de administración (PanelShell),
@@ -25,15 +26,22 @@ const NAV = [
   ] },
 ];
 
+// Dentro del armazón fijo (app.jsx) la pantalla solo aporta su título; sin él, arma el armazón como antes
 export default function VendedorLayout({ children, title }) {
+  const titulo = title ? `${title} | Apple Boss` : 'Panel del Vendedor | Apple Boss';
+  if (useEnMarcoPanel()) return <><Head title={titulo} />{children}</>;
+  return <MarcoVendedor headTitle={titulo}>{children}</MarcoVendedor>;
+}
+
+export function MarcoVendedor({ children, headTitle = null }) {
   return (
     <PanelShell
       nav={NAV}
       homeRoute="vendedor.dashboard"
-      headTitle={title ? `${title} | Apple Boss` : 'Panel del Vendedor | Apple Boss'}
       migaPorDefecto="Panel del vendedor"
       insignia="Vendedor"
       tema="vendedor"
+      headTitle={headTitle}
     >
       {children}
     </PanelShell>

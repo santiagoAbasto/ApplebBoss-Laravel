@@ -113,6 +113,55 @@ export function FuegosDeMargen() {
     );
 }
 
+/** Guirnalda de estrellas doradas colgando bajo el encabezado, en todas las páginas. Se recoge al bajar. */
+export function GuirnaldaDeAnoNuevo() {
+    return useAnoNuevo() ? <span className="ny-guirnalda" aria-hidden="true" /> : null;
+}
+
+// Tira de las páginas interiores: el saludo según por dónde anda. Pago y pedido quedan limpios; la portada tiene su bloque.
+const TIRAS = [
+    [ZONA_LIMPIA, null],
+    [/^\/$/, null],
+    [/^\/trade-in/, 'Estrena en el 2027: tu equipo vale como parte de pago'],
+    [/^\/servicio-tecnico/, 'Tu equipo listo para empezar el 2027'],
+    [/^\/(mi-cuenta|ingresar|crear-cuenta|forgot-password|reset-password)/, '¡Feliz 2027 de parte de Apple Boss!'],
+    [/^\/(catalogo|colecciones|iphone|mac|apple|seminuevos|myskin|accesorios|productos|comparar)/, 'Empieza el 2027 estrenando'],
+    [/./, '¡Feliz 2027 de parte de Apple Boss!'],
+];
+
+/** Tira de Año Nuevo entre el encabezado y el contenido de cada página interior: cielo de noche, oro y dos fuegos. */
+export function TiraDeAnoNuevo() {
+    const anoNuevo = useAnoNuevo();
+    const { url } = usePage();
+    const texto = anoNuevo ? TIRAS.find(([patron]) => patron.test(url))?.[1] : null;
+    if (!texto) return null;
+
+    return (
+        <div className="ny-tira">
+            <div className="ny-tira-contenido">
+                <Fuego className="ny-tira-fuego" />
+                <p>{texto}</p>
+                <Fuego color="#C6CB36" className="ny-tira-fuego ny-tira-fuego-2" />
+            </div>
+        </div>
+    );
+}
+
+/** Remate del pie: el cielo de la fiesta sobre el borde de arriba, en todas las páginas salvo el pago. */
+export function PieDeAnoNuevo() {
+    const anoNuevo = useAnoNuevo();
+    const { url } = usePage();
+    if (!anoNuevo || ZONA_LIMPIA.test(url)) return null;
+
+    return (
+        <div className="ny-pie">
+            <span className="ny-pie-fuegos" aria-hidden="true"><Fuego /><Fuego color="#9AA4E8" /></span>
+            <p className="ny-pie-texto"><b>¡Feliz 2027!</b> Gracias por elegirnos este año</p>
+            <span className="ny-pie-fuegos" aria-hidden="true"><Fuego color="#C6CB36" /><Fuego /></span>
+        </div>
+    );
+}
+
 /**
  * La bienvenida animada: una sola vez por visitante. El servidor la autoriza solo la primera vez que ve la IP
  * (`anoNuevo.bienvenida`) y el navegador la recuerda en localStorage. Se cierra sola a los 8 s, con la X, con
@@ -194,7 +243,7 @@ function laminas(vale) {
         { clave: 'hola', icono: ShoppingBag, titulo: '¡Hola! Soy Oddy', texto: 'Te muestro todo lo que tienes en appleboss.com.bo para empezar el 2027 con todo.', href: '/catalogo', boton: 'Ver el catálogo' },
         ...(vale ? [{
             clave: 'vale', icono: BadgeCheck, titulo: `Tu vale de ${bs(vale.monto)}`,
-            texto: `Crea tu cuenta y úsalo en iPhone, celulares o iPad, con funda y vidrio templado de regalo. Vale una sola vez por persona.`,
+            texto: `Crea tu cuenta y úsalo en celulares, iPad o MacBook, con funda y vidrio templado de regalo. Vale una sola vez por persona.`,
             href: vale.conCuenta ? '/mi-cuenta' : '/crear-cuenta', boton: vale.conCuenta ? 'Ver mi vale' : 'Crear mi cuenta',
         }] : []),
         { clave: 'iphone', icono: ShoppingBag, titulo: 'iPhone nuevos y seminuevos', texto: 'Cada equipo con su precio en bolivianos, su estado y su garantía a la vista.', href: '/iphone', boton: 'Ver iPhone', elige: (p) => p.category === 'celulares' && /iphone/i.test(p.name ?? '') },

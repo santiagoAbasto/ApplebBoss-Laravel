@@ -372,3 +372,71 @@ a.ny-franja:hover .ny-franja-accion { text-decoration: underline; }
     .ny-b-nuevo { position: static; transform: none; animation: none; }
     .ny-b-tiempo { display: none; }
 }
+
+/* ═════ Año Nuevo en toda la tienda (02-01-2027): cada página, del encabezado al pie. El pago queda limpio. ═════ */
+
+/* Acentos: el lima de marca pasa a oro; los botones principales ganan un filete dorado; WhatsApp conserva su verde */
+html[data-fiesta="ano-nuevo"] { --ab-lime: var(--ny-oro-claro); --ms-lime: var(--ny-oro-claro); }
+html[data-fiesta="ano-nuevo"] :is(a, button)[style*="background: var(--ab-navy)"],
+html[data-fiesta="ano-nuevo"] :is(a, button)[style*="background-color: var(--ab-navy)"] {
+    box-shadow: inset 0 0 0 1px rgba(247, 220, 122, .6), 0 6px 16px -10px rgba(1, 20, 70, .7);
+}
+html[data-fiesta="ano-nuevo"] .ab-wa-boton { box-shadow: 0 0 0 2px var(--ny-oro-claro), 0 10px 24px -8px rgba(0, 0, 0, .35); }
+
+/* La franja brilla con un destello que cruza (transform), no moviendo el fondo: así no se repinta en cada cuadro */
+.ny-franja { position: relative; overflow: hidden; isolation: isolate; animation: none; background-size: 100% 100%; }
+.ny-franja::after {
+    content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+    background: linear-gradient(100deg, transparent 35%, rgba(255, 255, 255, .5) 50%, transparent 65%);
+    transform: translateX(-100%); animation: ny-destello 6s cubic-bezier(.45, 0, .55, 1) infinite;
+}
+@keyframes ny-destello { 60%, 100% { transform: translateX(100%); } }
+
+/* Guirnalda bajo el encabezado, en todas las páginas: cuelga sin ocupar alto y se recoge al bajar */
+.ny-guirnalda {
+    position: absolute; left: 0; right: 0; top: 100%; height: 24px; z-index: 1; pointer-events: none;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='24' viewBox='0 0 120 24'%3E%3Cpath d='M0 1.5 Q30 9 60 1.5 T120 1.5' fill='none' stroke='%23E8B931' stroke-width='1.2' opacity='.85'/%3E%3Cline x1='30' y1='5.2' x2='30' y2='12' stroke='%23E8B931' stroke-width='.8' opacity='.8'/%3E%3Cpath d='M30.0 11.3 L31.3 14.7 L34.9 14.9 L32.1 17.2 L33.1 20.7 L30.0 18.7 L26.9 20.7 L27.9 17.2 L25.1 14.9 L28.7 14.7Z' fill='%23F7DC7A'/%3E%3Cline x1='90' y1='5.2' x2='90' y2='9' stroke='%23E8B931' stroke-width='.8' opacity='.8'/%3E%3Ccircle cx='90' cy='11.5' r='2.4' fill='%239AA4E8'/%3E%3Ccircle cx='60' cy='3.4' r='1.2' fill='%23ffffff'/%3E%3Ccircle cx='8' cy='3' r='1' fill='%23C6CB36'/%3E%3Ccircle cx='112' cy='3' r='1' fill='%23C6CB36'/%3E%3C/svg%3E") repeat-x 0 0 / 120px 24px;
+    transform-origin: top; transition: opacity .3s ease, transform .3s ease;
+}
+html[data-season-scrolled] [data-header-tienda] .ny-guirnalda { opacity: 0; transform: scaleY(.5); }
+
+/* Tira de las páginas interiores: cielo de noche con estrellas quietas, el saludo en oro y dos fuegos */
+.ny-tira {
+    position: relative; overflow: hidden; color: var(--ny-oro-claro);
+    background: linear-gradient(180deg, var(--ny-noche) 0%, var(--ny-noche-2) 100%);
+    border-bottom: 1px solid rgba(232, 185, 49, .35);
+}
+.ny-tira::before {
+    content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .7;
+    background-image:
+        radial-gradient(1.2px 1.2px at 8% 35%, #fff 50%, transparent 52%), radial-gradient(1px 1px at 22% 75%, #fff 50%, transparent 52%),
+        radial-gradient(1.4px 1.4px at 37% 30%, #F7DC7A 50%, transparent 52%), radial-gradient(1px 1px at 63% 70%, #fff 50%, transparent 52%),
+        radial-gradient(1.3px 1.3px at 78% 32%, #fff 50%, transparent 52%), radial-gradient(1px 1px at 92% 68%, #F7DC7A 50%, transparent 52%);
+}
+.ny-tira-contenido {
+    position: relative; display: flex; align-items: center; justify-content: center; gap: .75rem;
+    max-width: 1224px; margin: 0 auto; padding: 24px 1rem 12px; min-height: 60px;
+}
+.ny-tira p { margin: 0; font-size: 13.5px; font-weight: 700; letter-spacing: .01em; text-align: center; text-wrap: balance; }
+.ny-tira-fuego { width: 28px; height: 28px; flex-shrink: 0; opacity: 0; animation: ny-estalla 3.6s cubic-bezier(.16, 1, .3, 1) infinite; }
+.ny-tira-fuego-2 { animation-delay: 1.8s; }
+
+/* Remate del pie */
+.ny-pie {
+    display: flex; align-items: center; justify-content: center; gap: 1rem; padding: 14px 1rem;
+    background: var(--ny-noche); border-top: 1px solid rgba(232, 185, 49, .45);
+}
+.ny-pie-texto { margin: 0; font-size: 13px; font-weight: 600; color: rgba(255, 255, 255, .88); text-align: center; }
+.ny-pie-texto b { color: var(--ny-oro-claro); font-weight: 800; }
+.ny-pie-fuegos { display: inline-flex; gap: .35rem; }
+.ny-pie-fuegos .ny-fuego { width: 22px; height: 22px; opacity: 0; animation: ny-estalla 3.6s cubic-bezier(.16, 1, .3, 1) infinite; }
+.ny-pie-fuegos .ny-fuego:nth-child(2) { animation-delay: 1.2s; }
+.ny-pie-fuegos:last-child .ny-fuego:nth-child(1) { animation-delay: 2.4s; }
+@media (max-width: 479px) { .ny-pie { gap: .6rem; } .ny-pie-fuegos .ny-fuego:nth-child(2) { display: none; } }
+
+/* Sin movimiento: quien lo pide en su sistema o apaga los efectos ve todo quieto */
+@media (prefers-reduced-motion: reduce) {
+    .ny-franja::after { animation: none; opacity: 0; }
+    .ny-tira-fuego, .ny-pie-fuegos .ny-fuego { animation: none; opacity: .6; transform: none; }
+}
+html[data-season-still] .ny-franja::after { animation: none; opacity: 0; }

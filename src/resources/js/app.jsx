@@ -12,14 +12,25 @@ import { createRoot } from 'react-dom/client';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Apple Boss';
 
+// Cada marco se descarga aparte y solo cuando hace falta: quien compra no baja el código del panel
+const TIENDA_FUERA_DE_STORE = ['Auth/ForgotPassword', 'Auth/ResetPassword', 'Errores/Tienda'];
+const MARCOS = [
+    [(n) => n.startsWith('Store/') || TIENDA_FUERA_DE_STORE.includes(n), () => import('./Layouts/StoreLayout').then((m) => m.MarcoTienda)],
+    [(n) => n.startsWith('Admin/'), () => import('./Layouts/AdminLayout').then((m) => m.MarcoAdmin)],
+    [(n) => n.startsWith('Vendedor/'), () => import('./Layouts/VendedorLayout').then((m) => m.MarcoVendedor)],
+];
+
 createInertiaApp({
     // Las páginas públicas ya traen el título completo desde SEO por página; solo se agrega la marca si falta.
     title: (title) => (!title ? appName : title.includes(appName) ? title : `${title} - ${appName}`),
-    resolve: (name) =>
-        resolvePageComponent(
-            `./Pages/${name}.jsx`,
-            import.meta.glob('./Pages/**/*.jsx'),
-        ),
+    // Diseño persistente: la tienda, el panel y el panel del vendedor montan su marco (encabezado, menú, carrito, adornos)
+    // una sola vez y al navegar solo cambia el contenido. Sin esto todo se volvía a armar en cada página y parpadeaba.
+    resolve: async (name) => {
+        const pagina = await resolvePageComponent(`./Pages/${name}.jsx`, import.meta.glob('./Pages/**/*.jsx'));
+        const marco = MARCOS.find(([es]) => es(name))?.[1];
+        if (marco && !pagina.default.layout) pagina.default.layout = await marco();
+        return pagina;
+    },
     setup({ el, App, props }) {
         const root = createRoot(el);
 

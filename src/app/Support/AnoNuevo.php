@@ -13,18 +13,18 @@ use Illuminate\Support\Facades\Cache;
  * Navidad en la tienda, como hizo el aniversario; al terminar, la tienda vuelve sola a como estaba. El panel no cambia.
  *
  * Igual que la Navidad y el aniversario: claves en `configuracion_tienda`, hora de Bolivia, intervalo [inicio, fin)
- * contra el reloj del servidor, sin cron. Para apagarlo antes: `anonuevo_modo` = apagado.
+ * contra el reloj del servidor, sin cron. Se prende, se apaga y se cambian sus fechas en Tienda online → Temas de temporada.
  *
  * La bienvenida no se repite: el navegador la recuerda (localStorage) y el servidor recuerda la IP, guardada como
  * HMAC-SHA256 con la clave de la app (nunca la IP en texto) en la caché, que vence al terminar el tema.
  */
 class AnoNuevo
 {
-    // shortcut: fechas del Año Nuevo 2027 pedidas por el dueño; para otro año, guardarlas en ConfiguracionTienda
+    // Fechas del Año Nuevo 2027 pedidas por el dueño; se cambian y se apagan en Tienda online → Temas de temporada
     public const CLAVES = [
         'anonuevo_modo'   => 'programado', // apagado | programado
         'anonuevo_inicio' => '2026-12-31T00:00',
-        'anonuevo_fin'    => '2027-01-02T00:00', // exclusivo: prendido hasta el viernes 01-01 a las 23:59
+        'anonuevo_fin'    => '2027-01-09T00:00', // exclusivo: una semana más, hasta el viernes 08-01 a las 23:59 (dueño, 02-01)
     ];
 
     public const MEDIANOCHE = '2027-01-01T00:00';
