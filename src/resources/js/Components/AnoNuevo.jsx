@@ -321,7 +321,7 @@ function Portada({ featured }) {
                     <div className="ny-saludo-botones ny-entra" style={{ '--i': 4 }}>
                         {conCuenta
                             ? <BotonFlecha href="/catalogo">Ver el catálogo</BotonFlecha>
-                            : <BotonFlecha href="/crear-cuenta">{vale ? `Crear mi cuenta y recibir ${bs(vale.monto)}` : 'Crear mi cuenta'}</BotonFlecha>}
+                            : <BotonFlecha href="/crear-cuenta">{vale ? <>Crear mi cuenta y recibir <span className="whitespace-nowrap">{bs(vale.monto)}</span></> : 'Crear mi cuenta'}</BotonFlecha>}
                         <BotonFlecha href={conCuenta ? '/seminuevos' : '/catalogo'} claro>{conCuenta ? 'Ver seminuevos' : 'Ver el catálogo'}</BotonFlecha>
                     </div>
                     <ul className="ny-beneficios ny-entra" style={{ '--i': 5 }}>

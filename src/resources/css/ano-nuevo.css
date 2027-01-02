@@ -252,12 +252,16 @@ a.ny-franja:hover .ny-franja-accion { text-decoration: underline; }
 .ny-oddy-luz { position: absolute; left: 50%; bottom: 2%; width: 150%; height: 38%; translate: -50% 0; border-radius: 50%; background: radial-gradient(closest-side, rgba(247,220,122,.28), rgba(247,220,122,0)); }
 .ny-portada-oddy { position: relative; width: 100%; height: auto; animation: ny-oddy-entra 1s var(--ny-resorte) .7s backwards; }
 
+/* minmax(0, …) y min-width: 0: una columna «1fr» crece hasta el texto más largo que no corta (el nombre del producto
+   en la tarjeta de Oddy va en una línea) y en el celular empujaba toda la portada fuera de la pantalla (01-01-2027) */
+.ny-portada-grilla > * { min-width: 0; }
+.ny-sello { max-width: 100%; }
 @media (max-width: 1023px) {
-    .ny-portada-grilla { grid-template-columns: 1fr; }
+    .ny-portada-grilla { grid-template-columns: minmax(0, 1fr); }
     .ny-presenta { max-width: 620px; }
 }
 @media (max-width: 639px) {
-    .ny-beneficios { grid-template-columns: 1fr 1fr; gap: .6rem .75rem; font-size: 12.5px; }
+    .ny-beneficios { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .6rem .75rem; font-size: 12.5px; }
     .ny-beneficio-icono { width: 28px; height: 28px; }
     .ny-saludo-botones .ny-cta { flex: 1 1 100%; justify-content: space-between; }
     .ny-ano-fondo { -webkit-text-stroke-color: rgba(247,220,122,.13); bottom: 30%; }

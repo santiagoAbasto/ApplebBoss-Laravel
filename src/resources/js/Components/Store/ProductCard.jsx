@@ -47,7 +47,8 @@ export default function ProductCard({ product, onAdd, priority = false }) {
     const datos = [
         marca && !contiene(nombre, marca) ? marca : null,
         bateria,
-        ...(product.specs ?? []).filter((x) => x && !contiene(nombre, x)).slice(0, 1),
+        // Sin «12 GB» sueltos: en la tarjeta la RAM se confunde con la capacidad
+        ...(product.specs ?? []).filter((x) => x && !contiene(nombre, x) && !/^\d+\s*(GB|TB)$/i.test(x)).slice(0, 1),
     ].filter(Boolean);
 
     return (

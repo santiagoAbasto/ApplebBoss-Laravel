@@ -273,6 +273,8 @@ class HubController extends Controller
             'garantia'    => ($g = $pub->garantiaCobertura()) ? "{$g['meses']} meses de garantía por el negocio" : null,
             'garantia_extendida' => $g['extra'] ?? 0,
             'is_myskin'   => $pub->esMyskin(),
+            // Celular o iPad: igual que el catálogo, la tarjeta muestra el precio con el vale de bienvenida
+            'vale'        => \App\Support\ValeBienvenida::califica($pub->producto_tipo, $pub->titulo),
             'is_featured' => $pub->destacado,
             'available'   => $available,
             'summary'     => $pub->resumen,

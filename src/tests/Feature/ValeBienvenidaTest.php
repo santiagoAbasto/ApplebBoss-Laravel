@@ -549,4 +549,12 @@ class ValeBienvenidaTest extends TestCase
         $this->venderEnPanel($this->iphone(), $vale->codigo, ['telefono_cliente' => '71230077'])->assertOk();
         $this->assertSame('59171230077', $vale->fresh()->telefono_canje);
     }
+
+    public function test_las_tarjetas_de_seminuevos_tambien_saben_si_llevan_vale(): void
+    {
+        $this->iphone();
+        CatalogoPublicacion::query()->update(['condicion' => 'Seminuevo']);
+
+        $this->get('/seminuevos')->assertInertia(fn (Assert $page) => $page->where('celulares.0.vale', true));
+    }
 }
