@@ -129,7 +129,7 @@ function CheckoutInterno({ entrega = [], destinos = [], metodos = [], cliente = 
     const destino = destinos.find((d) => d.departamento === data.envio_departamento);
     const opcionDelivery = entrega.find((o) => o.valor === 'delivery');
     const costoEnvio = esEnvio ? (destino?.costo ?? 0) : esDelivery ? (opcionDelivery?.costo ?? 0) : 0;
-    // Vale de bienvenida: la misma cuenta que hace el servidor (ValeBienvenida::descuentoEn), en el celular o iPad más caro
+    // Vale de bienvenida: la misma cuenta que hace el servidor (ValeBienvenida::descuentoEn), en el celular, iPad o MacBook más caro
     const precioCalifica = Math.max(0, ...disponibles.filter((i) => i.vale).map((i) => Number(i.price ?? 0)));
     const descuentoVale = vale?.monto ? Math.min(vale.monto, precioCalifica) : 0;
     const monto = total + costoEnvio - descuentoVale;
@@ -447,7 +447,7 @@ function CheckoutInterno({ entrega = [], destinos = [], metodos = [], cliente = 
                                         </>
                                     )}
                                     {vale?.monto > 0 && descuentoVale === 0 && (
-                                        <p className="text-xs" style={{ color: 'var(--text-muted)' }}>Tu vale de bienvenida de {money(vale.monto)} se aplica a celulares y iPad.</p>
+                                        <p className="text-xs" style={{ color: 'var(--text-muted)' }}>Tu vale de bienvenida de {money(vale.monto)} se aplica a celulares, iPad y MacBook.</p>
                                     )}
                                     {vale?.aviso && <p className="text-xs" style={{ color: 'var(--text-muted)' }}>{vale.aviso}</p>}
                                     {data.factura && (

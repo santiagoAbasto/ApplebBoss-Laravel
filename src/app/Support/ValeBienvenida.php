@@ -13,7 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
 /**
- * El vale de bienvenida: Bs 200 (ConfiguracionTienda) menos en un celular o un iPad, una sola vez por persona, con
+ * El vale de bienvenida: Bs 200 (ConfiguracionTienda) menos en un celular, un iPad o una MacBook, una sola vez por persona, con
  * funda y vidrio templado de regalo en esa misma compra.
  *
  *  - Cada cuenta de cliente sin pedidos recibe su propio código (AB-XXXXXX), que se crea solo la primera vez que hace
@@ -52,11 +52,18 @@ final class ValeBienvenida
         return max(0.0, (float) (ConfiguracionTienda::get('vale_bienvenida_monto') ?? self::CLAVES['vale_bienvenida_monto']));
     }
 
-    /** ¿El vale sirve para este producto? Celulares de cualquier marca (nuevos o seminuevos) e iPad; no Mac, accesorios ni servicios. */
+    /**
+     * ¿El vale sirve para este producto? Celulares de cualquier marca, iPad y MacBook (nuevos o seminuevos). No iMac, Mac
+     * mini ni Mac Studio, ni accesorios («Magic Keyboard para iPad», «Funda para MacBook») ni servicios: va por el
+     * comienzo del nombre. Las MacBook llegan como «computadora» (inventario y proveedor); se acepta también producto_apple.
+     */
     public static function califica(?string $tipo, ?string $nombre): bool
     {
+        $nombre = trim((string) $nombre);
+
         return $tipo === 'celular'
-            || ($tipo === 'producto_apple' && preg_match('/^(apple\s+)?ipad\b/i', trim((string) $nombre)) === 1);
+            || ($tipo === 'producto_apple' && preg_match('/^(apple\s+)?ipad\b/i', $nombre) === 1)
+            || (in_array($tipo, ['computadora', 'producto_apple'], true) && preg_match('/^(apple\s+)?macbook\b/i', $nombre) === 1);
     }
 
     /**

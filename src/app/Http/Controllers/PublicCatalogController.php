@@ -412,7 +412,7 @@ class PublicCatalogController extends Controller
                 'type'      => $pub->producto_tipo,
                 'condition' => $pub->condicion,
                 'is_myskin' => $pub->esMyskin(),
-                // Celular o iPad: el checkout muestra el vale de bienvenida (el servidor lo vuelve a decidir al crear el pedido)
+                // Celular, iPad o MacBook: el checkout muestra el vale de bienvenida (el servidor lo vuelve a decidir al crear el pedido)
                 'vale'      => \App\Support\ValeBienvenida::califica($pub->producto_tipo, $pub->titulo),
                 'images'    => $this->serializeImagenes($pub),
                 'url'       => route('store.product', $pub->slug),
@@ -491,7 +491,7 @@ class PublicCatalogController extends Controller
             'garantia'          => ($g = $pub->garantiaCobertura()) ? "{$g['meses']} meses de garantía por el negocio" : null,
             'garantia_extendida' => $g['extra'] ?? 0,
             'is_myskin'      => $pub->esMyskin(),
-            // Celular o iPad: con la prop `valeBienvenida`, la tarjeta y la ficha muestran el precio con el vale
+            // Celular, iPad o MacBook: con la prop `valeBienvenida`, la tarjeta y la ficha muestran el precio con el vale
             'vale'           => \App\Support\ValeBienvenida::califica($pub->producto_tipo, $pub->titulo),
             'is_featured'    => $pub->destacado,
             'available'      => $available,

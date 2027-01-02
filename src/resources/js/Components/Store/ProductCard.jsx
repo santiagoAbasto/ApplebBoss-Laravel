@@ -149,7 +149,7 @@ export default function ProductCard({ product, onAdd, priority = false }) {
                     </button>
                 </div>
 
-                {/* Vale (solo celulares e iPad; el servidor dice si le toca) y crédito (solo equipos de la tienda): letra chica */}
+                {/* Vale (solo celulares, iPad y MacBook; el servidor dice si le toca) y crédito (solo equipos de la tienda): letra chica */}
                 <div className="mt-1.5 space-y-0.5">
                     <PrecioConVale product={product} />
                     {product.credito && (

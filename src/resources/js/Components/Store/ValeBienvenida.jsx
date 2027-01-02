@@ -1,7 +1,7 @@
 import { usePage } from '@inertiajs/react';
 import { TagIcon } from '@/Components/Store/Icons';
 
-// El vale de bienvenida (App\Support\ValeBienvenida): Bs 200 menos en un celular o un iPad, una vez por persona.
+// El vale de bienvenida (App\Support\ValeBienvenida): Bs 200 menos en un celular, un iPad o una MacBook, una vez por persona.
 // El servidor decide a quién le toca (prop `valeBienvenida`) y qué producto califica (`product.vale`); acá solo se muestra.
 
 const bs = (v) => new Intl.NumberFormat('es-BO', { style: 'currency', currency: 'BOB', maximumFractionDigits: 0 }).format(v);

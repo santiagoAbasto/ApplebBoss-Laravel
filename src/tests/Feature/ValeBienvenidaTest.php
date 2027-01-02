@@ -180,7 +180,14 @@ class ValeBienvenidaTest extends TestCase
         $this->assertEquals(5200 + 90 - 200, (float) Pedido::sole()->total);
         // Un Magic Keyboard o un Pencil «para iPad» no es un iPad
         $this->assertFalse(ValeBienvenida::califica('producto_apple', 'Magic Keyboard para iPad Pro'));
-        $this->assertFalse(ValeBienvenida::califica('computadora', 'MacBook Air M2'));
+        // MacBook sí (inventario y proveedor la traen como «computadora»); otros Mac y fundas, no
+        $this->assertTrue(ValeBienvenida::califica('computadora', 'MacBook Air M2'));
+        $this->assertTrue(ValeBienvenida::califica('computadora', 'MACBOOK AIR M5 2026 13" 16GB/512GB'));
+        $this->assertTrue(ValeBienvenida::califica('producto_apple', 'Apple MacBook Pro 14 M5 Pro'));
+        $this->assertFalse(ValeBienvenida::califica('computadora', 'iMac 24 M4'));
+        $this->assertFalse(ValeBienvenida::califica('computadora', 'Mac mini M4'));
+        $this->assertFalse(ValeBienvenida::califica('producto_general', 'Funda para MacBook Air 13'));
+        $this->assertFalse(ValeBienvenida::califica('producto_general', 'MacBook sleeve'));
         $this->assertTrue(ValeBienvenida::califica('celular', 'Samsung Galaxy S24'));
     }
 

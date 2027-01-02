@@ -51,7 +51,7 @@ function TarjetaVale({ vale, whatsappNumero }) {
                         <TagIcon className="h-5 w-5 shrink-0" /> Tu vale de bienvenida: {money(vale.monto)}
                     </h2>
                     <p className="mt-1 text-sm" style={{ color: 'var(--text-secondary)' }}>
-                        Para un celular o un iPad, con {vale.regalo} de regalo. Una sola vez.
+                        Para un celular, un iPad o una MacBook, con {vale.regalo} de regalo. Una sola vez.
                     </p>
                 </div>
                 <p className="rounded-xl border-2 border-dashed px-4 py-2 text-xl font-black tracking-[0.12em]" style={{ borderColor: '#15803d', color: '#166534' }}>
@@ -63,7 +63,7 @@ function TarjetaVale({ vale, whatsappNumero }) {
                 <li><strong style={{ color: 'var(--text-primary)' }}>Por WhatsApp o en la tienda:</strong> dinos tu código y te lo descontamos del precio.</li>
             </ol>
             <div className="mt-4 flex flex-wrap gap-3">
-                <Link href="/catalogo" className="inline-block rounded-full px-6 py-2.5 text-sm font-bold text-white" style={{ background: 'var(--ab-navy)' }}>Ver celulares e iPad</Link>
+                <Link href="/catalogo" className="inline-block rounded-full px-6 py-2.5 text-sm font-bold text-white" style={{ background: 'var(--ab-navy)' }}>Ver equipos</Link>
                 {wa && (
                     <a href={wa} target="_blank" rel="noopener noreferrer" className="inline-block rounded-full border px-6 py-2.5 text-sm font-bold"
                         style={{ borderColor: 'var(--border-medium)', color: 'var(--text-primary)' }}>

@@ -262,7 +262,7 @@ export default function Tienda({ configuracion, largos = {}, contexto = {}, vale
             <StepCard
               step="3"
               title="Vale de bienvenida"
-              subtitle="Cada cuenta nueva recibe su código personal: Bs menos en un celular o iPad, con funda y vidrio templado de regalo. Uno por persona."
+              subtitle="Cada cuenta nueva recibe su código personal: Bs menos en un celular, iPad o MacBook, con funda y vidrio templado de regalo. Uno por persona."
               actions={(
                 <label className="flex cursor-pointer items-center gap-2.5 text-[13px] font-semibold text-slate-600">
                   <Switch

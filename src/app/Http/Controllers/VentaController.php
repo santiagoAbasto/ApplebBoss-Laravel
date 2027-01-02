@@ -755,14 +755,14 @@ class VentaController extends Controller
             $itemsValidados = $this->buildValidatedSaleItems($request->items, $reserva);
             $precioInvertidoTotal = 0;
 
-            // Vale de bienvenida (WhatsApp → venta): el servidor valida el código y descuenta su monto del celular o iPad
+            // Vale de bienvenida (WhatsApp → venta): el servidor valida el código y descuenta su monto del celular, iPad o MacBook
             $vale = ValeBienvenida::paraVenta($request->input('vale_codigo'), $request->correo_cliente, $request->telefono_cliente);
             if ($vale) {
                 $donde = ValeBienvenida::descuentoEn(array_map(fn ($i) => [
                     'tipo' => $i['tipo'], 'nombre' => $i['producto']->modelo ?? $i['producto']->nombre ?? '', 'precio' => $i['subtotal'],
                 ], $itemsValidados), (float) $vale->monto);
                 if (! $donde) {
-                    throw ValidationException::withMessages(['vale_codigo' => 'El vale de bienvenida es para un celular o un iPad: agrega uno a la venta.']);
+                    throw ValidationException::withMessages(['vale_codigo' => 'El vale de bienvenida es para un celular, un iPad o una MacBook: agrega uno a la venta.']);
                 }
                 $itemsValidados[$donde[0]]['descuento'] += $donde[1];
                 $itemsValidados[$donde[0]]['subtotal'] -= $donde[1];
