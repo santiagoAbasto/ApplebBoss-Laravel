@@ -172,8 +172,8 @@ Route::controller(\App\Http\Controllers\CheckoutController::class)->group(functi
     // Comprar exige cuenta: el pedido queda atado a alguien y la persona puede seguirlo
     // sin códigos. El pago y el estado NO piden sesión: se abren con el token que va en
     // el correo, que es lo que permite pagar desde otro dispositivo.
-    Route::get('/checkout', 'mostrar')->name('checkout')->middleware([\App\Http\Middleware\CuentaParaComprar::class, 'throttle:60,1'])->block();
-    Route::post('/checkout', 'guardar')->name('checkout.guardar')->middleware([\App\Http\Middleware\CuentaParaComprar::class, 'throttle:10,1,comprar']);
+    Route::get('/checkout', 'mostrar')->name('checkout')->middleware([\App\Http\Middleware\CuentaParaComprar::class, \App\Http\Middleware\PideTelefono::class, 'throttle:60,1'])->block();
+    Route::post('/checkout', 'guardar')->name('checkout.guardar')->middleware([\App\Http\Middleware\CuentaParaComprar::class, \App\Http\Middleware\PideTelefono::class, 'throttle:10,1,comprar']);
     Route::get('/pedido/{codigo}/pago', 'pago')->name('checkout.pago')->middleware('throttle:60,1');
     Route::post('/pedido/{codigo}/pago/reportar', 'reportarPago')->name('checkout.reportar')->middleware('throttle:10,1,comprobante');
     Route::get('/pedido/{codigo}/estado', 'estado')->name('checkout.estado')->middleware('throttle:120,1');
@@ -204,7 +204,10 @@ Route::controller(\App\Http\Controllers\Tienda\CuentaController::class)->group(f
         Route::post('/crear-cuenta', 'registrar')->name('cuenta.registrar')->middleware('throttle:5,1,crear-cuenta');
     });
 
-    Route::get('/mi-cuenta', 'index')->name('cuenta.index')->middleware(['auth:cliente', 'throttle:60,1']);
+    Route::get('/mi-cuenta', 'index')->name('cuenta.index')->middleware(['auth:cliente', \App\Http\Middleware\PideTelefono::class, 'throttle:60,1']);
+    // Las cuentas creadas con Google no traen teléfono: se pide antes de «Mi cuenta» y del checkout (PideTelefono)
+    Route::get('/mi-cuenta/telefono', 'telefono')->name('cuenta.telefono')->middleware(['auth:cliente', 'throttle:60,1']);
+    Route::post('/mi-cuenta/telefono', 'guardarTelefono')->name('cuenta.telefono.guardar')->middleware(['auth:cliente', 'throttle:10,1,telefono']);
 });
 
 // Cierra solo la sesión del cliente: si el dueño también está en el panel, sigue adentro

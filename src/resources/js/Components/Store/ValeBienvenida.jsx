@@ -23,9 +23,9 @@ export function PrecioConVale({ product, className = '' }) {
     if (precio === null) return null;
 
     return (
-        <p className={`flex items-start gap-1 text-[11px] font-bold leading-tight tabular-nums ${className}`} style={{ color: '#15803d' }}>
-            <TagIcon className="mt-px h-3 w-3 shrink-0" />
-            <span className="min-w-0">{bs(precio)} con tu vale de bienvenida</span>
+        <p className={`flex items-center gap-1 text-[11px] font-semibold leading-snug tabular-nums ${className}`} style={{ color: '#15803d' }}>
+            <TagIcon className="h-3 w-3 shrink-0" />
+            <span className="min-w-0">{bs(precio)} con tu vale</span>
         </p>
     );
 }

@@ -90,6 +90,11 @@ class GoogleLoginController extends Controller
         Auth::guard('cliente')->login($user, remember: true);
         $request->session()->regenerate();
 
+        // Google no da el teléfono: se pide antes de seguir (el destino queda guardado para después)
+        if (blank($user->telefono)) {
+            return redirect()->route('cuenta.telefono');
+        }
+
         return redirect()->intended(route('cuenta.index'));
     }
 }

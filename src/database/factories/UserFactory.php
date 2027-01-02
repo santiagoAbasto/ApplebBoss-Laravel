@@ -29,6 +29,8 @@ class UserFactory extends Factory
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
+            // Toda cuenta de cliente tiene teléfono (PideTelefono); las pruebas que lo necesitan vacío lo ponen en null
+            'telefono' => fake()->unique()->numerify('6#######'),
         ];
     }
 

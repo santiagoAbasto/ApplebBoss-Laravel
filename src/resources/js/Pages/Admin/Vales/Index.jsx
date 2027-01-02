@@ -21,6 +21,7 @@ const ESTADOS = {
     disponible: { tone: 'emerald', texto: 'Disponible' },
     usado: { tone: 'slate', texto: 'Usado' },
     bloqueado: { tone: 'amber', texto: 'No se puede usar' },
+    sin_telefono: { tone: 'amber', texto: 'Falta su teléfono' },
 };
 
 function Canje({ canje }) {
@@ -100,6 +101,7 @@ export default function Index({ vales, filtros = {}, resumen = {} }) {
                                         <td className="px-4 py-3">
                                             <Badge tone={estado.tone}>{estado.texto}</Badge>
                                             {v.estado === 'bloqueado' && <p className="mt-1 max-w-[220px] text-xs text-slate-500">Su correo o su teléfono ya usó otro vale: es uno por persona.</p>}
+                                            {v.estado === 'sin_telefono' && <p className="mt-1 max-w-[220px] text-xs text-slate-500">Se lo pedimos cuando vuelva a entrar. Si compra por WhatsApp, anota su teléfono en la venta.</p>}
                                         </td>
                                         <td className="px-4 py-3">
                                             {v.canje ? (

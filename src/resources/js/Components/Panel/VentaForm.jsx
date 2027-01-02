@@ -776,7 +776,7 @@ export default function VentaForm({ reservasActivas = [], opcionesOrigen = {}, f
 
                 {valeMonto > 0 && (
                   <Field label="Vale de bienvenida (opcional)" error={[].concat(errores.vale_codigo ?? [])[0]}
-                    hint={`El código que el cliente ve en «Mi cuenta» (AB-…). Descuenta ${bsFmt(valeMonto)} de un celular o iPad, una vez por persona, y se anota el regalo: funda y vidrio templado.`}>
+                    hint={`El código que el cliente ve en «Mi cuenta» (AB-…). Descuenta ${bsFmt(valeMonto)} de un celular o iPad, una vez por persona, y se anota el regalo: funda y vidrio templado. Anota también el teléfono del cliente.`}>
                     <Input value={data.vale_codigo} maxLength={20} placeholder="AB-XXXXXX" autoComplete="off"
                       onChange={(e) => setData('vale_codigo', e.target.value.toUpperCase())} />
                     {data.vale_codigo.trim() && items.length > 0 && !items.some(calificaVale) && (

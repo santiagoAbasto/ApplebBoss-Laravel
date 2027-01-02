@@ -3,7 +3,10 @@
 namespace App\Http\Controllers\Tienda;
 
 use App\Http\Controllers\Controller;
+use App\Models\Pedido;
 use App\Models\User;
+use App\Models\Vale;
+use App\Support\ValeBienvenida;
 use Illuminate\Auth\Events\Registered;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 use Illuminate\Http\Request;
@@ -69,6 +72,43 @@ class CuentaController extends Controller
         // Recarga completa: acaba de nacer una sesión y la lista de rutas del navegador
         // todavía es la de invitado (ver AuthenticatedSessionController::store).
         return Inertia::location(redirect()->intended(route('cuenta.index'))->getTargetUrl());
+    }
+
+    /** Agregar el teléfono que le falta a la cuenta (las de Google no lo traen): PideTelefono manda acá. */
+    public function telefono(Request $request): SymfonyResponse
+    {
+        $cliente = $request->user();
+        if (filled($cliente->telefono)) {
+            return redirect()->intended(route('cuenta.index'));
+        }
+
+        // Si al agregarlo recibe (o recupera) su vale de bienvenida, se lo decimos
+        $vale = Vale::where('user_id', $cliente->id)->first();
+        $conVale = ValeBienvenida::activo() && ($vale
+            ? ValeBienvenida::libre($vale)
+            : ! $cliente->pedidos()->where('estado', '!=', Pedido::CANCELADO)->exists());
+
+        return Inertia::render('Store/Cuenta/Telefono', [
+            'nombre' => $cliente->name,
+            'vale'   => $conVale ? (int) ($vale?->monto ?? ValeBienvenida::monto()) : null,
+        ])->toResponse($request);
+    }
+
+    public function guardarTelefono(Request $request): SymfonyResponse
+    {
+        // La misma regla que al crear la cuenta
+        $datos = $request->validate([
+            'telefono' => ['required', 'string', 'max:30', 'regex:/^\+?[\d\s\-().]{7,30}$/'],
+        ], [
+            'telefono.required' => 'Escribe tu teléfono.',
+            'telefono.regex'    => 'Ingresa un teléfono válido.',
+        ]);
+
+        $cliente = $request->user();
+        $cliente->telefono = trim($datos['telefono']);
+        $cliente->save();
+
+        return redirect()->intended(route('cuenta.index'));
     }
 
     /** «Mi cuenta»: los pedidos de esta persona, sin tener que buscar ningún código. */

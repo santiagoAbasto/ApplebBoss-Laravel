@@ -133,7 +133,10 @@ final class ValeBienvenida
 
     /* ─── El vale de cada cuenta ─────────────────────────────────────────── */
 
-    /** El vale de la cuenta; si no tiene y es nueva (ningún pedido que no esté cancelado), se lo crea. Null para el resto. */
+    /**
+     * El vale de la cuenta; si no tiene, es nueva (ningún pedido que no esté cancelado) y tiene teléfono, se lo crea.
+     * Null para el resto: sin teléfono no se entrega, así se sabe a quién se le dio (PideTelefono se lo pide).
+     */
     public static function deCliente(?User $cliente): ?Vale
     {
         if (! $cliente || $cliente->rol !== 'cliente' || ! self::activo()) {
@@ -141,7 +144,8 @@ final class ValeBienvenida
         }
 
         return Vale::where('user_id', $cliente->id)->first()
-            ?? ($cliente->pedidos()->where('estado', '!=', Pedido::CANCELADO)->exists() ? null : self::crear($cliente));
+            ?? ($cliente->pedidos()->where('estado', '!=', Pedido::CANCELADO)->exists() || ! self::telefono($cliente->telefono)
+                ? null : self::crear($cliente));
     }
 
     private static function crear(User $cliente): ?Vale
@@ -191,12 +195,13 @@ final class ValeBienvenida
             && ! in_array($pedido->cobro_estado, [CobroDetectado::PAGADO, CobroDetectado::REVISAR], true);
     }
 
-    /** El vale de la cuenta, si hoy todavía puede usarlo con los datos de su cuenta. */
+    /** El vale de la cuenta, si hoy todavía puede usarlo con los datos de su cuenta (que tiene que tener teléfono). */
     public static function usable(?User $cliente): ?Vale
     {
         $vale = self::deCliente($cliente);
 
-        return $vale && self::libre($vale) && ! self::yaUsado([$cliente->email], [$cliente->telefono], $vale->id) ? $vale : null;
+        return $vale && self::telefono($cliente->telefono) && self::libre($vale)
+            && ! self::yaUsado([$cliente->email], [$cliente->telefono], $vale->id) ? $vale : null;
     }
 
     /* ─── Lo que ve el cliente ───────────────────────────────────────────── */
@@ -254,10 +259,7 @@ final class ValeBienvenida
     /** Para el checkout: el vale que se aplicará, o el aviso de por qué no. */
     public static function paraCheckout(?User $cliente): ?array
     {
-        if (! $vale = self::deCliente($cliente)) {
-            return null;
-        }
-        if (! self::libre($vale)) {
+        if (! ($vale = self::deCliente($cliente)) || ! self::libre($vale) || ! self::telefono($cliente->telefono)) {
             return null;
         }
         if (self::yaUsado([$cliente->email], [$cliente->telefono], $vale->id)) {
@@ -278,7 +280,7 @@ final class ValeBienvenida
     public static function paraPedido(?User $cliente, array $lineas, ?string $correo, ?string $telefono): ?array
     {
         $vale = self::deCliente($cliente);
-        $vale = $vale ? Vale::whereKey($vale->id)->lockForUpdate()->first() : null;
+        $vale = $vale && self::telefono($cliente->telefono) ? Vale::whereKey($vale->id)->lockForUpdate()->first() : null;
         if (! $vale || ! self::libre($vale)) {
             return null;
         }
@@ -306,6 +308,9 @@ final class ValeBienvenida
 
         if (! self::activo()) {
             $falla('El vale de bienvenida está apagado en Tienda online → Configuración.');
+        }
+        if (! self::telefono($telefono)) {
+            $falla('Anota el teléfono del cliente en la venta: el vale queda registrado a su nombre y teléfono.');
         }
         $vale = Vale::with('usuario:id,email,telefono')->where('codigo', $codigo)->lockForUpdate()->first();
         if (! $vale) {

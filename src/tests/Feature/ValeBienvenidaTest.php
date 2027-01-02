@@ -507,4 +507,46 @@ class ValeBienvenidaTest extends TestCase
         // Un cliente de la tienda no entra al panel
         $this->actingAs($devuelto, 'cliente')->get(route('admin.vales.index'))->assertForbidden();
     }
+
+    /* ─── Teléfono obligatorio ────────────────────────────────────────────── */
+
+    public function test_sin_telefono_no_hay_vale_hasta_que_lo_agrega(): void
+    {
+        $google = $this->cliente(['telefono' => null]);
+
+        $this->assertNull(ValeBienvenida::deCliente($google), 'sin teléfono no se entrega el vale');
+        $this->assertSame(0, Vale::count());
+
+        // «Mi cuenta» y el checkout lo mandan primero a poner su teléfono, y después vuelve a donde iba
+        $this->actingAs($google, 'cliente')->get(route('cuenta.index'))->assertRedirect(route('cuenta.telefono'));
+        $this->actingAs($google, 'cliente')->get(route('checkout'))->assertRedirect(route('cuenta.telefono'));
+        $this->actingAs($google, 'cliente')->get(route('cuenta.telefono'))
+            ->assertInertia(fn (Assert $page) => $page->component('Store/Cuenta/Telefono')->where('vale', 200));
+
+        $this->actingAs($google, 'cliente')->post(route('cuenta.telefono.guardar'), ['telefono' => 'no sé'])->assertSessionHasErrors('telefono');
+        $this->actingAs($google, 'cliente')->post(route('cuenta.telefono.guardar'), ['telefono' => '+591 7123 0099'])
+            ->assertRedirect(route('checkout'));
+
+        $this->assertSame('+591 7123 0099', $google->fresh()->telefono);
+        $this->assertNotNull(ValeBienvenida::usable($google->fresh()), 'con teléfono ya tiene su vale');
+    }
+
+    public function test_un_vale_de_cuenta_sin_telefono_no_se_aplica_en_la_web_y_en_el_panel_pide_el_telefono(): void
+    {
+        // Un vale entregado antes de la regla, a una cuenta de Google sin teléfono
+        $cuenta = $this->cliente();
+        $vale = ValeBienvenida::deCliente($cuenta);
+        $cuenta->forceFill(['telefono' => null])->save();
+
+        $this->assertNull(ValeBienvenida::usable($cuenta->fresh()));
+        $admin = User::factory()->create(['rol' => 'admin']);
+        $this->actingAs($admin)->get(route('admin.vales.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('vales.data.0.estado', 'sin_telefono'));
+
+        // En la venta por WhatsApp, sin el teléfono del cliente no se canjea
+        $this->venderEnPanel($this->iphone(), $vale->codigo, ['telefono_cliente' => null])->assertJsonValidationErrors('vale_codigo');
+        $this->assertNull($vale->fresh()->canjeado_en);
+        $this->venderEnPanel($this->iphone(), $vale->codigo, ['telefono_cliente' => '71230077'])->assertOk();
+        $this->assertSame('59171230077', $vale->fresh()->telefono_canje);
+    }
 }

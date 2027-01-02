@@ -45,9 +45,14 @@ class ValeController extends Controller
         $vales->through(function (Vale $v) use ($ventas, $pedidos) {
             $cuenta = $v->usuario;
             $libre = ValeBienvenida::libre($v);
-            // Igual que «Mi cuenta»: libre pero con un correo o teléfono que ya usó otro vale no se puede canjear
-            $estado = ! $libre ? 'usado'
-                : ($cuenta && ValeBienvenida::yaUsado([$cuenta->email], [$cuenta->telefono], $v->id) ? 'bloqueado' : 'disponible');
+            // Libre pero sin teléfono en la cuenta: en la web no se aplica hasta que lo agregue (se le pide al entrar)
+            $estado = match (true) {
+                ! $libre => 'usado',
+                $cuenta && ! ValeBienvenida::telefono($cuenta->telefono) => 'sin_telefono',
+                // Igual que «Mi cuenta»: con un correo o teléfono que ya usó otro vale no se puede canjear
+                $cuenta && ValeBienvenida::yaUsado([$cuenta->email], [$cuenta->telefono], $v->id) => 'bloqueado',
+                default => 'disponible',
+            };
 
             return [
                 'id'         => $v->id,

@@ -50,7 +50,8 @@ class GoogleLoginTest extends TestCase
     {
         $this->googleDevuelve('ana@gmail.com');
 
-        $this->get('/auth/google/callback')->assertRedirect(route('cuenta.index'));
+        // Google no da el teléfono: primero se le pide
+        $this->get('/auth/google/callback')->assertRedirect(route('cuenta.telefono'));
 
         $user = User::where('email', 'ana@gmail.com')->firstOrFail();
         $this->assertSame('cliente', $user->rol);
