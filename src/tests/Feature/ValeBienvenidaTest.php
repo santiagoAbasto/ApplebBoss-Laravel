@@ -463,4 +463,48 @@ class ValeBienvenidaTest extends TestCase
         $this->venderEnPanel($this->iphone(), $otra->codigo, ['telefono_cliente' => '700 11 223'])->assertJsonValidationErrors('vale_codigo');
         $this->assertSame(0, Venta::count());
     }
+
+    /* ─── La lista del panel ──────────────────────────────────────────────── */
+
+    public function test_el_admin_ve_cada_vale_con_su_dueno_y_donde_se_uso(): void
+    {
+        $usado = ValeBienvenida::deCliente($this->cliente(['name' => 'Rosa Vargas', 'telefono' => '71230045']));
+        $this->venderEnPanel($this->iphone(), $usado->codigo, ['telefono_cliente' => '71230045'])->assertOk();
+        $libre = ValeBienvenida::deCliente($this->cliente(['telefono' => '75555555']));
+        // Su pedido web se canceló sin pago: el vale vuelve a estar disponible
+        $devuelto = $this->cliente(['telefono' => '74444444']);
+        $this->comprar($devuelto, ["celular:{$this->iphone()->id}"]);
+        ConfirmadorDePago::cancelar(Pedido::sole(), 'Se arrepintió');
+
+        $admin = User::factory()->create(['rol' => 'admin']);
+        $lista = fn (array $q = []) => $this->actingAs($admin)->get(route('admin.vales.index', $q));
+
+        $lista()->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('Admin/Vales/Index')
+            ->has('vales.data', 3)
+            ->where('resumen.entregados', 3)
+            ->where('resumen.usados', 1)
+            ->where('resumen.descontado', 200));
+
+        // Con el número tal como llega por WhatsApp
+        $lista(['q' => '+591 7123 0045'])->assertInertia(fn (Assert $page) => $page
+            ->has('vales.data', 1)
+            ->where('vales.data.0.codigo', $usado->codigo)
+            ->where('vales.data.0.estado', 'usado')
+            ->where('vales.data.0.canje.tipo', 'venta')
+            ->where('vales.data.0.canje.codigo', Venta::sole()->codigo_nota));
+
+        // Con el código en minúsculas
+        $lista(['q' => strtolower(substr($libre->codigo, 3))])->assertInertia(fn (Assert $page) => $page
+            ->has('vales.data', 1)
+            ->where('vales.data.0.estado', 'disponible')
+            ->where('vales.data.0.canje', null));
+
+        $lista(['q' => '74444444'])->assertInertia(fn (Assert $page) => $page
+            ->has('vales.data', 1)
+            ->where('vales.data.0.estado', 'disponible'));
+
+        // Un cliente de la tienda no entra al panel
+        $this->actingAs($devuelto, 'cliente')->get(route('admin.vales.index'))->assertForbidden();
+    }
 }

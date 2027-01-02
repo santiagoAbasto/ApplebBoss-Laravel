@@ -512,6 +512,9 @@ Route::middleware(['auth', 'verified', 'permiso'])
         Route::get('/cuentas-tienda', [App\Http\Controllers\Admin\CuentaTiendaController::class, 'index'])->name('cuentas-tienda.index');
         Route::get('/cuentas-tienda/{cuenta}', [App\Http\Controllers\Admin\CuentaTiendaController::class, 'show'])->name('cuentas-tienda.show');
 
+        // Vales de bienvenida entregados: de quién es cada código y si ya se usó (solo lectura)
+        Route::get('/vales', [App\Http\Controllers\Admin\ValeController::class, 'index'])->name('vales.index');
+
         // Ofertas para clientes: lo que cada cuenta ve en «Mi cuenta» (módulo Marketing)
         Route::controller(App\Http\Controllers\Admin\PromoClienteController::class)->prefix('ofertas-clientes')->name('promos-clientes.')->group(function () {
             Route::get('/', 'index')->name('index');

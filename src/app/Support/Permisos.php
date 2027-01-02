@@ -26,7 +26,7 @@ class Permisos
 
         'ventas'       => ['Ventas',               'Ventas y operación',  ['admin.ventas']],
         'creditos'     => ['Ventas a crédito',     'Ventas y operación',  ['admin.creditos']],
-        'pedidos'      => ['Pedidos de la tienda', 'Ventas y operación',  ['admin.pedidos', 'admin.cuentas-tienda']],
+        'pedidos'      => ['Pedidos de la tienda', 'Ventas y operación',  ['admin.pedidos', 'admin.cuentas-tienda', 'admin.vales']],
         'carritos'     => ['Carritos abandonados', 'Ventas y operación',  ['admin.carritos']],
         'reservas'     => ['Reservas',             'Ventas y operación',  ['admin.reservas']],
         'servicios'    => ['Servicio técnico',     'Ventas y operación',  ['admin.servicios']],

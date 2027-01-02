@@ -17,6 +17,7 @@ const NAV = [
     { r: 'admin.creditos.index', icon: HandCoins, label: 'Ventas a crédito', modulo: 'creditos' },
     { r: 'admin.pedidos.index', icon: Truck, label: 'Pedidos de la tienda', modulo: 'pedidos' },
     { r: 'admin.cuentas-tienda.index', icon: UserRound, label: 'Usuarios de la tienda', modulo: 'pedidos' },
+    { r: 'admin.vales.index', icon: Gift, label: 'Vales de bienvenida', modulo: 'pedidos' },
     { r: 'admin.carritos.index', icon: ShoppingCart, label: 'Carritos abandonados', modulo: 'carritos' },
     { r: 'admin.reservas.index', icon: CalendarCheck, label: 'Reservas', modulo: 'reservas' },
     { r: 'admin.servicios.index', icon: Hammer, label: 'Servicio técnico', modulo: 'servicios' },
